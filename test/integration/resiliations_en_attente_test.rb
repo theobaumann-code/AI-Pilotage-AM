@@ -38,6 +38,8 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_match "Contrat externe", @response.body
     assert_match "Am Suivi", @response.body
     assert_no_match "Hors périmètre", @response.body
+    assert_select "button", text: "Connecter MCP SideCare"
+    assert_select "[data-controller='live-refresh']", count: 0
   end
 
   test "filters by AM, type, product and search" do
@@ -56,6 +58,8 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
   test "admins only, and the sidebar links to it" do
     sign_in @kam
     get resiliations_en_attente_path
+    assert_redirected_to root_path
+    post refresh_resiliations_en_attente_path
     assert_redirected_to root_path
 
     sign_in @admin

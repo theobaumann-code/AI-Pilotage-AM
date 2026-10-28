@@ -33,7 +33,8 @@ q1_arr AS (
   SELECT contract_id, ARRAY_AGG(commission ORDER BY purpose = 'Facture réelle' DESC LIMIT 1)[OFFSET(0)] * 4 AS arr
   FROM q1_entries
   GROUP BY 1
-)
+),
+pending AS (
 SELECT t.id AS bi_id, t.name, t.terminable_type, t.terminable_id, t.product_type, t.user_pro_id, up.social_name,
        IF(m.company_set_id IS NULL, 'user_pro', 'set') AS account_kind,
        IFNULL(m.company_set_id, t.user_pro_id) AS account_bi_id,
@@ -45,3 +46,8 @@ LEFT JOIN user_pros up ON up.id = t.user_pro_id
 LEFT JOIN memberships m ON m.user_pro_id = t.user_pro_id
 LEFT JOIN q1_arr q ON t.terminable_type = 'InternalContract' AND q.contract_id = t.terminable_id
 WHERE t.operation_status = 1 AND t.user_pro_id IS NOT NULL
+)
+-- Keep a watermark even when no letter is waiting. The MCP rereads that whole Paris day, all statuses.
+SELECT p.*, w.source_updated_on
+FROM (SELECT MAX(DATE(updated_at, 'Europe/Paris')) AS source_updated_on FROM terminations) w
+LEFT JOIN pending p ON TRUE

@@ -32,6 +32,10 @@ Rails.application.routes.draw do
   # Temporary rubric, to be removed with BiPendingTermination.
   resource :resiliations_en_attente, only: [ :show ], path: "resiliations-en-attente", controller: "resiliations_en_attente" do
     post :sync
+    post :refresh
+  end
+  resource :sidecare_mcp_connection, only: [ :create, :destroy ] do
+    get :callback
   end
   resource :projection_portefeuille, only: [ :show, :destroy ], controller: "projection_portefeuille" do
     post :bulk

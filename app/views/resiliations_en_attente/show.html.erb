@@ -4,17 +4,35 @@
 
 <h1 class="section-title">Résiliations en attente de signature</h1>
 
-<div class="bi-sync-bar">
+<div class="bi-sync-bar" data-controller="<%= "live-refresh" if @live.connected %>">
   <span>
+    <% if @live.read_at %>
+      <strong>BO SideCare en direct</strong> - statuts vérifiés à <%= l(@live.read_at.in_time_zone("Europe/Paris"), format: "%Hh%M") %>.
+      Actualisation chaque minute.
+    <% elsif @live.error %>
+      <strong>Direct indisponible : <%= @live.error %></strong> Affichage du dernier import BI.
+    <% else %>
+      <strong>Vision BI - MCP SideCare non connecté.</strong>
+    <% end %>
+    <br>
     <% if @last_synced_at %>
-      Dernière synchronisation BI : <strong><%= l(@last_synced_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %></strong>
-      · mise à jour automatique chaque jour à 11h et 17h.
+      Dernier import BI des résiliations : <strong><%= l(@last_synced_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %></strong>.
+      Import chaque jour à 11h et 17h.
     <% else %>
       <strong>Aucune donnée BI synchronisée pour l'instant.</strong>
     <% end %>
   </span>
-  <%= button_to "Synchroniser maintenant", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
+  <% if @live.connected %>
+    <%= button_to "Actualiser maintenant", refresh_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
+          data: { turbo_submits_with: "Actualisation…" } %>
+  <% end %>
+  <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
         data: { turbo_submits_with: "Synchronisation…" } %>
+  <%= button_to(@live.connected ? "Reconnecter SideCare" : "Connecter MCP SideCare", sidecare_mcp_connection_path,
+        class: "button", form: { style: "display:inline;" }, data: { turbo: false }) %>
+  <% if @live.connected %>
+    <%= button_to "Déconnecter", sidecare_mcp_connection_path, method: :delete, class: "button", form: { style: "display:inline;" } %>
+  <% end %>
 </div>
 
 <div class="metrics-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));margin-bottom:20px;">
@@ -49,6 +67,7 @@
     <strong><%= @total[:count] %></strong> résiliation<%= "s" if @total[:count] > 1 %> sur <strong><%= @total[:accounts] %></strong> compte<%= "s" if @total[:accounts] > 1 %>
     · ARR des contrats SideCare visés <strong><%= eur.call(@total[:arr]) %></strong>.
     Résiliations au statut « En attente de signature » dans le BO, sur un compte qui a un AM / KAM.
+    Les portefeuilles AM et les montants d'ARR restent issus de la BI.
     « Contrat SideCare » : le client résilie un contrat SideCare (ARR = T1 2026 × 4, net) ; « Contrat externe » : il résilie son contrat chez un autre assureur.
   </p>
   <div class="table-scroll">

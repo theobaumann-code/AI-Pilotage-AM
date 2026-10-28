@@ -4,9 +4,9 @@ class ResiliationsEnAttenteController < ApplicationController
   before_action :require_strict_admin!
 
   def show
-    @last_synced_at = BiPendingTermination.last_synced_at
-    all = BiPendingTermination.with_accounts.select { |_, account| account&.am_email.present? }
-      .map { |t, account| { termination: t, account: account } }
+    @last_synced_at = AppSetting.instance.pending_terminations_synced_at || BiPendingTermination.last_synced_at
+    @live = PendingTerminationsLive.new.read
+    all = @live.rows
     @all_total = totals(all)
 
     @q = params[:q].to_s.strip
@@ -46,6 +46,18 @@ class ResiliationsEnAttenteController < ApplicationController
     redirect_to resiliations_en_attente_path, notice: "Données BI synchronisées : #{count} résiliations en attente."
   rescue BigQueryClient::QueryError => error
     redirect_to resiliations_en_attente_path, alert: "Synchronisation BI impossible : #{error.message}"
+  end
+
+  def refresh
+    live = PendingTerminationsLive.new.read(force: true)
+    message = if live.error
+      { alert: live.error }
+    elsif live.connected
+      { notice: "Statuts des résiliations actualisés depuis le BO SideCare." }
+    else
+      { alert: "Connectez MCP SideCare pour actualiser les statuts en direct." }
+    end
+    redirect_to resiliations_en_attente_path, **message
   end
 
   private

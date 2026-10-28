@@ -2,6 +2,31 @@
 
 Application Rails 8.1 / Ruby 3.3.12 / PostgreSQL.
 
+## Résiliations en attente - vision en direct
+
+La rubrique est réservée aux administrateurs. « Connecter MCP SideCare » ouvre
+l'autorisation du BO avec une connexion OAuth dédiée à Pilotage AM, limitée à
+`mcp:read`. Elle utilise PKCE et un état temporaire lié à l'administrateur. Les
+jetons sont chiffrés dans PostgreSQL avec une clé dérivée du `SECRET_KEY_BASE`
+de l'application et renouvelés sous verrou pour gérer leur rotation. Aucun
+secret MCP supplémentaire n'est à configurer sur Scalingo.
+
+Après déploiement et migration, lancer « Synchroniser la BI » une fois pour
+initialiser le repère de fraîcheur, puis connecter SideCare depuis la rubrique.
+Les statuts BO sont relus à l'ouverture et chaque minute tant que la page est
+visible ; « Actualiser maintenant » contourne le cache d'une minute. Les filtres
+et le tri restent dans l'URL. Le MCP lit toutes les pages et tous les statuts
+depuis le dernier jour présent dans le miroir BI : une lettre signée ou annulée
+disparaît, une nouvelle lettre en attente rejoint la liste.
+
+Le rattachement aux company sets, l'AM et l'ARR restent issus de la BI. Seuls
+les comptes importés ayant un AM sont affichés. L'ARR d'un nouveau contrat est
+calculé avec la même base T1 2026 annualisée, nette de TSA en santé. Une lecture
+MCP incomplète ou une BI de plus de 92 jours laisse le dernier import visible
+avec un message « Direct indisponible » et sans horodatage de direct.
+« Déconnecter » supprime les jetons locaux ; une révocation globale du grant
+se fait dans le BO. La connexion MCP de Codex reste indépendante.
+
 ## Export des augmentations vers Analytics
 
 `GET /api/internal/renewal-uplifts?campaign_year=2026` expose uniquement les

@@ -18,12 +18,15 @@ class BiPendingTerminationSync
   # Returns the number of terminations written. Raises BigQueryClient::QueryError (nothing replaced) on failure.
   def sync!
     now = Time.current
-    records = client.query(sql).map do |row|
+    rows = client.query(sql)
+    records = rows.select { |row| row["bi_id"].present? }.map do |row|
       COLUMNS.index_with { |c| row[c] }.merge("contract_arr" => row["contract_arr"]&.to_f&.round(2), "synced_at" => now)
     end
     BiPendingTermination.transaction do
       BiPendingTermination.delete_all
       BiPendingTermination.insert_all!(records) if records.any?
+      AppSetting.instance.update!(pending_terminations_imported_through: rows.first&.fetch("source_updated_on", nil),
+        pending_terminations_synced_at: now)
     end
     records.size
   end

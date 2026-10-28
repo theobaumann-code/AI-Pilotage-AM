@@ -58,7 +58,8 @@ class BiPortfolioSync
     attrs[:am_email] = attrs[:am_email].to_s.strip.downcase.presence
     attrs[:am_name] = attrs[:am_name].to_s.strip.presence
 
-    contracts = rows.select { |row| row["account_contract_id"] }
+    # BI joins can repeat an identical contract row. Count it once without collapsing different estimates.
+    contracts = rows.select { |row| row["account_contract_id"] }.uniq
     results = contracts.map do |row|
       result = row["contract_id"] ? AnalyticsArr.contract(row, today: today) : unknown_contract(row)
       net = row["risque"] == "sante" ? 1 + HEALTH_TSA_RATE : 1

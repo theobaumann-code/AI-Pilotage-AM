@@ -56,6 +56,23 @@ class BiPortfolioSyncTest < ActiveSupport::TestCase
     assert_equal 1, BiAccount.count
   end
 
+  test "repeated BI rows do not inflate a contract's ARR or the account's contract count" do
+    health = bi_row(1, 10)
+    provident = bi_row(1, 11, "contract_type" => "CompanyProvidentInsuranceInternalContract", "risque" => "prevoyance",
+                               "source_detail" => "dsn_recent", "monthly_premium_per_employee" => 20.0)
+    client = FakeClient.new([ health, health.deep_dup, provident ])
+
+    assert_equal 1, BiPortfolioSync.new(client: client).sync!
+    account = BiAccount.find_by!(bi_id: 1)
+    expected_health = 100 * 0.80 / 0.9885 * 600 * 0.1 / 1.1532
+    expected_provident = 100 * 0.95 / 0.973 * 240 * 0.1
+    assert_equal (expected_health + expected_provident).round(2), account.arr.to_f
+    assert_equal expected_health.round(2), account.arr_sante.to_f
+    assert_equal expected_provident.round(2), account.arr_prevoyance.to_f
+    assert_equal [ 2, 2 ], [ account.contracts_count, account.contracts_estimated ]
+    assert_equal 4, account.arr_calculation["population_projections"].size
+  end
+
   test "the BigQuery client refuses to run unconfigured" do
     error = assert_raises(BigQueryClient::QueryError) { BigQueryClient.new(credentials_json: nil, project_id: "p") }
     assert_match(/non configurée/, error.message)

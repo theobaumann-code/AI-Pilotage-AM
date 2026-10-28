@@ -27,6 +27,20 @@ avec un message « Direct indisponible » et sans horodatage de direct.
 « Déconnecter » supprime les jetons locaux ; une révocation globale du grant
 se fait dans le BO. La connexion MCP de Codex reste indépendante.
 
+Le BO limite les adresses HTTPS de retour autorisées. Si le callback
+`https://ai-pilotage-am.osc-fr1.scalingo.io/sidecare_mcp_connection/callback`
+n'est pas encore autorisé, connecter le compte depuis le poste administrateur :
+
+```sh
+python3 script/connect_sidecare_mcp.py
+```
+
+Le script ouvre un callback sur `127.0.0.1:8797`, affiche l'autorisation à ouvrir
+dans le navigateur BO, puis transmet le grant uniquement à `ai-pilotage-am`
+via la CLI Scalingo authentifiée. Rails le chiffre avec sa propre clé. Les
+fichiers temporaires privés sont supprimés à la fin et aucun jeton n'est affiché.
+Le renouvellement automatique fonctionne ensuite sans ce poste.
+
 ## Export des augmentations vers Analytics
 
 `GET /api/internal/renewal-uplifts?campaign_year=2026` expose uniquement les

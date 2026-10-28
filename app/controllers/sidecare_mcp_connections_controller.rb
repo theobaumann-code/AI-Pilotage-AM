@@ -21,7 +21,12 @@ class SidecareMcpConnectionsController < ApplicationController
       code_challenge: Base64.urlsafe_encode64(Digest::SHA256.digest(verifier), padding: false), code_challenge_method: "S256")
     redirect_to "#{SidecareMcpClient::ORIGIN}/oauth/authorize?#{query}", allow_other_host: true, status: :see_other
   rescue SidecareMcpClient::Error => error
-    redirect_to resiliations_en_attente_path, alert: error.message
+    message = if error.message.include?("HTTP 422")
+      "Le BO SideCare doit autoriser l'adresse de retour de Pilotage AM. Utilisez la connexion depuis le poste administrateur."
+    else
+      error.message
+    end
+    redirect_to resiliations_en_attente_path, alert: message
   end
 
   def callback

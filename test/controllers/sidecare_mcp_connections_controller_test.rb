@@ -68,4 +68,14 @@ class SidecareMcpConnectionsControllerTest < ActionController::TestCase
     assert_redirected_to root_path
     assert_empty @oauth_calls
   end
+
+  test "a refused HTTPS callback explains the available local connection path" do
+    @controller.define_singleton_method(:oauth) do |*_args, **_options|
+      raise SidecareMcpClient::Error, "Connexion MCP SideCare refusée (HTTP 422)."
+    end
+    post :create
+    assert_redirected_to resiliations_en_attente_path
+    assert_match "poste administrateur", flash[:alert]
+    assert_nil session[:sidecare_mcp_oauth]
+  end
 end

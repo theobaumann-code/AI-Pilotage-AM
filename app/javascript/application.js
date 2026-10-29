@@ -14,6 +14,30 @@ window.openReassignPanel = function (panelId, formId, nameSpanId, url, label) {
   panel.scrollIntoView({ block: "center", behavior: "smooth" });
 };
 
+// Inline edits (each cell's own little PATCH form, answered by turbo_streams that morph its row and the summary
+// cards) must leave the page where it was. Some browsers jump back to the top when the focused control - the
+// "A résilier" checkbox, say - is swapped out during the morph, so the scroll position taken when the edit is
+// sent is put back once each stream has rendered. GET forms (filters, search, paging) are real visits and keep
+// Turbo's own scrolling.
+let inlineEditScroll = null;
+document.addEventListener("turbo:submit-start", (event) => {
+  const method = (event.detail.formSubmission.method || "get").toString().toLowerCase();
+  inlineEditScroll = method === "get" ? null : { x: window.scrollX, y: window.scrollY };
+});
+document.addEventListener("turbo:load", () => { inlineEditScroll = null; });
+document.addEventListener("turbo:before-stream-render", (event) => {
+  const saved = inlineEditScroll;
+  if (!saved) return;
+  const render = event.detail.render;
+  event.detail.render = async (streamElement) => {
+    await render(streamElement);
+    // "instant": the page's smooth scrolling would otherwise animate the way back down from the top.
+    if (window.scrollX !== saved.x || window.scrollY !== saved.y) {
+      window.scrollTo({ left: saved.x, top: saved.y, behavior: "instant" });
+    }
+  };
+});
+
 // Keeps a checklist-filter dropdown's open/closed state (see shared/_checklist_filter.html.erb) tracked
 // in its own hidden field, so the NEXT form submission — whether it's another checkbox in this same
 // filter, or something unrelated like the table's search box — carries forward what the user actually did

@@ -43,25 +43,32 @@ class PendingTerminationsLiveTest < ActiveSupport::TestCase
     { "id" => id, "account_kind" => "set", "account_bi_id" => 10, "contract_arr" => 1200 }
   end
 
-  test "overlays new and changed letters, removes signed and canceled ones, preserves untouched BI letters" do
-    service = reader([ letter(1, status: "termination_signed_in_analysis"), letter(2, status: "termination_canceled"), letter(4) ], [ facts(4) ])
+  test "overlays new and changed letters with their current status and collège, preserves untouched BI letters" do
+    letters = [ letter(1, status: "termination_signed_in_analysis"), letter(2, status: "termination_canceled"),
+      letter(4, college_type: "no_cadre"), letter(5, created_at: "2025-12-31T22:30:00Z") ]
+    service = reader(letters, [ facts(1), facts(2), facts(4) ])
     result = service.read
     assert_nil result.error
     assert result.connected
-    assert_equal [ 3, 4 ], result.rows.map { |row| row[:termination].bi_id }.sort
-    fresh = result.rows.last[:termination]
+    assert_equal [ 1, 2, 3, 4 ], result.rows.map { |row| row.first.bi_id }.sort,
+      "signed and canceled letters stay with their new status; one created before 2026 is not followed"
+    by_id = result.rows.to_h { |termination, _| [ termination.bi_id, termination ] }
+    assert_equal [ "Signée - en analyse", "Annulée", "En attente de signature" ], by_id.values_at(1, 2, 4).map(&:status_label)
+    assert_equal 2, by_id[4].college_type
+    assert_equal "Compte", result.rows.first.last.name, "each row comes with its BI account"
+    fresh = by_id[4]
     assert_equal Date.new(2026, 10, 28), fresh.created_on, "creation date uses Paris"
     assert_equal 1200, fresh.contract_arr
     assert_equal "Client en direct", fresh.social_name
     assert_match "1 + 0.1532", @context.sql
     assert_equal [ 1, 2, 3 ], BiPendingTermination.order(:bi_id).pluck(:bi_id), "BI is never overwritten"
-    assert_equal [ { from: Date.new(2026, 10, 27), through: Date.new(2026, 10, 28) } ], @mcp.calls
+    assert_equal [ { from: Date.new(2026, 10, 27), through: Time.current.in_time_zone("Europe/Paris").to_date } ], @mcp.calls
   end
 
   test "an empty delta preserves old pending letters, including ones older than the MCP window" do
     result = reader([]).read
     assert_nil result.error
-    assert_equal [ 1, 2, 3 ], result.rows.map { |row| row[:termination].bi_id }.sort
+    assert_equal [ 1, 2, 3 ], result.rows.map { |row| row.first.bi_id }.sort
   end
 
   test "failed or malformed reads keep the whole BI snapshot and report no live timestamp" do
@@ -70,7 +77,7 @@ class PendingTerminationsLiveTest < ActiveSupport::TestCase
       result = reader(letters).read(force: true)
       assert result.error
       assert_nil result.read_at
-      assert_equal [ 1, 2, 3 ], result.rows.map { |row| row[:termination].bi_id }.sort
+      assert_equal [ 1, 2, 3 ], result.rows.map { |row| row.first.bi_id }.sort
     end
   end
 

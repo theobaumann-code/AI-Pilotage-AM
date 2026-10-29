@@ -1,69 +1,163 @@
 require "test_helper"
 
-# Temporary "Résiliations en attente" rubric: BO terminations waiting for signature on accounts that have an AM.
+# Temporary "Suivi des résiliations" rubric: produits flagged "A résilier" or renewed as "Nouveau contrat", each with
+# its latest 2026 BO termination on the same company, risk and collège.
 class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-resil@example.com", name: "Admin Resil", admin: true, active: true)
     @kam = User.create!(email: "kam-resil@example.com", name: "KAM Resil", kam: true, active: true)
-    @with_am = BiAccount.create!(kind: "set", bi_id: 10, name: "Groupe Suivi", am_email: "am@sidecare.com", am_name: "Am Suivi",
-      arr: 50_000, synced_at: Time.current)
-    @other_am = BiAccount.create!(kind: "user_pro", bi_id: 20, name: "Solo", am_email: "kam@sidecare.com", am_name: "Kam Deux",
-      arr: 8_000, synced_at: Time.current)
-    BiAccount.create!(kind: "user_pro", bi_id: 30, name: "Sans AM", arr: 9_000, synced_at: Time.current)
-    termination(1, "set", 10, social_name: "Filiale A", name: "AXA - Prévoyance - Cadres", terminable_type: "InternalContract",
-      product_type: 2, contract_arr: 4_000)
-    termination(2, "set", 10, social_name: "Filiale B", name: "Generali - Santé", terminable_type: "ExternalContract", product_type: 1)
-    termination(3, "user_pro", 20, social_name: "Solo SAS", name: "Swiss - Santé", terminable_type: "InternalContract",
-      product_type: 1, contract_arr: 1_500)
-    termination(4, "user_pro", 30, social_name: "Sans AM SAS", name: "Hors périmètre", terminable_type: "InternalContract", product_type: 1)
-    termination(5, "user_pro", 99, social_name: "Inconnu", name: "Compte absent de la BI", product_type: 6)
+    @am = User.create!(email: "am-resil@example.com", name: "Am Suivi", active: true)
+    acme = Company.create!(name: "ACME", user: @am)
+    groupe = Company.create!(name: "Groupe Suivi", user: @am)
+    @flagged = deal(acme, "Prévoyance", "Cadre", a_resilier: true)
+    @nouveau = deal(acme, "Mutuelle", "Non cadre", statut_renouvellement: "Nouveau contrat")
+    @without = deal(groupe, "Mutuelle", "Ensemble du personnel", a_resilier: true)
+    deal(acme, "Mutuelle", "Cadre") # neither flagged nor a new contract: not followed
+
+    BiAccount.create!(kind: "set", bi_id: 10, name: "Groupe Suivi", arr: 50_000, synced_at: Time.current)
+    termination(1, social_name: "Acme SAS", product_type: 2, college_type: 1, operation_status: 5, created_on: Date.new(2026, 3, 1))
+    termination(2, social_name: "ACME", name: "AXA - Prévoyance - Cadres", product_type: 2, college_type: 1,
+      operation_status: 1, created_on: Date.new(2026, 9, 1))
+    termination(3, social_name: "ACME", product_type: 2, college_type: 2, created_on: Date.new(2026, 10, 1)) # other collège
+    termination(4, social_name: "ACME", product_type: 3, college_type: 2, operation_status: 8, created_on: Date.new(2026, 5, 1))
+    termination(5, social_name: "Filiale", account_kind: "set", account_bi_id: 10, product_type: 2, college_type: 3) # other risk
   end
 
-  def termination(id, kind, account_id, **attrs)
-    BiPendingTermination.create!({ bi_id: id, account_kind: kind, account_bi_id: account_id, user_pro_id: id,
-      created_on: Date.new(2026, 10, id), termination_date: Date.new(2026, 12, 31), synced_at: Time.current }.merge(attrs))
+  def deal(company, produit, college, **attrs)
+    ProduitDeal.create!({ company: company, produit: produit, college: college, assureur: "AXA", arr: 1_000, taux: 0,
+      statut_renouvellement: "En cours" }.merge(attrs))
+  end
+
+  def termination(id, **attrs)
+    BiPendingTermination.create!({ bi_id: id, account_kind: "user_pro", account_bi_id: 100 + id, user_pro_id: id,
+      created_on: Date.new(2026, 10, 1), termination_date: Date.new(2026, 12, 31), synced_at: Time.current }.merge(attrs))
   end
 
   def listed
-    @controller.instance_variable_get(:@pager).records.map { |r| r[:termination].bi_id }.sort
+    @controller.instance_variable_get(:@pager).records.to_h { |r| [ r[:deal].id, r[:termination]&.bi_id ] }
   end
 
-  test "lists only the terminations of accounts with an AM, with their totals" do
+  test "follows only the flagged produits and new contracts, each with its latest matching termination" do
     sign_in @admin
     get resiliations_en_attente_path
     assert_response :success
-    assert_equal [ 1, 2, 3 ], listed, "no AM, or no account in the BI: left out"
-    assert_equal({ count: 3, accounts: 2, arr: 5_500.0 }, @controller.instance_variable_get(:@all_total))
-    assert_match "Contrat SideCare", @response.body
-    assert_match "Contrat externe", @response.body
-    assert_match "Am Suivi", @response.body
-    assert_no_match "Hors périmètre", @response.body
+    assert_equal({ @flagged.id => 2, @nouveau.id => 4, @without.id => nil }, listed,
+      "same company by name, same risk (santé et prévoyance covers both) and collège; the latest one wins")
+    assert_equal({ count: 3, with_letter: 2, missing_letter: 1 },
+      @controller.instance_variable_get(:@all_total))
+    assert_select "table.deals-table th", text: "Statut de résiliation"
+    assert_select "table.deals-table th", text: /ARR/, count: 0
+    assert_match "En attente de signature", @response.body
+    assert_match "Envoyée par l&#39;assuré", @response.body, "BI status codes carry the BO's labels"
+    assert_match "Aucune résiliation 2026 en cours", @response.body
     assert_select "button", text: "Connecter MCP SideCare"
     assert_select "[data-controller='live-refresh']", count: 0
   end
 
-  test "filters by AM, type, product and search" do
+  test "a live BO overlay gives the produit its current status" do
+    letter = BiPendingTermination.new(bi_id: 8, social_name: "ACME", product_type: 2, college_type: 1, operation_status: 7,
+      account_kind: "user_pro", account_bi_id: 108, created_on: Date.new(2026, 10, 20))
+    live = PendingTerminationsLive::Result.new(connected: true, read_at: Time.current,
+      rows: BiPendingTermination.with_accounts([ letter ]))
+    reader = Object.new
+    reader.define_singleton_method(:read) { |**| live }
+    PendingTerminationsLive.define_singleton_method(:new) { |**| reader }
     sign_in @admin
-    get resiliations_en_attente_path, params: { ams: [ "Kam Deux" ] }
-    assert_equal [ 3 ], listed
-    get resiliations_en_attente_path, params: { types: [ "Contrat externe" ] }
-    assert_equal [ 2 ], listed
-    get resiliations_en_attente_path, params: { products: [ "Santé" ] }
-    assert_equal [ 2, 3 ], listed
-    get resiliations_en_attente_path, params: { q: "filiale" }
-    assert_equal [ 1, 2 ], listed
-    assert_equal 4_000.0, @controller.instance_variable_get(:@total)[:arr]
+    get resiliations_en_attente_path
+    assert_equal 8, listed[@flagged.id]
+    assert_match "Annulée", @response.body
+    assert_select "[data-controller='live-refresh']"
+  ensure
+    PendingTerminationsLive.singleton_class.remove_method(:new)
   end
 
-  test "admins only, and the sidebar links to it" do
-    sign_in @kam
+  test "a group is searched on every user pro of its company set" do
+    filiale = Company.create!(name: "Filiale Nord", user: @am)
+    produit = deal(filiale, "Mutuelle", "Cadre", a_resilier: true)
+    termination(6, social_name: "Filiale Nord", account_kind: "set", account_bi_id: 10, product_type: 2, college_type: 1)
+    termination(7, social_name: "Filiale Sud", account_kind: "set", account_bi_id: 10, product_type: 1, college_type: 1)
+    sign_in @admin
     get resiliations_en_attente_path
-    assert_redirected_to root_path
+    assert_equal 7, listed[produit.id], "the termination sits on another user pro of the group"
+  end
+
+  test "a canceled termination leaves the letter missing, and gives way to a live one" do
+    termination(8, social_name: "ACME", product_type: 2, college_type: 1, operation_status: 7, created_on: Date.new(2026, 10, 15))
+    canceled_only = deal(Company.create!(name: "Annulée SA", user: @am), "Mutuelle", "Cadre", a_resilier: true)
+    termination(9, social_name: "Annulee", product_type: 1, college_type: 1, operation_status: 7)
+    sign_in @admin
+    get resiliations_en_attente_path
+    assert_equal 2, listed[@flagged.id], "the later canceled duplicate does not hide the letter awaiting signature"
+    assert_equal 9, listed[canceled_only.id]
+    assert_equal({ count: 4, with_letter: 2, missing_letter: 2 }, @controller.instance_variable_get(:@all_total))
+
+    get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
+    assert_equal [ @without.id, canceled_only.id ].sort, listed.keys.sort
+    get resiliations_en_attente_path, params: { lettres: [ "Lettre éditée" ] }
+    assert_equal [ @flagged.id, @nouveau.id ].sort, listed.keys.sort
+  end
+
+  test "each card filters the table on its letter state, the other filters kept" do
+    sign_in @admin
+    get resiliations_en_attente_path, params: { risques: [ "Mutuelle" ], lettres: [ "Lettre éditée" ], rs_page: 2 }
+    missing = resiliations_en_attente_path(risques: [ "Mutuelle" ], lettres: [ "Lettre attendue manquante" ])
+    assert_select "a.metric-card[href=?]", missing, text: /Lettre attendue manquante/
+    assert_select "a.metric-card[href=?]", resiliations_en_attente_path(risques: [ "Mutuelle" ]), text: /Produits suivis/
+  end
+
+  test "BI sync and live refresh go back to the page with its filters" do
+    sign_in @admin
+    back = "http://www.example.com#{resiliations_en_attente_path(risques: [ "Mutuelle" ])}"
+    post sync_resiliations_en_attente_path, headers: { "HTTP_REFERER" => back }
+    assert_redirected_to back
+    assert_match "Synchronisation BI impossible", flash[:alert]
+    post refresh_resiliations_en_attente_path, headers: { "HTTP_REFERER" => back }
+    assert_redirected_to back
+    assert_match "Connectez MCP SideCare", flash[:alert]
+  end
+
+  test "filters by team, risk, status and search" do
+    sign_in @admin
+    get resiliations_en_attente_path, params: { statuts: [ "Aucune résiliation 2026 en cours" ] }
+    assert_equal [ @without.id ], listed.keys
+    get resiliations_en_attente_path, params: { risques: [ "Prévoyance" ] }
+    assert_equal [ @flagged.id ], listed.keys
+    get resiliations_en_attente_path, params: { q: "groupe" }
+    assert_equal [ @without.id ], listed.keys
+
+    kam_produit = deal(Company.create!(name: "Client KAM", user: @kam), "Mutuelle", "Cadre", a_resilier: true)
+    get resiliations_en_attente_path, params: { roles: [ "KAM" ] }
+    assert_equal [ kam_produit.id ], listed.keys
+    get resiliations_en_attente_path, params: { roles: [ "AM" ] }
+    assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
+  end
+
+  test "every user sees the page and the sidebar links to it; the BI import stays with the administrators" do
+    reader = User.create!(email: "lecteur-resil@example.com", name: "Lecteur Resil", reader: true, active: true)
+    [ @am, @kam, reader ].each do |user|
+      sign_in user
+      get resiliations_en_attente_path
+      assert_response :success
+      assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort, "the whole table, as in Vue globale"
+      assert_select "a.app-nav-link.active", text: "Suivi des résiliations"
+      assert_select "button", text: "Synchroniser la BI", count: 0
+      assert_select "button", text: "Connecter MCP SideCare", count: 0
+    end
+
+    sign_in @am
     post refresh_resiliations_en_attente_path
+    assert_match "Connectez MCP SideCare", flash[:alert], "an AM may re-read the BO"
+    post sync_resiliations_en_attente_path
     assert_redirected_to root_path
+    assert_equal "Réservé aux administrateurs.", flash[:alert]
+
+    sign_in reader
+    post refresh_resiliations_en_attente_path
+    assert_match "lecture seule", flash[:alert]
 
     sign_in @admin
     get resiliations_en_attente_path
-    assert_select "a.app-nav-link.active", text: "Résiliations en attente"
+    assert_select "button", text: "Synchroniser la BI"
+    assert_select "button", text: "Connecter MCP SideCare"
   end
 end

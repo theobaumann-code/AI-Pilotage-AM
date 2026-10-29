@@ -1,11 +1,15 @@
 # Overlay the current BO state on the BI snapshot. Never write live letters into the BI table: the next
 # BI import can lag behind the BO. A failed or partial read preserves the entire snapshot, with a warning.
+# Every letter created in 2026 is followed whatever its status, so a signed or canceled one stays with its new
+# status. Rows are [termination, account] pairs, as BiPendingTermination.with_accounts returns them.
 class PendingTerminationsLive
   Result = Struct.new(:rows, :read_at, :error, :connected, keyword_init: true)
   PRODUCTS = { "other" => 0, "health_mutual" => 1, "provident_insurance" => 2, "health_and_provident" => 3,
     "tns_health_mutual" => 4, "tns_provident_insurance" => 5, "civil_liability" => 6 }.freeze
   COLLEGES = { "cadre" => "Cadres", "no_cadre" => "Non Cadres", "all_staff" => "Ensemble du personnel" }.freeze
-  WAITING = "termination_waiting_for_signature".freeze
+  COLLEGE_TYPES = { "cadre" => 1, "no_cadre" => 2, "all_staff" => 3 }.freeze
+  STATUSES = BiPendingTermination::STATUS_CODES.invert.freeze
+  FOLLOWED_FROM = Date.new(2026, 1, 1)
 
   def initialize(client: nil, context_client: nil, cache: Rails.cache)
     @client = client
@@ -21,19 +25,18 @@ class PendingTerminationsLive
     settings = AppSetting.instance
     imported = settings.pending_terminations_imported_through
     raise SidecareMcpClient::Error, "Synchronisez la BI pour initialiser la vision en direct." unless imported
-    key = [ "pending-terminations-live-v1", connection&.id, connection&.updated_at&.to_f,
+    key = [ "pending-terminations-live-v2", connection&.id, connection&.updated_at&.to_f,
       settings.pending_terminations_synced_at&.to_f, imported.iso8601, today.iso8601 ]
     @cache.delete(key) if force
     live = @cache.fetch(key, expires_in: 60.seconds) do
       letters = (@client || SidecareMcpClient.new(connection: connection)).terminations(from: [ imported, today ].min, through: today)
       validate!(letters)
-      waiting = letters.select { |letter| letter["operation_status"] == WAITING }
-      { letters: letters, context: context(waiting), read_at: Time.current }
+      { letters: letters, context: context(letters.select { |letter| followed?(letter) }), read_at: Time.current }
     end
     changed = live[:letters].map { |letter| letter.fetch("id") }
     indexed = baseline.index_by(&:bi_id)
     rows = baseline.reject { |termination| changed.include?(termination.bi_id) }
-    live[:letters].select { |letter| letter["operation_status"] == WAITING }.each do |letter|
+    live[:letters].select { |letter| followed?(letter) }.each do |letter|
       old = indexed[letter["id"]]
       facts = live[:context][letter["id"]]
       raise SidecareMcpClient::Error, "Rattachement BI incomplet pour les résiliations en direct." unless facts
@@ -41,7 +44,8 @@ class PendingTerminationsLive
       contract = letter["terminable"] || {}
       name = old&.name.presence || [ BiPendingTermination::PRODUCTS[product], letter["organization_name"], COLLEGES[letter["college_type"]] ].compact.join(" - ")
       rows << BiPendingTermination.new(bi_id: letter["id"], name: name, terminable_type: contract["type"],
-        terminable_id: contract["contract_id"], product_type: product, user_pro_id: letter.dig("company", "id"),
+        terminable_id: contract["contract_id"], product_type: product, college_type: COLLEGE_TYPES.fetch(letter["college_type"], 0),
+        operation_status: STATUSES[letter["operation_status"]], user_pro_id: letter.dig("company", "id"),
         social_name: letter.dig("company", "social_name"), created_on: Time.iso8601(letter["created_at"]).in_time_zone("Europe/Paris").to_date,
         termination_date: letter["termination_date"], account_kind: facts["account_kind"], account_bi_id: facts["account_bi_id"],
         contract_arr: facts["contract_arr"], synced_at: live[:read_at])
@@ -58,11 +62,11 @@ class PendingTerminationsLive
   end
 
   def with_accounts(terminations)
-    accounts = BiAccount.where(bi_id: terminations.map(&:account_bi_id).uniq).index_by { |account| [ account.kind, account.bi_id ] }
-    terminations.filter_map do |termination|
-      account = accounts[[ termination.account_kind, termination.account_bi_id ]]
-      { termination: termination, account: account } if account&.am_email.present?
-    end
+    BiPendingTermination.with_accounts(terminations)
+  end
+
+  def followed?(letter)
+    Time.iso8601(letter["created_at"]).in_time_zone("Europe/Paris").to_date >= FOLLOWED_FROM
   end
 
   def validate!(letters)

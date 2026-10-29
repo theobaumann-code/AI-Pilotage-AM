@@ -1,8 +1,7 @@
-<% content_for :title, "Résiliations en attente - Pilotage NRR" %>
-<% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
+<% content_for :title, "Suivi des résiliations - Pilotage NRR" %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
 
-<h1 class="section-title">Résiliations en attente de signature</h1>
+<h1 class="section-title">Suivi des résiliations</h1>
 
 <div class="bi-sync-bar" data-controller="<%= "live-refresh" if @live.connected %>">
   <span>
@@ -22,87 +21,102 @@
       <strong>Aucune donnée BI synchronisée pour l'instant.</strong>
     <% end %>
   </span>
-  <% if @live.connected %>
+  <% if @live.connected && !current_user.read_only? %>
     <%= button_to "Actualiser maintenant", refresh_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Actualisation…" } %>
   <% end %>
-  <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
-        data: { turbo_submits_with: "Synchronisation…" } %>
-  <%= button_to(@live.connected ? "Reconnecter SideCare" : "Connecter MCP SideCare", sidecare_mcp_connection_path,
-        class: "button", form: { style: "display:inline;" }, data: { turbo: false }) %>
-  <% if @live.connected %>
-    <%= button_to "Déconnecter", sidecare_mcp_connection_path, method: :delete, class: "button", form: { style: "display:inline;" } %>
+  <%# The BI import and the MCP connection stay with the administrators. %>
+  <% if current_user.admin? %>
+    <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
+          data: { turbo_submits_with: "Synchronisation…" } %>
+    <%= button_to(@live.connected ? "Reconnecter SideCare" : "Connecter MCP SideCare", sidecare_mcp_connection_path,
+          class: "button", form: { style: "display:inline;" }, data: { turbo: false }) %>
+    <% if @live.connected %>
+      <%= button_to "Déconnecter", sidecare_mcp_connection_path, method: :delete, class: "button", form: { style: "display:inline;" } %>
+    <% end %>
   <% end %>
 </div>
 
+<%# Each card filters the table on its letter state, the other filters kept. %>
 <div class="metrics-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));margin-bottom:20px;">
-  <div class="metric-card metric-card--compact">
-    <div class="metric-card-title">Résiliations en attente</div>
-    <div class="metric-col-value"><%= @all_total[:count] %></div>
-  </div>
-  <div class="metric-card metric-card--compact">
-    <div class="metric-card-title">Comptes concernés</div>
-    <div class="metric-col-value"><%= @all_total[:accounts] %></div>
-  </div>
-  <div class="metric-card metric-card--compact">
-    <div class="metric-card-title">ARR des contrats SideCare visés</div>
-    <div class="metric-col-value"><%= eur.call(@all_total[:arr]) %></div>
-  </div>
+  <% [ [ "Produits suivis", @all_total[:count], [] ],
+       [ ResiliationsEnAttenteController::LETTER_EDITED, @all_total[:with_letter], [ ResiliationsEnAttenteController::LETTER_EDITED ] ],
+       [ ResiliationsEnAttenteController::LETTER_MISSING, @all_total[:missing_letter], [ ResiliationsEnAttenteController::LETTER_MISSING ] ] ].each do |title, value, lettres| %>
+    <% query = request.query_parameters.except("lettres", "lettres_open", "rs_page").merge(lettres.any? ? { "lettres" => lettres } : {}) %>
+    <%= link_to resiliations_en_attente_path(query), class: "metric-card metric-card--compact",
+          style: "text-decoration:none;color:inherit;#{'border-color:var(--primary);' if @lettres == lettres}" do %>
+      <div class="metric-card-title"><%= title %></div>
+      <div class="metric-col-value"><%= value %></div>
+    <% end %>
+  <% end %>
 </div>
 
 <div class="section-card" id="resiliations">
   <div class="table-toolbar">
-    <h2>Résiliations</h2>
+    <h2>Produits à résilier et nouveaux contrats</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "ams", "ams_open", "types", "types_open", "products", "products_open", "rs_page") %>
-        <%= live_search_field :q, @q, placeholder: "Rechercher un client, un compte, un contrat…" %>
+        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page") %>
+        <%= live_search_field :q, @q, placeholder: "Rechercher un client, une résiliation…" %>
+        <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
         <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
-        <%= render "shared/checklist_filter", param_name: "types", options: @type_options, selected: @types, legend: "Type" %>
-        <%= render "shared/checklist_filter", param_name: "products", options: @product_options, selected: @products, legend: "Produit" %>
+        <%= render "shared/checklist_filter", param_name: "risques", options: @risque_options, selected: @risques, legend: "Risque" %>
+        <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut" %>
+        <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre" %>
       <% end %>
     </div>
   </div>
   <p class="section-sub" style="margin-top:-8px;">
-    <strong><%= @total[:count] %></strong> résiliation<%= "s" if @total[:count] > 1 %> sur <strong><%= @total[:accounts] %></strong> compte<%= "s" if @total[:accounts] > 1 %>
-    · ARR des contrats SideCare visés <strong><%= eur.call(@total[:arr]) %></strong>.
-    Résiliations au statut « En attente de signature » dans le BO, sur un compte qui a un AM / KAM.
-    Les portefeuilles AM et les montants d'ARR restent issus de la BI.
-    « Contrat SideCare » : le client résilie un contrat SideCare (ARR = T1 2026 × 4, net) ; « Contrat externe » : il résilie son contrat chez un autre assureur.
+    <strong><%= @total[:count] %></strong> produit<%= "s" if @total[:count] > 1 %>, dont <strong><%= @total[:missing_letter] %></strong> sans lettre éditée.
+    Produits cochés « A résilier » ou au statut « Nouveau contrat ». Pour chacun, la résiliation BO la plus récente créée en 2026
+    sur la même entreprise (retrouvée par son nom ; pour un groupe, sur tous ses user pros), le même risque et le même collège.
+    Sans résiliation, ou avec une résiliation annulée, la lettre attendue est manquante : un nom différent entre Pilotage
+    et le BO peut aussi la faire apparaître manquante.
   </p>
   <div class="table-scroll">
     <table class="deals-table">
       <thead>
         <tr>
           <%= sortable_th(@pager, :client, "Client") %>
-          <%= sortable_th(@pager, :compte, "Compte") %>
           <%= sortable_th(@pager, :am, "AM") %>
-          <th>Contrat</th>
-          <%= sortable_th(@pager, :type, "Type") %>
-          <%= sortable_th(@pager, :produit, "Produit") %>
+          <%= sortable_th(@pager, :risque, "Risque") %>
+          <%= sortable_th(@pager, :college, "Collège") %>
+          <th>Suivi</th>
+          <%= sortable_th(@pager, :statut, "Statut de résiliation") %>
+          <th>Résiliation BO</th>
           <%= sortable_th(@pager, :cree_le, "Créée le") %>
           <%= sortable_th(@pager, :date_effet, "Date d'effet") %>
-          <%= sortable_th(@pager, :arr, "ARR du contrat (€)") %>
-          <%= sortable_th(@pager, :arr_compte, "ARR du compte (€)") %>
         </tr>
       </thead>
       <tbody>
         <% if @pager.records.empty? %>
-          <tr><td colspan="10" class="empty-state">Aucune résiliation en attente pour ce filtre.</td></tr>
+          <tr><td colspan="9" class="empty-state">Aucun produit à résilier ni nouveau contrat pour ce filtre.</td></tr>
         <% else %>
           <% @pager.records.each do |r| %>
-            <% t = r[:termination]; a = r[:account] %>
+            <% d = r[:deal]; t = r[:termination] %>
             <tr>
-              <td><strong><%= t.social_name.presence || "-" %></strong></td>
-              <td><%= a.name %><% if a.set? %><br><small style="color:var(--text-muted);"><%= a.kind_label %></small><% end %></td>
-              <td><%= a.am_name.presence || a.am_email %></td>
-              <td><%= t.name.presence || "-" %></td>
-              <td><span class="badge <%= t.terminable_type == "InternalContract" ? "ko" : "reader" %>"><%= t.type_label %></span></td>
-              <td><%= t.product_label %></td>
-              <td><%= day.call(t.created_on) %></td>
-              <td><%= day.call(t.termination_date) %></td>
-              <td class="numeric"><%= t.contract_arr ? eur.call(t.contract_arr) : "-" %></td>
-              <td class="numeric"><%= eur.call(a.arr) %></td>
+              <td><strong><%= d.company.name %></strong></td>
+              <td><%= d.company.user.name %></td>
+              <td><%= d.produit %><br><small style="color:var(--text-muted);"><%= d.assureur %></small></td>
+              <td><%= d.college %></td>
+              <td>
+                <% if d.a_resilier %><span class="badge ko">A résilier</span><% end %>
+                <% if d.statut_renouvellement == "Nouveau contrat" %><span class="badge reader">Nouveau contrat</span><% end %>
+              </td>
+              <% if t %>
+                <td>
+                  <span class="badge <%= t.canceled? ? "ko" : "kam" %>"><%= t.status_label %></span>
+                  <% if t.canceled? %><br><small style="color:var(--text-muted);"><%= ResiliationsEnAttenteController::LETTER_MISSING %></small><% end %>
+                </td>
+                <td><%= t.name.presence || "-" %><br><small style="color:var(--text-muted);"><%= t.type_label %> · <%= t.product_label %></small></td>
+                <td><%= day.call(t.created_on) %></td>
+                <td><%= day.call(t.termination_date) %></td>
+              <% else %>
+                <td><span class="badge ko">Aucune résiliation 2026 en cours</span></td>
+                <td>-</td>
+                <td>-</td>
+                <td>-</td>
+              <% end %>
             </tr>
           <% end %>
         <% end %>

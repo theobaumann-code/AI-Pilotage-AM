@@ -277,6 +277,12 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     get resiliations_en_attente_path, params: { ams: [ "Am Upsell" ] }
     assert_equal [ signed.id ], listed.keys, "an upsell sits with its own AM"
 
+    get resiliations_en_attente_path, params: { types: [ "Upsell" ] }
+    assert_equal [ signed.id, in_progress.id, missing.id ].sort, listed.keys.sort
+    get resiliations_en_attente_path, params: { types: [ "Renouvellement" ] }
+    assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
+    assert_select ".checklist-filter-label", text: /Type de suivi/
+
     post exclude_resiliations_en_attente_path, params: { deal_id: missing.id, reason: "Lettre sur la holding" }
     assert TerminationExclusion.exists?(deal_id: missing.id)
   end

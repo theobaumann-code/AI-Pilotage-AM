@@ -16,6 +16,9 @@ class ResiliationsEnAttenteController < ApplicationController
   LETTER_EXCLUDED = "Exclu".freeze
   # An upsell replaces the client's current contract once it is signed or on its way: its letter is then expected.
   UPSELL_STATUTS = [ "En cours", UpsellDeal::SIGNE ].freeze
+  # The kind of follow-up: a produit to renew ("A résilier" or "Nouveau contrat") or an upsell.
+  TYPE_RENEWAL = "Renouvellement".freeze
+  TYPE_UPSELL = "Upsell".freeze
 
   before_action :require_strict_admin!, only: :sync
 
@@ -41,11 +44,13 @@ class ResiliationsEnAttenteController < ApplicationController
     @q = params[:q].to_s.strip
     @roles = Array(params[:roles]).reject(&:blank?)
     @ams = Array(params[:ams]).reject(&:blank?)
+    @types = Array(params[:types]).reject(&:blank?)
     @risques = Array(params[:risques]).reject(&:blank?)
     @statuts = Array(params[:statuts]).reject(&:blank?)
     @lettres = Array(params[:lettres]).reject(&:blank?)
     @role_options = [ "Admin", "KAM", "AM" ]
     @am_options = all.map { |r| r[:deal].effective_user.name }.uniq.sort
+    @type_options = [ TYPE_RENEWAL, TYPE_UPSELL ]
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort
     @statut_options = all.map { |r| statut(r) }.uniq.sort
     @lettre_options = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING, LETTER_EXCLUDED ]
@@ -58,6 +63,7 @@ class ResiliationsEnAttenteController < ApplicationController
     # Équipe as in Vue globale: the AM's team (the team leads sit with the AMs).
     rows = rows.select { |r| @roles.include?(r[:deal].effective_user.team_label) } if @roles.present?
     rows = rows.select { |r| @ams.include?(r[:deal].effective_user.name) } if @ams.present?
+    rows = rows.select { |r| @types.include?(type(r)) } if @types.present?
     rows = rows.select { |r| @risques.include?(r[:deal].produit) } if @risques.present?
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?
     rows = rows.select { |r| @lettres.include?(lettre(r)) } if @lettres.present?
@@ -113,6 +119,10 @@ class ResiliationsEnAttenteController < ApplicationController
   end
 
   private
+
+  def type(row)
+    row[:deal].is_a?(UpsellDeal) ? TYPE_UPSELL : TYPE_RENEWAL
+  end
 
   def statut(row)
     row[:termination]&.status_label || NONE

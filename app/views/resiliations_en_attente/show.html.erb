@@ -58,10 +58,11 @@
     <h2>Produits à résilier, nouveaux contrats et upsells</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page") %>
+        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "types", "types_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un client, une résiliation…" %>
         <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
         <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+        <%= render "shared/checklist_filter", param_name: "types", options: @type_options, selected: @types, legend: "Type de suivi" %>
         <%= render "shared/checklist_filter", param_name: "risques", options: @risque_options, selected: @risques, legend: "Risque" %>
         <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut" %>
         <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre" %>

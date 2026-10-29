@@ -83,6 +83,24 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_select "a[href='https://www.sidecare.com/administration/user_pros/30']", text: "User pro dans le BO"
     assert_equal [ "user_pro", 30 ], @controller.instance_variable_get(:@pager).records.find { |r| r[:deal] == solo }[:bo_company]
     assert_match "Entreprise introuvable dans le BO", @response.body
+
+    # The client's name links to its BO page too, termination or not.
+    assert_select "a[href='https://www.sidecare.com/administration/user_pros/1'][title='Ouvrir le client dans le BO']",
+      text: /ACME/, count: 2
+    assert_select "a[href='https://www.sidecare.com/administration/company_sets/10'][title='Ouvrir le client dans le BO']",
+      text: /Groupe Suivi/
+    assert_select "a[title='Ouvrir le client dans le BO']", text: /Inconnue/, count: 0
+  end
+
+  test "a client found only through its termination links to the termination's company set" do
+    BiAccount.create!(kind: "set", bi_id: 40, name: "Holding Voyages", arr: 0, synced_at: Time.current)
+    deal(Company.create!(name: "Voyages Sud", user: @am), "Mutuelle", "Cadre", a_resilier: true)
+    termination(20, social_name: "Voyages Sud", account_kind: "set", account_bi_id: 40, product_type: 1, college_type: 1)
+    BiPendingTermination.find_by!(bi_id: 20).update!(user_pro_id: nil)
+    sign_in @admin
+    get resiliations_en_attente_path
+    assert_select "a[href='https://www.sidecare.com/administration/company_sets/40'][title='Ouvrir le client dans le BO']",
+      text: /Voyages Sud/
   end
 
   test "a group is searched on every user pro of its company set" do

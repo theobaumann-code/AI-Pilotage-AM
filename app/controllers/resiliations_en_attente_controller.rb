@@ -20,10 +20,13 @@ class ResiliationsEnAttenteController < ApplicationController
       .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a
     matches = BiPendingTermination.matches_for(deals, @live.rows)
     latest = matches.transform_values(&:first)
-    # Without a termination to link to, the BO link goes to the company: its user pro, or its company set.
-    companies = BiPendingTermination.bo_companies_for(deals.reject { |d| latest[d.id] }, @live.rows)
+    # The client's BO page (its name links to it): the user pro or company set of that name, otherwise the company
+    # set - or user pro - its termination sits on.
+    companies = BiPendingTermination.bo_companies_for(deals, @live.rows)
     all = deals.map do |d|
-      { deal: d, termination: latest[d.id], others: matches[d.id].drop(1), bo_company: companies[d.id] }
+      t = latest[d.id]
+      company = companies[d.id] || (t && (t.account_kind == "set" ? [ "set", t.account_bi_id ] : [ "user_pro", t.user_pro_id ]))
+      { deal: d, termination: t, others: matches[d.id].drop(1), bo_company: company }
     end
     @all_total = totals(all)
 

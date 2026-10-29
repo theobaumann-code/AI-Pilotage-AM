@@ -99,7 +99,17 @@
           <% @pager.records.each do |r| %>
             <% d = r[:deal]; t = r[:termination] %>
             <tr>
-              <td><strong><%= d.company.name %></strong></td>
+              <td>
+                <% if r[:bo_company] %>
+                  <%= link_to BiPendingTermination.bo_company_url(*r[:bo_company]), target: "_blank", rel: "noopener",
+                        title: "Ouvrir le client dans le BO", style: "color:inherit;" do %>
+                    <strong><%= d.company.name %></strong>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:10px;"></i>
+                  <% end %>
+                <% else %>
+                  <strong><%= d.company.name %></strong>
+                <% end %>
+              </td>
               <td><%= d.company.user.name %></td>
               <td><%= d.produit %><br><small style="color:var(--text-muted);"><%= d.assureur %></small></td>
               <td><%= d.college %></td>

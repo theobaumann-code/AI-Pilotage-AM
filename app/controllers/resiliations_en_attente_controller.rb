@@ -1,15 +1,21 @@
 # Temporary "Suivi des résiliations" rubric, to be removed with BiPendingTermination: every produit flagged
-# "A résilier" or renewed as a "Nouveau contrat", with the 2026 BO termination that counts on the same company, risk
-# and collège (BiPendingTermination.matches_for: a signed one first) and its status, the BI snapshot overlaid live
+# "A résilier" or renewed as a "Nouveau contrat", and every upsell signed or in progress, with the 2026 BO termination
+# that counts on the same company, risk and collège - the risk alone for an upsell
+# (BiPendingTermination.matches_for: a signed one first) and its status, the BI snapshot overlaid live
 # from the BO (PendingTerminationsLive). A signed termination means the produit is already terminated, whatever other
 # letter is still in progress; with no termination, or only a canceled one, its expected letter is missing.
 # Open to every user, like Vue globale; the BI import stays with the administrators (the MCP connection too, see
-# SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh.
+# SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh and exclusions.
+# A produit set aside by hand (TerminationExclusion: its letter sits on another BO company, say) stays listed as
+# excluded, out of the letter counts, until it is reinstated.
 class ResiliationsEnAttenteController < ApplicationController
   NONE = "Aucune résiliation 2026 en cours".freeze
   LETTER_MISSING = "Lettre attendue manquante".freeze
   LETTER_EDITED = "Lettre éditée".freeze
   LETTER_SIGNED = "Déjà résilié".freeze
+  LETTER_EXCLUDED = "Exclu".freeze
+  # An upsell replaces the client's current contract once it is signed or on its way: its letter is then expected.
+  UPSELL_STATUTS = [ "En cours", UpsellDeal::SIGNE ].freeze
 
   before_action :require_strict_admin!, only: :sync
 
@@ -17,16 +23,18 @@ class ResiliationsEnAttenteController < ApplicationController
     @last_synced_at = AppSetting.instance.pending_terminations_synced_at || BiPendingTermination.last_synced_at
     @live = PendingTerminationsLive.new.read
     deals = ProduitDeal.includes(company: :user)
-      .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a
+      .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a +
+      UpsellDeal.includes(:user, company: :user).where(statut_signature: UPSELL_STATUTS).to_a
     matches = BiPendingTermination.matches_for(deals, @live.rows)
     latest = matches.transform_values(&:first)
     # The client's BO page (its name links to it): the user pro or company set of that name, otherwise the company
     # set - or user pro - its termination sits on.
     companies = BiPendingTermination.bo_companies_for(deals, @live.rows)
+    exclusions = TerminationExclusion.includes(:user).where(deal_id: deals.map(&:id)).index_by(&:deal_id)
     all = deals.map do |d|
       t = latest[d.id]
       company = companies[d.id] || (t && (t.account_kind == "set" ? [ "set", t.account_bi_id ] : [ "user_pro", t.user_pro_id ]))
-      { deal: d, termination: t, others: matches[d.id].drop(1), bo_company: company }
+      { deal: d, termination: t, others: matches[d.id].drop(1), bo_company: company, exclusion: exclusions[d.id] }
     end
     @all_total = totals(all)
 
@@ -37,10 +45,10 @@ class ResiliationsEnAttenteController < ApplicationController
     @statuts = Array(params[:statuts]).reject(&:blank?)
     @lettres = Array(params[:lettres]).reject(&:blank?)
     @role_options = [ "Admin", "KAM", "AM" ]
-    @am_options = all.map { |r| r[:deal].company.user.name }.uniq.sort
+    @am_options = all.map { |r| r[:deal].effective_user.name }.uniq.sort
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort
     @statut_options = all.map { |r| statut(r) }.uniq.sort
-    @lettre_options = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING ]
+    @lettre_options = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING, LETTER_EXCLUDED ]
 
     rows = all
     if @q.present?
@@ -48,8 +56,8 @@ class ResiliationsEnAttenteController < ApplicationController
       rows = rows.select { |r| [ r[:deal].company.name, r[:termination]&.name ].any? { |s| s.to_s.downcase.include?(needle) } }
     end
     # Équipe as in Vue globale: the AM's team (the team leads sit with the AMs).
-    rows = rows.select { |r| @roles.include?(r[:deal].company.user.team_label) } if @roles.present?
-    rows = rows.select { |r| @ams.include?(r[:deal].company.user.name) } if @ams.present?
+    rows = rows.select { |r| @roles.include?(r[:deal].effective_user.team_label) } if @roles.present?
+    rows = rows.select { |r| @ams.include?(r[:deal].effective_user.name) } if @ams.present?
     rows = rows.select { |r| @risques.include?(r[:deal].produit) } if @risques.present?
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?
     rows = rows.select { |r| @lettres.include?(lettre(r)) } if @lettres.present?
@@ -58,9 +66,9 @@ class ResiliationsEnAttenteController < ApplicationController
     @pager = TablePager.new(rows, params: params.reverse_merge("rs_size" => 50), prefix: "rs",
       sort_procs: {
         client: ->(r) { TablePager.key(r[:deal].company.name) },
-        am: ->(r) { TablePager.key(r[:deal].company.user.name) },
+        am: ->(r) { TablePager.key(r[:deal].effective_user.name) },
         risque: ->(r) { TablePager.key(r[:deal].produit) },
-        college: ->(r) { TablePager.key(r[:deal].college) },
+        college: ->(r) { TablePager.key(r[:deal].is_a?(UpsellDeal) ? nil : r[:deal].college) },
         statut: ->(r) { TablePager.key(statut(r)) },
         cree_le: ->(r) { TablePager.key(r[:termination]&.created_on) },
         date_effet: ->(r) { TablePager.key(r[:termination]&.termination_date) }
@@ -87,6 +95,23 @@ class ResiliationsEnAttenteController < ApplicationController
     redirect_back_or_to resiliations_en_attente_path, **message
   end
 
+  # Excluding again only updates the reason.
+  def exclude
+    deal = Deal.find(params[:deal_id])
+    exclusion = TerminationExclusion.find_or_initialize_by(deal: deal)
+    if exclusion.update(reason: params[:reason].to_s, user: current_user)
+      redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} exclu du suivi."
+    else
+      redirect_back_or_to resiliations_en_attente_path, alert: exclusion.errors.full_messages.to_sentence
+    end
+  end
+
+  def reinstate
+    deal = Deal.find(params[:deal_id])
+    TerminationExclusion.where(deal: deal).delete_all
+    redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} réintégré au suivi."
+  end
+
   private
 
   def statut(row)
@@ -98,16 +123,17 @@ class ResiliationsEnAttenteController < ApplicationController
   end
 
   def lettre(row)
-    if letter_missing?(row) then LETTER_MISSING
+    if row[:exclusion] then LETTER_EXCLUDED
+    elsif letter_missing?(row) then LETTER_MISSING
     elsif row[:termination].signed? then LETTER_SIGNED
     else LETTER_EDITED
     end
   end
 
-  # with_letter: edited, not signed yet.
+  # with_letter: edited, not signed yet. An excluded produit counts in none of the letter states.
   def totals(rows)
     counts = rows.map { |r| lettre(r) }.tally
     { count: rows.size, signed: counts.fetch(LETTER_SIGNED, 0), with_letter: counts.fetch(LETTER_EDITED, 0),
-      missing_letter: counts.fetch(LETTER_MISSING, 0) }
+      missing_letter: counts.fetch(LETTER_MISSING, 0), excluded: counts.fetch(LETTER_EXCLUDED, 0) }
   end
 end

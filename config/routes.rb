@@ -33,6 +33,8 @@ Rails.application.routes.draw do
   resource :resiliations_en_attente, only: [ :show ], path: "resiliations-en-attente", controller: "resiliations_en_attente" do
     post :sync
     post :refresh
+    post :exclude
+    post :reinstate
   end
   resource :sidecare_mcp_connection, only: [ :create, :destroy ] do
     get :callback

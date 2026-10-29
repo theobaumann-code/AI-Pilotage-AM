@@ -43,7 +43,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal({ @flagged.id => 2, @nouveau.id => 4, @without.id => nil }, listed,
       "same company by name, same risk (santé et prévoyance covers both) and collège; the latest one wins")
-    assert_equal({ count: 3, signed: 1, with_letter: 1, missing_letter: 1 },
+    assert_equal({ count: 3, signed: 1, with_letter: 1, missing_letter: 1, excluded: 0 },
       @controller.instance_variable_get(:@all_total))
     assert_select "table.deals-table th", text: "Statut de résiliation"
     assert_select "table.deals-table th", text: /ARR/, count: 0
@@ -121,7 +121,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     get resiliations_en_attente_path
     assert_equal 2, listed[@flagged.id], "the later canceled duplicate does not hide the letter awaiting signature"
     assert_equal 9, listed[canceled_only.id]
-    assert_equal({ count: 4, signed: 1, with_letter: 1, missing_letter: 2 }, @controller.instance_variable_get(:@all_total))
+    assert_equal({ count: 4, signed: 1, with_letter: 1, missing_letter: 2, excluded: 0 }, @controller.instance_variable_get(:@all_total))
 
     get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
     assert_equal [ @without.id, canceled_only.id ].sort, listed.keys.sort
@@ -155,7 +155,43 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     get resiliations_en_attente_path, params: { risques: [ "Mutuelle" ], lettres: [ "Lettre éditée" ], rs_page: 2 }
     missing = resiliations_en_attente_path(risques: [ "Mutuelle" ], lettres: [ "Lettre attendue manquante" ])
     assert_select "a.metric-card[href=?]", missing, text: /Lettre attendue manquante/
-    assert_select "a.metric-card[href=?]", resiliations_en_attente_path(risques: [ "Mutuelle" ]), text: /Produits suivis/
+    assert_select "a.metric-card[href=?]", resiliations_en_attente_path(risques: [ "Mutuelle" ]), text: /Produits et upsells suivis/
+  end
+
+  test "a produit excluded by hand stays listed, out of the letter counts, until it is reinstated" do
+    sign_in @am
+    back = "http://www.example.com#{resiliations_en_attente_path(risques: [ "Mutuelle" ])}"
+    post exclude_resiliations_en_attente_path, params: { deal_id: @without.id, reason: "  Lettre sur l'autre entité  " },
+      headers: { "HTTP_REFERER" => back }
+    assert_redirected_to back
+    exclusion = TerminationExclusion.find_by!(deal: @without)
+    assert_equal [ "Lettre sur l'autre entité", @am ], [ exclusion.reason, exclusion.user ]
+
+    get resiliations_en_attente_path
+    assert_equal({ count: 3, signed: 1, with_letter: 1, missing_letter: 0, excluded: 1 },
+      @controller.instance_variable_get(:@all_total))
+    assert_includes listed.keys, @without.id
+    assert_select "button", text: "Réintégrer", count: 1
+    assert_match "Lettre sur l&#39;autre entité", @response.body
+    get resiliations_en_attente_path, params: { lettres: [ "Exclu" ] }
+    assert_equal [ @without.id ], listed.keys
+    get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
+    assert_empty listed.keys
+
+    post exclude_resiliations_en_attente_path, params: { deal_id: @without.id, reason: "" }
+    assert_nil exclusion.reload.reason, "excluding again only updates the reason"
+    post reinstate_resiliations_en_attente_path, params: { deal_id: @without.id }
+    assert_not TerminationExclusion.exists?(deal_id: @without.id)
+    get resiliations_en_attente_path
+    assert_equal 1, @controller.instance_variable_get(:@all_total)[:missing_letter]
+
+    reader = User.create!(email: "lecteur-excl@example.com", name: "Lecteur Excl", reader: true, active: true)
+    sign_in reader
+    post exclude_resiliations_en_attente_path, params: { deal_id: @without.id }
+    assert_match "lecture seule", flash[:alert]
+    assert_not TerminationExclusion.exists?(deal_id: @without.id)
+    get resiliations_en_attente_path
+    assert_select "input[type=submit][value=Exclure]", count: 0
   end
 
   test "BI sync and live refresh go back to the page with its filters" do
@@ -212,5 +248,36 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     get resiliations_en_attente_path
     assert_select "button", text: "Synchroniser la BI"
     assert_select "button", text: "Connecter MCP SideCare"
+  end
+
+  test "an upsell signed or in progress is followed too, its letter matched on the company and risk alone" do
+    other_am = User.create!(email: "am-upsell@example.com", name: "Am Upsell", active: true)
+    nord = Company.create!(name: "Nord Logistique", user: @am)
+    upsell = ->(produit, statut, **attrs) do
+      UpsellDeal.create!({ company: nord, produit: produit, statut_signature: statut, nombre_salaries: 10,
+        probabilite_signature: 50, arr: 0, taux: 0 }.merge(attrs))
+    end
+    signed = upsell.call("Prévoyance", "Signé", user: other_am)
+    in_progress = upsell.call("Mutuelle/Prévoyance", "En cours")
+    missing = upsell.call("Mutuelle", "En cours", company: Company.create!(name: "Sud Transports", user: @am))
+    upsell.call("Mutuelle", "Non démarré")
+    upsell.call("Mutuelle", "Perdu")
+    termination(30, social_name: "Nord Logistique SAS", product_type: 2, college_type: 2, operation_status: 5) # any collège
+    termination(31, social_name: "Nord Logistique", product_type: 1, college_type: 3, operation_status: 1)
+    sign_in @admin
+    get resiliations_en_attente_path
+    found = listed.slice(signed.id, in_progress.id, missing.id)
+    assert_equal({ signed.id => 30, in_progress.id => 30, missing.id => nil }, found,
+      "Mutuelle/Prévoyance covers either risk, the signed letter first")
+    assert_equal 6, listed.size, "not started and lost upsells are not followed"
+    assert_equal({ count: 6, signed: 3, with_letter: 1, missing_letter: 2, excluded: 0 },
+      @controller.instance_variable_get(:@all_total))
+    assert_match "Upsell", @response.body
+
+    get resiliations_en_attente_path, params: { ams: [ "Am Upsell" ] }
+    assert_equal [ signed.id ], listed.keys, "an upsell sits with its own AM"
+
+    post exclude_resiliations_en_attente_path, params: { deal_id: missing.id, reason: "Lettre sur la holding" }
+    assert TerminationExclusion.exists?(deal_id: missing.id)
   end
 end

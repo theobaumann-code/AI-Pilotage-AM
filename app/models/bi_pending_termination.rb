@@ -26,8 +26,8 @@ class BiPendingTermination < ApplicationRecord
                        termination_sent_by_insuree terminated_by_insurer].freeze
 
   # A produit's risk and collège as the BO codes them (product_type, college_type). A "santé et prévoyance"
-  # termination covers both risks.
-  PRODUIT_TYPES = { "Mutuelle" => [ 1, 3, 4 ], "Prévoyance" => [ 2, 3, 5 ] }.freeze
+  # termination covers both risks; a "Mutuelle/Prévoyance" upsell, any letter of either.
+  PRODUIT_TYPES = { "Mutuelle" => [ 1, 3, 4 ], "Prévoyance" => [ 2, 3, 5 ], "Mutuelle/Prévoyance" => [ 1, 2, 3, 4, 5 ] }.freeze
   COLLEGE_TYPES = { "Cadre" => 1, "Non cadre" => 2, "Ensemble du personnel" => 3 }.freeze
   LEGAL_FORMS = /\b(sas|sasu|sarl|eurl|sa|sci|snc|selarl|scop)\b/
   BO_URL = "https://www.sidecare.com/administration".freeze
@@ -48,7 +48,7 @@ class BiPendingTermination < ApplicationRecord
     I18n.transliterate(name.to_s).downcase.gsub(LEGAL_FORMS, "").gsub(/[^a-z0-9]/, "")
   end
 
-  # { deal id => its 2026 terminations on the same company, risk and collège, the one that counts first }, among
+  # { deal id => its 2026 terminations on the same company, risk and collège (see covers?), the one that counts first }, among
   # `terminations` ([termination, account] pairs). A name that matches one user pro of a group stands for the whole
   # group: the terminations are looked for on every user pro of the company set. The BO often keeps an abandoned
   # letter next to the one that went through, so a signed termination wins over one still in progress, which wins
@@ -104,8 +104,10 @@ class BiPendingTermination < ApplicationRecord
     "#{BO_URL}/contract_terminations/#{bi_id}"
   end
 
+  # An upsell's collège is only a default (UpsellDeal), so its letters are matched on the risk alone.
   def covers?(deal)
-    PRODUIT_TYPES.fetch(deal.produit, []).include?(product_type) && COLLEGE_TYPES[deal.college] == college_type
+    PRODUIT_TYPES.fetch(deal.produit, []).include?(product_type) &&
+      (deal.is_a?(UpsellDeal) || COLLEGE_TYPES[deal.college] == college_type)
   end
 
   # A canceled termination leaves its produit without a letter.

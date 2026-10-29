@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -217,6 +217,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_090000) do
     t.index ["name"], name: "index_sidecare_mcp_connections_on_name", unique: true
   end
 
+  create_table "termination_exclusions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "deal_id", null: false
+    t.string "reason"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["deal_id"], name: "index_termination_exclusions_on_deal_id", unique: true
+    t.index ["user_id"], name: "index_termination_exclusions_on_user_id"
+  end
+
   create_table "trash_batches", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "deleted_at", null: false
@@ -258,5 +268,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_090000) do
   add_foreign_key "projection_moves", "users", on_delete: :cascade
   add_foreign_key "risk_notes", "companies"
   add_foreign_key "risk_notes", "users"
+  add_foreign_key "termination_exclusions", "deals", on_delete: :cascade
+  add_foreign_key "termination_exclusions", "users", on_delete: :nullify
   add_foreign_key "trash_batches", "users", column: "deleted_by_id"
 end

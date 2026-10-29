@@ -15,7 +15,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     deal(acme, "Mutuelle", "Cadre") # neither flagged nor a new contract: not followed
 
     BiAccount.create!(kind: "set", bi_id: 10, name: "Groupe Suivi", arr: 50_000, synced_at: Time.current)
-    termination(1, social_name: "Acme SAS", product_type: 2, college_type: 1, operation_status: 5, created_on: Date.new(2026, 3, 1))
+    termination(1, social_name: "Acme SAS", product_type: 2, college_type: 1, operation_status: 0, created_on: Date.new(2026, 3, 1))
     termination(2, social_name: "ACME", name: "AXA - Prévoyance - Cadres", product_type: 2, college_type: 1,
       operation_status: 1, created_on: Date.new(2026, 9, 1))
     termination(3, social_name: "ACME", product_type: 2, college_type: 2, created_on: Date.new(2026, 10, 1)) # other collège
@@ -43,7 +43,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal({ @flagged.id => 2, @nouveau.id => 4, @without.id => nil }, listed,
       "same company by name, same risk (santé et prévoyance covers both) and collège; the latest one wins")
-    assert_equal({ count: 3, with_letter: 2, missing_letter: 1 },
+    assert_equal({ count: 3, signed: 1, with_letter: 1, missing_letter: 1 },
       @controller.instance_variable_get(:@all_total))
     assert_select "table.deals-table th", text: "Statut de résiliation"
     assert_select "table.deals-table th", text: /ARR/, count: 0
@@ -71,6 +71,20 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     PendingTerminationsLive.singleton_class.remove_method(:new)
   end
 
+  test "links to the termination in the BO, or to its user pro or company set when there is none" do
+    BiAccount.create!(kind: "user_pro", bi_id: 30, name: "Solo SAS", arr: 0, synced_at: Time.current)
+    solo = deal(Company.create!(name: "Solo", user: @am), "Mutuelle", "Cadre", a_resilier: true)
+    deal(Company.create!(name: "Inconnue", user: @am), "Mutuelle", "Cadre", a_resilier: true)
+    sign_in @admin
+    get resiliations_en_attente_path
+    assert_select "a[href='https://www.sidecare.com/administration/contract_terminations/2'][target=_blank]",
+      text: "AXA - Prévoyance - Cadres"
+    assert_select "a[href='https://www.sidecare.com/administration/company_sets/10']", text: "Groupe dans le BO"
+    assert_select "a[href='https://www.sidecare.com/administration/user_pros/30']", text: "User pro dans le BO"
+    assert_equal [ "user_pro", 30 ], @controller.instance_variable_get(:@pager).records.find { |r| r[:deal] == solo }[:bo_company]
+    assert_match "Entreprise introuvable dans le BO", @response.body
+  end
+
   test "a group is searched on every user pro of its company set" do
     filiale = Company.create!(name: "Filiale Nord", user: @am)
     produit = deal(filiale, "Mutuelle", "Cadre", a_resilier: true)
@@ -89,12 +103,33 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     get resiliations_en_attente_path
     assert_equal 2, listed[@flagged.id], "the later canceled duplicate does not hide the letter awaiting signature"
     assert_equal 9, listed[canceled_only.id]
-    assert_equal({ count: 4, with_letter: 2, missing_letter: 2 }, @controller.instance_variable_get(:@all_total))
+    assert_equal({ count: 4, signed: 1, with_letter: 1, missing_letter: 2 }, @controller.instance_variable_get(:@all_total))
 
     get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
     assert_equal [ @without.id, canceled_only.id ].sort, listed.keys.sort
     get resiliations_en_attente_path, params: { lettres: [ "Lettre éditée" ] }
-    assert_equal [ @flagged.id, @nouveau.id ].sort, listed.keys.sort
+    assert_equal [ @flagged.id ], listed.keys
+    get resiliations_en_attente_path, params: { lettres: [ "Déjà résilié" ] }
+    assert_equal [ @nouveau.id ], listed.keys, "sent by the insured: signed"
+  end
+
+  test "a signed termination on any user pro of the group wins over a letter still in progress: already terminated" do
+    BiAccount.create!(kind: "set", bi_id: 20, name: "Groupe ACME", arr: 0, synced_at: Time.current)
+    groupe = deal(Company.create!(name: "Groupe ACME", user: @am), "Prévoyance", "Non cadre", a_resilier: true)
+    termination(11, social_name: "ACME Est", account_kind: "set", account_bi_id: 20, product_type: 2, college_type: 2,
+      operation_status: 5, created_on: Date.new(2026, 2, 1))
+    termination(12, social_name: "ACME Ouest", account_kind: "set", account_bi_id: 20, product_type: 2, college_type: 2,
+      operation_status: 1, created_on: Date.new(2026, 9, 1))
+    termination(13, social_name: "ACME Ouest", account_kind: "set", account_bi_id: 20, product_type: 2, college_type: 2,
+      operation_status: 0, created_on: Date.new(2026, 10, 1))
+    sign_in @admin
+    get resiliations_en_attente_path
+    row = @controller.instance_variable_get(:@pager).records.find { |r| r[:deal] == groupe }
+    assert_equal 11, row[:termination].bi_id, "the older signed letter beats the later ones still in progress"
+    assert_equal [ 13, 12 ], row[:others].map(&:bi_id), "the others are kept aside, latest first"
+    assert_match "2 autres résiliations écartées", @response.body
+    get resiliations_en_attente_path, params: { lettres: [ "Déjà résilié" ] }
+    assert_includes listed.keys, groupe.id
   end
 
   test "each card filters the table on its letter state, the other filters kept" do

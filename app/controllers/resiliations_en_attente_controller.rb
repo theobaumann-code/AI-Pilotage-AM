@@ -1,13 +1,15 @@
 # Temporary "Suivi des résiliations" rubric, to be removed with BiPendingTermination: every produit flagged
-# "A résilier" or renewed as a "Nouveau contrat", with the latest 2026 BO termination on the same company, risk and
-# collège (BiPendingTermination.latest_for) and its status, the BI snapshot overlaid live from the BO
-# (PendingTerminationsLive). A produit with no termination, or only a canceled one, has its expected letter missing.
+# "A résilier" or renewed as a "Nouveau contrat", with the 2026 BO termination that counts on the same company, risk
+# and collège (BiPendingTermination.matches_for: a signed one first) and its status, the BI snapshot overlaid live
+# from the BO (PendingTerminationsLive). A signed termination means the produit is already terminated, whatever other
+# letter is still in progress; with no termination, or only a canceled one, its expected letter is missing.
 # Open to every user, like Vue globale; the BI import stays with the administrators (the MCP connection too, see
 # SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh.
 class ResiliationsEnAttenteController < ApplicationController
   NONE = "Aucune résiliation 2026 en cours".freeze
   LETTER_MISSING = "Lettre attendue manquante".freeze
   LETTER_EDITED = "Lettre éditée".freeze
+  LETTER_SIGNED = "Déjà résilié".freeze
 
   before_action :require_strict_admin!, only: :sync
 
@@ -16,8 +18,13 @@ class ResiliationsEnAttenteController < ApplicationController
     @live = PendingTerminationsLive.new.read
     deals = ProduitDeal.includes(company: :user)
       .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a
-    latest = BiPendingTermination.latest_for(deals, @live.rows)
-    all = deals.map { |d| { deal: d, termination: latest[d.id] } }
+    matches = BiPendingTermination.matches_for(deals, @live.rows)
+    latest = matches.transform_values(&:first)
+    # Without a termination to link to, the BO link goes to the company: its user pro, or its company set.
+    companies = BiPendingTermination.bo_companies_for(deals.reject { |d| latest[d.id] }, @live.rows)
+    all = deals.map do |d|
+      { deal: d, termination: latest[d.id], others: matches[d.id].drop(1), bo_company: companies[d.id] }
+    end
     @all_total = totals(all)
 
     @q = params[:q].to_s.strip
@@ -30,7 +37,7 @@ class ResiliationsEnAttenteController < ApplicationController
     @am_options = all.map { |r| r[:deal].company.user.name }.uniq.sort
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort
     @statut_options = all.map { |r| statut(r) }.uniq.sort
-    @lettre_options = [ LETTER_MISSING, LETTER_EDITED ]
+    @lettre_options = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING ]
 
     rows = all
     if @q.present?
@@ -88,11 +95,16 @@ class ResiliationsEnAttenteController < ApplicationController
   end
 
   def lettre(row)
-    letter_missing?(row) ? LETTER_MISSING : LETTER_EDITED
+    if letter_missing?(row) then LETTER_MISSING
+    elsif row[:termination].signed? then LETTER_SIGNED
+    else LETTER_EDITED
+    end
   end
 
+  # with_letter: edited, not signed yet.
   def totals(rows)
-    missing = rows.count { |r| letter_missing?(r) }
-    { count: rows.size, with_letter: rows.size - missing, missing_letter: missing }
+    counts = rows.map { |r| lettre(r) }.tally
+    { count: rows.size, signed: counts.fetch(LETTER_SIGNED, 0), with_letter: counts.fetch(LETTER_EDITED, 0),
+      missing_letter: counts.fetch(LETTER_MISSING, 0) }
   end
 end

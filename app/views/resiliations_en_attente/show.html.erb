@@ -38,8 +38,9 @@
 </div>
 
 <%# Each card filters the table on its letter state, the other filters kept. %>
-<div class="metrics-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));margin-bottom:20px;">
+<div class="metrics-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));margin-bottom:20px;">
   <% [ [ "Produits suivis", @all_total[:count], [] ],
+       [ ResiliationsEnAttenteController::LETTER_SIGNED, @all_total[:signed], [ ResiliationsEnAttenteController::LETTER_SIGNED ] ],
        [ ResiliationsEnAttenteController::LETTER_EDITED, @all_total[:with_letter], [ ResiliationsEnAttenteController::LETTER_EDITED ] ],
        [ ResiliationsEnAttenteController::LETTER_MISSING, @all_total[:missing_letter], [ ResiliationsEnAttenteController::LETTER_MISSING ] ] ].each do |title, value, lettres| %>
     <% query = request.query_parameters.except("lettres", "lettres_open", "rs_page").merge(lettres.any? ? { "lettres" => lettres } : {}) %>
@@ -67,9 +68,12 @@
     </div>
   </div>
   <p class="section-sub" style="margin-top:-8px;">
-    <strong><%= @total[:count] %></strong> produit<%= "s" if @total[:count] > 1 %>, dont <strong><%= @total[:missing_letter] %></strong> sans lettre éditée.
-    Produits cochés « A résilier » ou au statut « Nouveau contrat ». Pour chacun, la résiliation BO la plus récente créée en 2026
+    <strong><%= @total[:count] %></strong> produit<%= "s" if @total[:count] > 1 %>, dont <strong><%= @total[:signed] %></strong> déjà résilié<%= "s" if @total[:signed] > 1 %>
+    et <strong><%= @total[:missing_letter] %></strong> sans lettre éditée.
+    Produits cochés « A résilier » ou au statut « Nouveau contrat ». Pour chacun, les résiliations BO créées en 2026
     sur la même entreprise (retrouvée par son nom ; pour un groupe, sur tous ses user pros), le même risque et le même collège.
+    Une résiliation signée l'emporte sur une lettre encore en cours : le produit est alors déjà résilié. À défaut, la plus récente
+    en cours, puis la plus récente annulée.
     Sans résiliation, ou avec une résiliation annulée, la lettre attendue est manquante : un nom différent entre Pilotage
     et le BO peut aussi la faire apparaître manquante.
   </p>
@@ -105,15 +109,44 @@
               </td>
               <% if t %>
                 <td>
-                  <span class="badge <%= t.canceled? ? "ko" : "kam" %>"><%= t.status_label %></span>
+                  <span class="badge <%= t.signed? ? "ok" : (t.canceled? ? "ko" : "kam") %>"><%= t.status_label %></span>
+                  <% if t.signed? %><br><small style="color:var(--text-muted);"><%= ResiliationsEnAttenteController::LETTER_SIGNED %></small><% end %>
                   <% if t.canceled? %><br><small style="color:var(--text-muted);"><%= ResiliationsEnAttenteController::LETTER_MISSING %></small><% end %>
                 </td>
-                <td><%= t.name.presence || "-" %><br><small style="color:var(--text-muted);"><%= t.type_label %> · <%= t.product_label %></small></td>
+                <td>
+                  <%= link_to t.name.presence || "Résiliation n° #{t.bi_id}", t.bo_url, target: "_blank", rel: "noopener",
+                        title: "Ouvrir la résiliation dans le BO" %>
+                  <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:10px;"></i>
+                  <br><small style="color:var(--text-muted);"><%= t.type_label %> · <%= t.product_label %></small>
+                  <%# The other letters of the same risk and collège in the group, set aside by the signed / latest one. %>
+                  <% if r[:others].any? %>
+                    <details style="margin-top:4px;">
+                      <summary style="cursor:pointer;font-size:12px;color:var(--text-muted);">
+                        <%= r[:others].size %> autre<%= "s" if r[:others].size > 1 %> résiliation<%= "s" if r[:others].size > 1 %> écartée<%= "s" if r[:others].size > 1 %>
+                      </summary>
+                      <% r[:others].each do |o| %>
+                        <small style="display:block;">
+                          <%= link_to o.name.presence || "Résiliation n° #{o.bi_id}", o.bo_url, target: "_blank", rel: "noopener" %>
+                          · <%= o.status_label %> · <%= day.call(o.created_on) %>
+                        </small>
+                      <% end %>
+                    </details>
+                  <% end %>
+                </td>
                 <td><%= day.call(t.created_on) %></td>
                 <td><%= day.call(t.termination_date) %></td>
               <% else %>
                 <td><span class="badge ko">Aucune résiliation 2026 en cours</span></td>
-                <td>-</td>
+                <td>
+                  <% if r[:bo_company] %>
+                    <% kind, id = r[:bo_company] %>
+                    <%= link_to kind == "set" ? "Groupe dans le BO" : "User pro dans le BO",
+                          BiPendingTermination.bo_company_url(kind, id), target: "_blank", rel: "noopener" %>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:10px;"></i>
+                  <% else %>
+                    <small style="color:var(--text-muted);">Entreprise introuvable dans le BO</small>
+                  <% end %>
+                </td>
                 <td>-</td>
                 <td>-</td>
               <% end %>

@@ -22,12 +22,15 @@ class BiPendingTermination < ApplicationRecord
                     "termination_sent_by_insuree" => "Envoyée par l'assuré",
                     "terminated_by_insurer" => "Résiliée par l'assureur",
                     "termination_canceled" => "Annulée" }.freeze
+  SIGNED_STATUSES = %w[termination_signed_in_analysis termination_signed_incomplete termination_signed_sent_to_insurer
+                       termination_sent_by_insuree terminated_by_insurer].freeze
 
   # A produit's risk and collège as the BO codes them (product_type, college_type). A "santé et prévoyance"
   # termination covers both risks.
   PRODUIT_TYPES = { "Mutuelle" => [ 1, 3, 4 ], "Prévoyance" => [ 2, 3, 5 ] }.freeze
   COLLEGE_TYPES = { "Cadre" => 1, "Non cadre" => 2, "Ensemble du personnel" => 3 }.freeze
   LEGAL_FORMS = /\b(sas|sasu|sarl|eurl|sa|sci|snc|selarl|scop)\b/
+  BO_URL = "https://www.sidecare.com/administration".freeze
 
   def self.last_synced_at
     maximum(:synced_at)
@@ -45,10 +48,12 @@ class BiPendingTermination < ApplicationRecord
     I18n.transliterate(name.to_s).downcase.gsub(LEGAL_FORMS, "").gsub(/[^a-z0-9]/, "")
   end
 
-  # { deal id => its latest 2026 termination on the same company, risk and collège (nil when there is none) },
-  # among `terminations` ([termination, account] pairs). A name that matches one user pro of a group stands for the
-  # whole group: the termination is looked for on every user pro of the company set.
-  def self.latest_for(deals, terminations = with_accounts)
+  # { deal id => its 2026 terminations on the same company, risk and collège, the one that counts first }, among
+  # `terminations` ([termination, account] pairs). A name that matches one user pro of a group stands for the whole
+  # group: the terminations are looked for on every user pro of the company set. The BO often keeps an abandoned
+  # letter next to the one that went through, so a signed termination wins over one still in progress, which wins
+  # over a canceled one; the latest first within each.
+  def self.matches_for(deals, terminations = with_accounts)
     accounts_by_name = Hash.new { |h, k| h[k] = Set.new }
     by_account = Hash.new { |h, k| h[k] = [] }
     terminations.each do |t, account|
@@ -59,9 +64,44 @@ class BiPendingTermination < ApplicationRecord
     deals.to_h do |deal|
       accounts = accounts_by_name.fetch(name_key(deal.company.name), [])
       matches = accounts.flat_map { |key| by_account[key] }.select { |t| t.covers?(deal) }
-      # A canceled termination gives way to any other: a canceled duplicate never hides the letter that replaced it.
-      [ deal.id, matches.max_by { |t| [ t.canceled? ? 0 : 1, t.created_on || Date.new(0), t.bi_id ] } ]
+      [ deal.id, matches.sort_by { |t| [ t.rank, t.created_on || Date.new(0), t.bi_id ] }.reverse ]
     end
+  end
+
+  # { deal id => the termination that counts for it (nil when there is none) } - see matches_for.
+  def self.latest_for(deals, terminations = with_accounts)
+    matches_for(deals, terminations).transform_values(&:first)
+  end
+
+  # { deal id => [kind, BO id] } of the BO company a produit belongs to, for a produit with no termination to link
+  # to: a user pro whose social name matches the company's, otherwise a company set ("set") of that name, otherwise
+  # none. Names come from the terminations and from bi_accounts (user pros outside any set, and sets).
+  def self.bo_companies_for(deals, terminations = with_accounts)
+    user_pros = Hash.new { |h, k| h[k] = [] }
+    sets = Hash.new { |h, k| h[k] = [] }
+    terminations.each do |t, account|
+      user_pros[name_key(t.social_name)] << t.user_pro_id if t.user_pro_id
+      sets[name_key(account.name)] << account.bi_id if account&.set?
+    end
+    BiAccount.pluck(:kind, :bi_id, :name).each do |kind, bi_id, name|
+      (kind == "set" ? sets : user_pros)[name_key(name)] << bi_id
+    end
+    deals.to_h do |deal|
+      key = name_key(deal.company.name)
+      found = if key.blank? then nil
+      elsif user_pros.key?(key) then [ "user_pro", user_pros[key].min ]
+      elsif sets.key?(key) then [ "set", sets[key].min ]
+      end
+      [ deal.id, found ]
+    end
+  end
+
+  def self.bo_company_url(kind, id)
+    "#{BO_URL}/#{kind == 'set' ? 'company_sets' : 'user_pros'}/#{id}"
+  end
+
+  def bo_url
+    "#{BO_URL}/contract_terminations/#{bi_id}"
   end
 
   def covers?(deal)
@@ -71,6 +111,19 @@ class BiPendingTermination < ApplicationRecord
   # A canceled termination leaves its produit without a letter.
   def canceled?
     STATUS_CODES[operation_status] == "termination_canceled"
+  end
+
+  # Signed by the client (whatever came after): the termination went through for the year.
+  def signed?
+    SIGNED_STATUSES.include?(STATUS_CODES[operation_status])
+  end
+
+  # Which of a produit's terminations counts: signed (2), still in progress (1), canceled (0).
+  def rank
+    if signed? then 2
+    elsif canceled? then 0
+    else 1
+    end
   end
 
   def type_label

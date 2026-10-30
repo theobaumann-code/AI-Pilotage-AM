@@ -1,4 +1,7 @@
 <% content_for :title, "Projection portefeuille - Pilotage NRR" %>
+<%# Every filter and action here reloads the whole page (no turbo-frames): those reloads are "replace" visits to this
+    same page, and this keeps the page where it was instead of jumping back to the top. %>
+<% turbo_refreshes_with method: :replace, scroll: :preserve %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% delta = ->(n) { n.zero? ? "" : (n > 0 ? "+#{n}" : n.to_s) } %>
 
@@ -34,7 +37,7 @@
     <span style="display:flex;gap:8px;flex-wrap:wrap;">
       <%= link_to "Exporter le plan de mouvements", export_projection_portefeuille_path, class: "button", data: { turbo: false } %>
       <%= button_to "Réinitialiser la projection", projection_portefeuille_path, method: :delete, class: "button ghost-danger",
-            form: { style: "display:inline;", data: { turbo_confirm: "Effacer tous les AM sortants, recrues et mouvements de la projection ?" } } %>
+            form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Effacer tous les AM sortants, recrues et mouvements de la projection ?" } } %>
     </span>
   </div>
 

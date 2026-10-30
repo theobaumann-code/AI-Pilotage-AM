@@ -31,7 +31,7 @@
     Un compte « Résilié » sort de l'étude : il n'apparaît plus ici que filtré sur « Mouvement = Résilié », pour l'annuler avec « Revenir au BO ».
   </p>
 
-  <%= form_with url: bulk_projection_portefeuille_path, method: :post do %>
+  <%= form_with url: bulk_projection_portefeuille_path, method: :post, data: { turbo_action: "replace" } do %>
     <%= render "bulk_bar", table: "comptes", targets: @targets, total: @pc_total[:count], extra: true %>
     <div class="table-scroll">
       <table class="deals-table">

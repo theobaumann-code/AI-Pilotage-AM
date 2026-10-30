@@ -19,7 +19,7 @@
     Les AM de l'outil et les équipes peuvent les recevoir, pas les recrues fictives.
   </p>
 
-  <%= form_with url: bulk_projection_portefeuille_path, method: :post do %>
+  <%= form_with url: bulk_projection_portefeuille_path, method: :post, data: { turbo_action: "replace" } do %>
     <%= render "bulk_bar", table: "sans_am", targets: @sans_am_targets, total: @ps_total[:count], extra: false %>
     <div class="table-scroll">
       <table class="deals-table">

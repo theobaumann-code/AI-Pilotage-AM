@@ -23,6 +23,7 @@ class AttributionPortefeuilleController < ApplicationController
     else
       @last_synced_at = BiAccount.last_synced_at
       @rows = bi_rows
+      @arr_overrides = BiArrOverride.includes(:user).index_by { |o| [ o.kind, o.bi_id ] }
       summarize_rows
       load_bi_entreprises
       load_sans_am
@@ -35,6 +36,27 @@ class AttributionPortefeuilleController < ApplicationController
     redirect_to attribution_portefeuille_path, notice: "Données BI synchronisées : #{count} comptes."
   rescue BigQueryClient::QueryError => error
     redirect_to attribution_portefeuille_path, alert: "Synchronisation BI impossible : #{error.message}"
+  end
+
+  # An account whose estimate departs legitimately from what is really invoiced: its ARR becomes the real invoicing
+  # of every contract that has one, right away and on every later sync.
+  def force_billed
+    account = BiAccount.find(params[:account_id])
+    override = BiArrOverride.find_or_initialize_by(kind: account.kind, bi_id: account.bi_id)
+    if account.arr_forcable? && override.update(reason: params[:reason].to_s, user: current_user)
+      account.apply_arr_variant!(true)
+      redirect_back_or_to attribution_portefeuille_path, notice: "#{account.name} : ARR facturé appliqué."
+    else
+      redirect_back_or_to attribution_portefeuille_path,
+        alert: override.errors.full_messages.to_sentence.presence || "#{account.name} n'a aucune facture à appliquer."
+    end
+  end
+
+  def unforce_billed
+    account = BiAccount.find(params[:account_id])
+    BiArrOverride.where(kind: account.kind, bi_id: account.bi_id).delete_all
+    account.apply_arr_variant!(false)
+    redirect_back_or_to attribution_portefeuille_path, notice: "#{account.name} : ARR estimé rétabli."
   end
 
   private

@@ -138,9 +138,13 @@ en cours telle que saisie dans l'outil, jusqu'à sa clôture dans l'Historique.
   rapproché d'un utilisateur de l'outil par son e-mail ; un AM inconnu de
   l'outil apparaît en « Hors outil ».
 - L'ARR est la commission SideCare (primes HT × taux de commission total) des
-  contrats internes santé et prévoyance actifs, sur la facturation du T1 2026
-  annualisée. Un contrat non facturé au T1 est annualisé sur ses trois derniers
-  mois facturés depuis.
+  contrats internes santé et prévoyance actifs. Le trimestre de référence est le
+  T3 de l'année précédente de janvier à mars, son T4 en avril et mai, le T1 de
+  l'année en cours de juin à décembre. Un contrat signé avant le 1er juin de
+  l'année de ce trimestre vaut sa facturation du trimestre, annualisée, si les
+  trois mois sont facturés sans anomalie. Tout autre contrat suit le moteur ARR
+  d'Analytics (`AnalyticsArr`, `BiArrEstimateSql`), inchangé, qui lit les
+  factures de cette même année.
 - « Comptes sans AM » liste les comptes sans AM de plus de 2 000 € d'ARR ; sous
   5 000 €, seulement ceux qui ont au moins un produit santé standard
   (`offer_kind` différent de 3, « sur mesure »).

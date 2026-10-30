@@ -24,6 +24,39 @@ class BiAccount < ApplicationRecord
       .where("arr >= ? OR has_standard_sante", SANS_AM_MIN_ARR_WITHOUT_STANDARD)
   end
 
+  # The ARR columns, as BiPortfolioSync stores them for each reading of an account's ARR (arr_variants): "engine",
+  # the Analytics choice contract by contract, and "invoice", the real invoicing wherever a contract has one.
+  ARR_COLUMNS = %w[arr arr_sante arr_prevoyance arr_billed arr_estimated contracts_estimated arr_source arr_calculation].freeze
+
+  # How the ARR was obtained, as Analytics words it, except for the contracts valued at the reference quarter's invoicing.
+  def arr_source_label
+    return if arr_calculation.blank?
+
+    source = AnalyticsArr.source_label(arr_calculation)
+    return source unless arr_calculation["reference_contracts"].to_i.positive?
+
+    quarter = arr_calculation["reference_quarter"]
+    source.merge(detail: [ "#{quarter} annualisé", *(source[:detail] unless arr_source == "invoice") ].join(" + "),
+                 title: [ "Facturation du #{quarter} annualisée pour les contrats signés avant le 1er juin #{quarter.last(4)}.",
+                          source[:title][/Partie estimée.*/m] ].compact.join(" "))
+  end
+
+  # Forcing the real invoicing changes something only when an estimated contract has an invoice to fall back on.
+  def arr_forcable?
+    arr_variants.present?
+  end
+
+  def invoice_arr
+    arr_variants&.dig("invoice", "arr")
+  end
+
+  # Switches the stored ARR to the other reading - BiArrOverride keeps the choice for the next syncs.
+  def apply_arr_variant!(forced)
+    return unless arr_forcable?
+
+    update!(arr_variants.fetch(forced ? "invoice" : "engine").slice(*ARR_COLUMNS).merge(arr_forced: forced))
+  end
+
   def kind_label
     KINDS.fetch(kind, kind)
   end

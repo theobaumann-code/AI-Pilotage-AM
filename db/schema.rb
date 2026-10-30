@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -57,9 +57,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_150000) do
     t.decimal "arr_billed", precision: 12, scale: 2, default: "0.0", null: false
     t.jsonb "arr_calculation"
     t.decimal "arr_estimated", precision: 12, scale: 2, default: "0.0", null: false
+    t.boolean "arr_forced", default: false, null: false
     t.decimal "arr_prevoyance", precision: 12, scale: 2, default: "0.0", null: false
     t.decimal "arr_sante", precision: 12, scale: 2, default: "0.0", null: false
     t.string "arr_source"
+    t.jsonb "arr_variants"
     t.bigint "bi_id", null: false
     t.integer "contracts_count", default: 0, null: false
     t.integer "contracts_estimated", default: 0, null: false
@@ -77,6 +79,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_150000) do
     t.integer "user_pros_count", default: 0, null: false
     t.index ["am_email"], name: "index_bi_accounts_on_am_email"
     t.index ["kind", "bi_id"], name: "index_bi_accounts_on_kind_and_bi_id", unique: true
+  end
+
+  create_table "bi_arr_overrides", force: :cascade do |t|
+    t.bigint "bi_id", null: false
+    t.datetime "created_at", null: false
+    t.string "kind", null: false
+    t.string "reason"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["kind", "bi_id"], name: "index_bi_arr_overrides_on_kind_and_bi_id", unique: true
+    t.index ["user_id"], name: "index_bi_arr_overrides_on_user_id"
   end
 
   create_table "bi_pending_terminations", force: :cascade do |t|
@@ -256,6 +269,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_150000) do
 
   add_foreign_key "archive_entries", "trash_batches"
   add_foreign_key "archive_entries", "users"
+  add_foreign_key "bi_arr_overrides", "users", on_delete: :nullify
   add_foreign_key "companies", "users"
   add_foreign_key "companies", "users", column: "referent_id", on_delete: :nullify
   add_foreign_key "deals", "companies"

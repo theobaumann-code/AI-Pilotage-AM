@@ -1,7 +1,9 @@
 <%# A BI account's ARR and how the Analytics engine obtained it, worded as in Analytics: "Facturé" (last complete
     invoiced period, annualised), "Estimé" with its methods, or "Mixte"; the price reliability and, on hover, the
-    methods, the population and the references behind it. %>
-<% source = account.arr_calculation.present? ? AnalyticsArr.source_label(account.arr_calculation) : nil %>
+    methods, the population and the references behind it. With `overrides` (BiArrOverride by account, on
+    "Attribution portefeuille"), the CTA that forces the real invoicing instead of the estimate, or undoes it. %>
+<% source = account.arr_source_label %>
+<% overrides = local_assigns[:overrides] %>
 <td class="numeric">
   <%= eur.call(account.arr) %>
   <% if source %>
@@ -13,5 +15,30 @@
     <% if account.arr_source == "mixed" %>
       <br><small class="muted-count">facturé <%= eur.call(account.arr_billed) %> · estimé <%= eur.call(account.arr_estimated) %></small>
     <% end %>
+  <% end %>
+  <% if account.arr_forced %>
+    <% override = overrides&.dig([ account.kind, account.bi_id ]) %>
+    <br><span class="badge reader" style="font-size:11px;padding:1px 8px;margin-top:3px;"
+              title="Facturation réelle appliquée à la place de l'estimation de SideCare Analytics.">Facturé forcé</span>
+    <% if override %>
+      <% if override.reason %><br><small><%= override.reason %></small><% end %>
+      <br><small class="muted-count"><%= [ override.user&.name, l(override.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") ].compact.join(" · ") %></small>
+    <% end %>
+    <% if overrides %>
+      <br><small class="muted-count">estimé <%= eur.call(account.arr_variants.dig("engine", "arr")) %></small>
+      <%= button_to "Rétablir l'estimé", unforce_billed_attribution_portefeuille_path, params: { account_id: account.id }, class: "button",
+            form: { style: "margin-top:4px;", data: { turbo_frame: "_top", turbo_action: "replace" } } %>
+    <% end %>
+  <% elsif overrides && account.arr_forcable? %>
+    <details style="margin-top:4px;">
+      <summary class="muted-count" style="cursor:pointer;">Forcer le facturé : <%= eur.call(account.invoice_arr) %></summary>
+      <%= form_with url: force_billed_attribution_portefeuille_path, style: "display:flex;gap:4px;justify-content:flex-end;margin-top:4px;",
+            data: { turbo_frame: "_top", turbo_action: "replace",
+                    turbo_confirm: "Appliquer la facturation réelle à #{account.name} : #{eur.call(account.invoice_arr)} au lieu de #{eur.call(account.arr)} ?" } do |f| %>
+        <%= hidden_field_tag :account_id, account.id, id: nil %>
+        <%= text_field_tag :reason, nil, id: nil, placeholder: "Motif (facultatif)", maxlength: 255, style: "width:140px;" %>
+        <%= f.submit "Appliquer", class: "button" %>
+      <% end %>
+    </details>
   <% end %>
 </td>

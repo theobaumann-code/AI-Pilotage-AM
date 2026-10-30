@@ -2,7 +2,9 @@
 # BO, its ARR and the risks it is covered for - into bi_accounts, which "Attribution portefeuille" reads for the
 # next campaign. A full replace each run: an account reassigned in the BO shows up under its new AM on the next
 # sync, one that lost its AM drops into "Comptes sans AM". The query itself lives in bi_portfolio_query.sql and
-# returns one row per account and contract; the ARR of each contract is chosen by the Analytics engine (AnalyticsArr).
+# returns one row per account and contract; the ARR of a contract is its invoicing of the reference quarter when it
+# was signed before June 1st of that year (contract_reference in the query), otherwise what the Analytics engine
+# (AnalyticsArr) chooses.
 class BiPortfolioSync
   QUERY_PATH = Rails.root.join("app/services/bi_portfolio_query.sql")
   # TSA on health premiums, removed so that health ARR is net - the 2026 rate, the same as the upsell formula. Health
@@ -28,6 +30,7 @@ class BiPortfolioSync
 
     now = Time.current
     today = Time.find_zone("Europe/Paris").today.iso8601
+    @forced = BiArrOverride.keys
     records = rows.group_by { |row| [ row["kind"], row["account_id"] ] }.map { |_, account_rows| record_for(account_rows, now, today) }
     BiAccount.transaction do
       BiAccount.delete_all
@@ -38,7 +41,22 @@ class BiPortfolioSync
 
   def sql
     dataset = "`#{project_id}.#{@dataset}`"
-    format(File.read(QUERY_PATH), dataset: dataset, arr_estimate_ctes: BiArrEstimateSql.ctes(dataset))
+    quarter = reference_quarter
+    format(File.read(QUERY_PATH), dataset: dataset, year: quarter[:year], quarter_start: quarter[:start].iso8601,
+           quarter_end: quarter[:end].iso8601, arr_estimate_ctes: BiArrEstimateSql.ctes(dataset, year: quarter[:year]))
+  end
+
+  # The last quarter whose invoicing is reliable: Q3 of last year until March, its Q4 in April and May, Q1 of the year
+  # from June on. The engine reads the invoices of that same year.
+  def reference_quarter
+    today = Time.find_zone("Europe/Paris").today
+    year, number = case today.month
+    when 1..3 then [ today.year - 1, 3 ]
+    when 4, 5 then [ today.year - 1, 4 ]
+    else [ today.year, 1 ]
+    end
+    start = Date.new(year, number * 3 - 2, 1)
+    { year: year, label: "T#{number} #{year}", start: start, end: start.end_of_quarter }
   end
 
   private
@@ -61,30 +79,76 @@ class BiPortfolioSync
     # BI joins can repeat an identical contract row. Count it once without collapsing different estimates.
     contracts = rows.select { |row| row["account_contract_id"] }.uniq
     results = contracts.map do |row|
-      result = row["contract_id"] ? AnalyticsArr.contract(row, today: today) : unknown_contract(row)
-      net = row["risque"] == "sante" ? 1 + HEALTH_TSA_RATE : 1
-      result.merge(arr: result[:arr].to_f / net, risque: row["risque"], standard: row["standard"])
+      result = row["contract_id"] ? reference_contract(row) || AnalyticsArr.contract(row, today: today) : unknown_contract(row)
+      invoiced = invoiced_contract(row, result)
+      [ net_of_tsa(result, row), invoiced && net_of_tsa(invoiced, row) ]
     end
-    arr_of = ->(list) { list.sum { |r| r[:arr] }.round(2) }
-    calculation = AnalyticsArr.account_calculation(results) if results.any?
+    engine = arr_attrs(results.map(&:first))
+    # The real invoicing wherever an estimated contract has one: what an admin can force instead (BiArrOverride).
+    invoice = arr_attrs(results.map { |result, invoiced| invoiced || result }) if results.any?(&:last)
+    forced = !invoice.nil? && @forced.include?([ first["kind"], first["account_id"] ])
+    contract_results = results.map(&:first)
 
-    attrs.merge(
+    attrs.merge(forced ? invoice : engine).merge(
       bi_id: first["account_id"],
+      contracts_count: results.size,
+      has_sante: contract_results.any? { |r| r[:risque] == "sante" },
+      has_prevoyance: contract_results.any? { |r| r[:risque] == "prevoyance" },
+      has_standard_sante: contract_results.any? { |r| r[:risque] == "sante" && r[:standard] },
+      has_sur_mesure_sante: contract_results.any? { |r| r[:risque] == "sante" && !r[:standard] },
+      arr_variants: invoice && { "engine" => engine, "invoice" => invoice }.as_json,
+      arr_forced: forced,
+      synced_at: now, created_at: now, updated_at: now
+    )
+  end
+
+  def net_of_tsa(result, row)
+    net = row["risque"] == "sante" ? 1 + HEALTH_TSA_RATE : 1
+    result.merge(arr: result[:arr].to_f / net, risque: row["risque"], standard: row["standard"])
+  end
+
+  # The BiAccount::ARR_COLUMNS of a set of contract results.
+  def arr_attrs(results)
+    arr_of = ->(list) { list.sum { |r| r[:arr] }.round(2) }
+    calculation = AnalyticsArr.account_calculation(results).merge("reference_quarter" => reference_quarter[:label],
+      "reference_contracts" => results.count { |r| r[:basis] == "reference" }) if results.any?
+    {
       arr: arr_of.call(results),
       arr_sante: arr_of.call(results.select { |r| r[:risque] == "sante" }),
       arr_prevoyance: arr_of.call(results.select { |r| r[:risque] == "prevoyance" }),
       arr_billed: arr_of.call(results.select { |r| r[:source] == "invoice" }),
       arr_estimated: arr_of.call(results.reject { |r| r[:source] == "invoice" }),
-      contracts_count: results.size,
       contracts_estimated: results.count { |r| r[:source] != "invoice" },
-      has_sante: results.any? { |r| r[:risque] == "sante" },
-      has_prevoyance: results.any? { |r| r[:risque] == "prevoyance" },
-      has_standard_sante: results.any? { |r| r[:risque] == "sante" && r[:standard] },
-      has_sur_mesure_sante: results.any? { |r| r[:risque] == "sante" && !r[:standard] },
       arr_source: calculation&.dig("source"),
-      arr_calculation: calculation,
-      synced_at: now, created_at: now, updated_at: now
-    )
+      arr_calculation: calculation
+    }
+  end
+
+  # A contract signed before June 1st of the reference year, valued at that quarter's invoicing annualised. Nil for any
+  # other: the engine decides.
+  def reference_contract(row)
+    return unless row["reference_arr"]
+
+    quarter = reference_quarter
+    AnalyticsArr.result(AnalyticsArr.normalize(row), arr: row["reference_arr"].to_f, primes: row["reference_primes"].to_f, source: "invoice",
+                        source_detail: "invoice", basis: "reference", confidence: "very_high", pricing_sample_size: 0, pricing_reference_groups: 0,
+                        pricing_reference: "Facturation du #{quarter[:label]} annualisée, contrat signé avant le 1er juin #{quarter[:year]}.",
+                        population_projections: [])
+  end
+
+  # An estimated contract valued at its last complete invoiced period, annualised, as the engine does when the
+  # invoice is representative. Nil when the engine already kept the invoice, or when there is none.
+  def invoiced_contract(row, result)
+    return if result[:source] == "invoice" || !row["contract_id"]
+
+    c = AnalyticsArr.normalize(row)
+    basis = AnalyticsArr.invoice_basis(c)
+    return unless basis
+
+    result.merge(arr: basis[:arr], primes: basis[:primes], source: "invoice", source_detail: "invoice", confidence: "very_high",
+                 pricing_reference: "Facturation réelle forcée à la place de l'estimation. " \
+                                    "#{c[:invoice_reference] || "Dernière période facturée complète, annualisée."}",
+                 pricing_sample_size: c[:invoice_affiliates], pricing_reference_groups: 0, population_projections: [])
   end
 
   # An account contract the engine doesn't see (an external affiliation): nothing to value it with.

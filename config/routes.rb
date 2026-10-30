@@ -28,6 +28,8 @@ Rails.application.routes.draw do
   resource :gestion_droits, only: [ :show ], controller: "gestion_droits"
   resource :attribution_portefeuille, only: [ :show ], controller: "attribution_portefeuille" do
     post :sync_bi
+    post :force_billed
+    post :unforce_billed
   end
   # Temporary rubric, to be removed with BiPendingTermination.
   resource :resiliations_en_attente, only: [ :show ], path: "resiliations-en-attente", controller: "resiliations_en_attente" do

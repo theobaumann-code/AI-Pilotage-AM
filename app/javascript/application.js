@@ -38,6 +38,32 @@ document.addEventListener("turbo:before-stream-render", (event) => {
   };
 });
 
+// A live search (see live_search_field) re-renders its table, or the whole page, while the user is still typing:
+// the input they're in is replaced and the next letters would go nowhere. The new input takes over the focus, the
+// caret and anything typed since the search was sent - which it then searches for in turn.
+let liveSearch = null;
+const rememberLiveSearch = () => {
+  const input = document.activeElement;
+  liveSearch = input?.matches(".table-search") ? { name: input.name, value: input.value, caret: input.selectionStart } : null;
+};
+const restoreLiveSearch = () => {
+  if (!liveSearch) return;
+  const { name, value, caret } = liveSearch;
+  liveSearch = null;
+  const input = document.querySelector(`input.table-search[name="${name}"]`);
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  if (input.value !== value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  input.setSelectionRange(caret, caret);
+};
+document.addEventListener("turbo:before-render", rememberLiveSearch);
+document.addEventListener("turbo:before-frame-render", rememberLiveSearch);
+document.addEventListener("turbo:render", restoreLiveSearch);
+document.addEventListener("turbo:frame-render", restoreLiveSearch);
+
 // Keeps a checklist-filter dropdown's open/closed state (see shared/_checklist_filter.html.erb) tracked
 // in its own hidden field, so the NEXT form submission — whether it's another checkbox in this same
 // filter, or something unrelated like the table's search box — carries forward what the user actually did

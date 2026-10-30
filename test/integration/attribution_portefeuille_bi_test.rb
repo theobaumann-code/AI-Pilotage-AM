@@ -113,6 +113,36 @@ class AttributionPortefeuilleBiTest < ActionDispatch::IntegrationTest
     assert_match "Synchronisation BI impossible", flash[:alert]
   end
 
+  test "an admin forces an estimated account to its real invoicing, then restores the estimate" do
+    variants = { "engine" => { "arr" => 9_000.0, "arr_billed" => 0.0, "arr_estimated" => 9_000.0, "contracts_estimated" => 1, "arr_source" => "estimation" },
+                 "invoice" => { "arr" => 5_000.0, "arr_billed" => 5_000.0, "arr_estimated" => 0.0, "contracts_estimated" => 0, "arr_source" => "invoice" } }
+    target = account(name: "Ecart Legitime", am_email: "am-bi@sidecare.com", arr: 9_000, arr_source: "estimation", arr_variants: variants)
+
+    sign_in @admin
+    get attribution_portefeuille_path
+    assert_match "Forcer le facturé", @response.body
+
+    post force_billed_attribution_portefeuille_path, params: { account_id: target.id, reason: "Avenant tarifaire" }
+    assert_equal [ 5_000.0, true ], [ target.reload.arr.to_f, target.arr_forced ]
+    assert_equal [ "Avenant tarifaire", @admin ], BiArrOverride.for(target).then { |o| [ o.reason, o.user ] }
+    get attribution_portefeuille_path
+    assert_equal 5_000.0, rows["AM Bi"][:arr]
+    assert_match "Facturé forcé", @response.body
+    assert_match "Avenant tarifaire", @response.body
+
+    post unforce_billed_attribution_portefeuille_path, params: { account_id: target.id }
+    assert_equal [ 9_000.0, false ], [ target.reload.arr.to_f, target.arr_forced ]
+    assert_nil BiArrOverride.for(target)
+  end
+
+  test "only real admins can force an ARR" do
+    target = account(am_email: "am-bi@sidecare.com", arr: 9_000, arr_variants: { "engine" => { "arr" => 9_000.0 }, "invoice" => { "arr" => 5_000.0 } })
+    sign_in @am
+    post force_billed_attribution_portefeuille_path, params: { account_id: target.id }
+    assert_redirected_to root_path
+    assert_equal 9_000.0, target.reload.arr.to_f
+  end
+
   test "only real admins can sync" do
     sign_in @am
     post sync_bi_attribution_portefeuille_path

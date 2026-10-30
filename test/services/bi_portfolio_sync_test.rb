@@ -73,6 +73,69 @@ class BiPortfolioSyncTest < ActiveSupport::TestCase
     assert_equal 4, account.arr_calculation["population_projections"].size
   end
 
+  # Estimated although invoiced: the invoice isn't representative yet (readiness not met).
+  def invoiced_estimate_row(id, contract_id)
+    bi_row(id, contract_id, "has_readiness" => true, "readiness_eligible" => false, "readiness_reason" => "population incomplète",
+                            "months_invoiced" => 2, "factured_primes_annualisees" => 60_000.0, "factured_arr" => 6_000.0)
+  end
+
+  test "an estimated account with invoices keeps both readings, and a forced one takes the invoiced ARR" do
+    BiArrOverride.create!(kind: "set", bi_id: 2)
+    client = FakeClient.new([ invoiced_estimate_row(1, 10), invoiced_estimate_row(2, 20), bi_row(3, 30) ])
+    BiPortfolioSync.new(client: client).sync!
+
+    estimate = (100 * 0.80 / 0.9885 * 600 * 0.1 / 1.1532).round(2)
+    invoiced = (6_000 / 1.1532).round(2)
+    free, forced, plain = BiAccount.order(:bi_id).to_a
+    assert_equal [ estimate, "estimation", false ], [ free.arr.to_f, free.arr_source, free.arr_forced ]
+    assert_equal invoiced, free.invoice_arr
+    assert_equal [ invoiced, invoiced, "invoice", true ], [ forced.arr.to_f, forced.arr_billed.to_f, forced.arr_source, forced.arr_forced ]
+    assert_match "Facturation réelle forcée", forced.arr_calculation["pricing_references"].join
+    assert_not plain.arr_forcable?, "nothing invoiced, nothing to force"
+
+    free.apply_arr_variant!(true)
+    assert_equal [ invoiced, 0, true ], [ free.reload.arr.to_f, free.contracts_estimated, free.arr_forced ]
+    free.apply_arr_variant!(false)
+    assert_equal [ estimate, 1, false ], [ free.reload.arr.to_f, free.contracts_estimated, free.arr_forced ]
+  end
+
+  test "a contract signed before June takes its reference quarter's invoicing, any other stays with the engine" do
+    travel_to Time.zone.local(2026, 10, 30, 12)
+    reference = { "reference_primes" => 40_000.0, "reference_arr" => 4_000.0 }
+    estimated = invoiced_estimate_row(1, 11).merge("risque" => "prevoyance", "contract_type" => "CompanyProvidentInsuranceInternalContract")
+    client = FakeClient.new([ bi_row(1, 10, **reference), estimated, bi_row(2, 20, **reference) ])
+    BiPortfolioSync.new(client: client).sync!
+
+    mixed, invoiced = BiAccount.order(:bi_id).to_a
+    health = (4_000 / 1.1532).round(2)
+    assert_equal [ health, "invoice", 0, 1 ], [ invoiced.arr.to_f, invoiced.arr_source, invoiced.contracts_estimated, invoiced.arr_calculation["reference_contracts"] ]
+    assert_equal "T1 2026 annualisé", invoiced.arr_source_label[:detail]
+    assert_match "Facturation du T1 2026", invoiced.arr_source_label[:title]
+    assert_no_match(/dernière période/, invoiced.arr_source_label[:title])
+
+    assert_equal [ "mixed", health, 1, 1 ], [ mixed.arr_source, mixed.arr_billed.to_f, mixed.contracts_estimated, mixed.arr_calculation["reference_contracts"] ]
+    assert_equal "T1 2026 annualisé + tarifs du contrat", mixed.arr_source_label[:detail]
+    assert_match "Partie estimée", mixed.arr_source_label[:title]
+    assert_not invoiced.arr_forcable?, "the reference quarter leaves nothing to force"
+    assert mixed.arr_forcable?, "the estimated contract can still be forced"
+  end
+
+  test "the reference quarter follows the calendar, and the query with it" do
+    { [ 2027, 1, 1 ] => [ "T3 2026", "2026-07-01", "2026-09-30", 2026 ], [ 2027, 3, 31 ] => [ "T3 2026", "2026-07-01", "2026-09-30", 2026 ],
+      [ 2027, 4, 1 ] => [ "T4 2026", "2026-10-01", "2026-12-31", 2026 ], [ 2027, 5, 31 ] => [ "T4 2026", "2026-10-01", "2026-12-31", 2026 ],
+      [ 2027, 6, 1 ] => [ "T1 2027", "2027-01-01", "2027-03-31", 2027 ], [ 2027, 12, 31 ] => [ "T1 2027", "2027-01-01", "2027-03-31", 2027 ] }
+      .each do |date, (label, first, last, year)|
+      travel_to Time.find_zone("Europe/Paris").local(*date, 12) do
+        sync = BiPortfolioSync.new(client: FakeClient.new([]))
+        sql = sync.sql
+        assert_equal label, sync.reference_quarter[:label], date.inspect
+        assert_match "period BETWEEN DATE '#{first}' AND DATE '#{last}'", sql
+        assert_match "signature_date < DATE '#{year}-06-01'", sql
+        assert_match "i.end_date >= DATE '#{year}-01-01'", sql, "the engine reads the same year"
+      end
+    end
+  end
+
   test "the BigQuery client refuses to run unconfigured" do
     error = assert_raises(BigQueryClient::QueryError) { BigQueryClient.new(credentials_json: nil, project_id: "p") }
     assert_match(/non configurée/, error.message)

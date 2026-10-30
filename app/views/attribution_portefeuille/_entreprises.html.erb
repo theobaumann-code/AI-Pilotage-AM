@@ -23,7 +23,9 @@
         Enjeu ARR = contrats santé et prévoyance signés et envoyés à l'assureur, au statut ops revu, en onboarding, onboardé ou suspendu :
         ARR calculé contrat par contrat par le moteur de SideCare Analytics - « Facturé » : dernière période facturée complète et représentative,
         annualisée selon sa fréquence ; « Estimé » sinon : affiliés attendus × prime par affilié × taux de commission, avec la méthode et la fiabilité
-        du prix (détail au survol) ; « Mixte » : une partie facturée, une partie estimée. ARR santé net de TSA. Opportunité d'upsell = le risque que le compte n'a pas encore (prévoyance pour un compte santé seul, et inversement),
+        du prix (détail au survol) ; « Mixte » : une partie facturée, une partie estimée. « Forcer le facturé » applique, pour un écart légitime exceptionnel,
+        la facturation réelle de chaque contrat qui en a une à la place de l'estimation ; le choix tient aux synchronisations suivantes.
+        ARR = commissions SideCare annualisées (primes × taux de commission), ARR santé net de TSA. Opportunité d'upsell = le risque que le compte n'a pas encore (prévoyance pour un compte santé seul, et inversement),
         estimé avec la formule par salarié des upsells sur l'effectif du BO.
       <% else %>
         Enjeu ARR = produits encore actifs. Opportunité d'upsell = au moins un upsell « Non démarré » ou « En cours ».
@@ -55,7 +57,7 @@
                 </td>
                 <td><%= r[:am_name] %></td>
                 <% if bi %>
-                  <%= render "attribution_portefeuille/arr_cell", account: r[:account], eur: eur %>
+                  <%= render "attribution_portefeuille/arr_cell", account: r[:account], eur: eur, overrides: @arr_overrides %>
                 <% else %>
                   <td class="numeric"><%= eur.call(r[:arr]) %></td>
                 <% end %>

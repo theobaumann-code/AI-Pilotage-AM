@@ -61,7 +61,33 @@ contracts AS (
 ),
 -- The ARR engine of SideCare Analytics, one row per active contract (see BiArrEstimateSql). AnalyticsArr chooses,
 -- contract by contract and as Analytics does, between the invoiced ARR and the estimate.
-%{arr_estimate_ctes}
+%{arr_estimate_ctes},
+-- A contract signed before June 1st of the reference quarter's year (BiPortfolioSync#reference_quarter) is worth that
+-- quarter's invoicing, annualised, instead of the engine's choice. Read from the engine's invoice CTEs, untouched. The
+-- three months must be covered by invoices (a quarterly one covers the three at once) and clean; any other contract
+-- stays with the engine.
+reference_invoices AS (
+  SELECT * FROM est_selected_invoices
+  WHERE period BETWEEN DATE '%{quarter_start}' AND DATE '%{quarter_end}'
+    AND IFNULL(DATE_SUB(DATE_ADD(period, INTERVAL 1 DAY), INTERVAL CAST(ROUND(12 / annual_factor) AS INT64) MONTH) >= DATE '%{quarter_start}', TRUE)
+),
+reference_months AS (
+  SELECT i.contract_id, COUNT(DISTINCT month) AS months
+  FROM reference_invoices i,
+       UNNEST(GENERATE_DATE_ARRAY(
+         DATE_TRUNC(DATE_SUB(DATE_ADD(i.period, INTERVAL 1 DAY), INTERVAL CAST(ROUND(12 / i.annual_factor) AS INT64) MONTH), MONTH),
+         DATE_TRUNC(i.period, MONTH), INTERVAL 1 MONTH)) month
+  WHERE i.is_base_invoice AND i.annual_factor > 0
+  GROUP BY 1
+),
+contract_reference AS (
+  SELECT i.contract_id, SUM(i.amount) * 4 AS reference_primes, SUM(i.amount * i.total_commission_rate) * 4 AS reference_arr
+  FROM reference_invoices i
+  JOIN reference_months m ON m.contract_id = i.contract_id AND m.months = 3
+  JOIN est_all_contracts ic ON ic.id = i.contract_id AND ic.signature_date < DATE '%{year}-06-01'
+  GROUP BY 1
+  HAVING LOGICAL_AND(i.full_period) AND SUM(i.amount * i.total_commission_rate) > 0
+)
 -- One row per account and contract (one row with no contract for an account without any); BiPortfolioSync adds the
 -- contracts of an account up.
 SELECT am.kind, am.account_id,
@@ -70,7 +96,7 @@ SELECT am.kind, am.account_id,
        am.user_pros_count,
        a.email AS am_email, a.name AS am_name,
        IFNULL(g.visible_employees_count, g.employees_count) AS employees_count,
-       c.id AS account_contract_id, c.risque, c.standard, e.*
+       c.id AS account_contract_id, c.risque, c.standard, e.*, r.reference_primes, r.reference_arr
 FROM account_am am
 LEFT JOIN administrators a ON a.id = am.am_id
 LEFT JOIN company_sets cs ON am.kind = 'set' AND cs.id = am.account_id
@@ -80,6 +106,7 @@ LEFT JOIN (
   SELECT c.*, mb.kind, mb.account_id FROM contracts c JOIN members mb ON mb.user_pro_id = c.user_pro_id
 ) c ON c.kind = am.kind AND c.account_id = am.account_id
 LEFT JOIN contract_arr_engine e ON e.contract_id = c.id
+LEFT JOIN contract_reference r ON r.contract_id = c.id
 -- Only what the page can show: every account with an AM, and unassigned accounts with a contract (the "sans AM"
 -- list keeps the big enough ones).
 WHERE am.am_id IS NOT NULL OR c.id IS NOT NULL

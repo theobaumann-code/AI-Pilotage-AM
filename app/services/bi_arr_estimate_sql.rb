@@ -20,7 +20,7 @@ module BiArrEstimateSql
 
   # Plafond mensuel de la sécurité sociale (Urssaf, cas général), for health grids indexed on it. Analytics reads the
   # dated schedule from the Urssaf API; add each new year here in January.
-  PMSS_MONTHLY = { 2024 => 3864, 2025 => 3925, 2026 => 4005 }.freeze
+  PMSS_MONTHLY = { 2024 => 3864, 2025 => 3925, 2026 => 4005, 2027 => 4075 }.freeze
 
   # Analytics' arr-invoice-readiness.ts: before M+2, an invoice is mature once 75 % of the signed employees are billed.
   EARLY_INVOICE_AFFILIATION_THRESHOLD = 0.75

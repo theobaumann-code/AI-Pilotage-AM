@@ -24,13 +24,16 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
     @controller.instance_variable_get(:@rows).index_by { |r| r[:user].name }
   end
 
-  test "only real admins can open it: KAMs, AMs, lecteurs and visitors are turned away" do
-    sign_in @admin
-    get attribution_portefeuille_path(vue: "brut")
-    assert_response :success
-    assert_match "Attribution portefeuille", @response.body
+  test "admins and KAMs can open it: AMs, lecteurs and visitors are turned away" do
+    [ @admin, @kam ].each do |user|
+      sign_out :user
+      sign_in user
+      get attribution_portefeuille_path(vue: "brut")
+      assert_response :success, "#{user.name} must get in"
+      assert_match "Attribution portefeuille", @response.body
+    end
 
-    [ @kam, @am, @reader ].each do |user|
+    [ @am, @reader ].each do |user|
       sign_out :user
       sign_in user
       get attribution_portefeuille_path(vue: "brut")
@@ -42,13 +45,16 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_session_path
   end
 
-  test "the sidebar link is shown to admins only" do
-    sign_in @admin
-    get pilotage_path
-    assert_match "Attribution portefeuille", @response.body
+  test "the sidebar link is shown to admins and KAMs only" do
+    [ @admin, @kam ].each do |user|
+      sign_out :user
+      sign_in user
+      get pilotage_path
+      assert_match "Attribution portefeuille", @response.body
+    end
 
     sign_out :user
-    sign_in @kam
+    sign_in @am
     get pilotage_path
     assert_no_match "Attribution portefeuille", @response.body
   end

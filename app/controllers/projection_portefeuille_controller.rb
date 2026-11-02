@@ -1,10 +1,10 @@
 require "csv"
 
 # "Projection portefeuille": next campaign's portfolios, starting from the BI's real assignment, with temporary
-# what-ifs on top - AMs leaving, fictitious recruits, accounts moved in bulk (see PortfolioProjection). Admins only,
+# what-ifs on top - AMs leaving, fictitious recruits, accounts moved in bulk (see PortfolioProjection). Admins and KAMs,
 # like "Attribution portefeuille". Fully separate from every other page: nothing here changes the BO or any KPI.
 class ProjectionPortefeuilleController < ApplicationController
-  before_action :require_strict_admin!
+  before_action :require_admin!
 
   # Query params kept across a bulk action, so the page comes back with the same filters / sort / page.
   KEPT_PARAMS = %w[pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_modified pc_sm pc_sort pc_dir pc_page

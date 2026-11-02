@@ -1,11 +1,11 @@
 # "Attribution portefeuille": how big each person's portfolio is, in number of accounts and ARR, and who is
-# over the account ceiling - the app's version of the "CALCULS PTF" sheet (répartition + capacité). Admins only.
+# over the account ceiling - the app's version of the "CALCULS PTF" sheet (répartition + capacité). Admins and KAMs.
 #
 # Two views. "bi" (the default) prepares the next campaign from the BI: accounts and their AM as the BO has them
 # (bi_accounts, see BiPortfolioSync), plus the unassigned accounts worth giving to an AM. "brut" is the current
 # campaign as entered in the app (companies and their produits), kept as-is until it is closed into Historique.
 class AttributionPortefeuilleController < ApplicationController
-  before_action :require_strict_admin!
+  before_action :require_admin!
 
   VUES = %w[bi brut].freeze
   RISQUES = [ "Santé", "Prévoyance", "Double risque" ].freeze

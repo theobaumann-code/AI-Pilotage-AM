@@ -37,6 +37,7 @@ Rails.application.routes.draw do
     post :refresh
     post :exclude
     post :reinstate
+    post :onboarding_step
   end
   resource :sidecare_mcp_connection, only: [ :create, :destroy ] do
     get :callback

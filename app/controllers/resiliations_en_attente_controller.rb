@@ -4,10 +4,13 @@
 # (BiPendingTermination.matches_for: a signed one first) and its status, the BI snapshot overlaid live
 # from the BO (PendingTerminationsLive). A signed termination means the produit is already terminated, whatever other
 # letter is still in progress; with no termination, or only a canceled one, its expected letter is missing.
-# Open to every user, like Vue globale; the BI import stays with the administrators (the MCP connection too, see
+# Open to every user: administrators, KAMs and lecteurs see every AM's produits, an AM only their own (an upsell sits
+# with its own AM); the BI import stays with the administrators (the MCP connection too, see
 # SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh and exclusions.
 # A produit set aside by hand (TerminationExclusion: its letter sits on another BO company, say) stays listed as
 # excluded, out of the letter counts, until it is reinstated.
+# Each "Nouveau contrat" also has its set-up followed on a Kanban (NewContractOnboarding), from the sales file to the
+# onboarding, moved by its AM or a manager.
 class ResiliationsEnAttenteController < ApplicationController
   NONE = "Aucune résiliation 2026 en cours".freeze
   LETTER_MISSING = "Lettre attendue manquante".freeze
@@ -21,6 +24,7 @@ class ResiliationsEnAttenteController < ApplicationController
   TYPE_UPSELL = "Upsell".freeze
 
   before_action :require_strict_admin!, only: :sync
+  before_action :set_followed_deal, only: [ :exclude, :reinstate, :onboarding_step ]
 
   def show
     @last_synced_at = AppSetting.instance.pending_terminations_synced_at || BiPendingTermination.last_synced_at
@@ -28,6 +32,8 @@ class ResiliationsEnAttenteController < ApplicationController
     deals = ProduitDeal.includes(company: :user)
       .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a +
       UpsellDeal.includes(:user, company: :user).where(statut_signature: UPSELL_STATUTS).to_a
+    @every_am = sees_every_am?
+    deals = deals.select { |d| d.effective_user == current_user } unless @every_am
     matches = BiPendingTermination.matches_for(deals, @live.rows)
     latest = matches.transform_values(&:first)
     # The client's BO page (its name links to it): the user pro or company set of that name, otherwise the company
@@ -65,6 +71,12 @@ class ResiliationsEnAttenteController < ApplicationController
     rows = rows.select { |r| @ams.include?(r[:deal].effective_user.name) } if @ams.present?
     rows = rows.select { |r| @types.include?(type(r)) } if @types.present?
     rows = rows.select { |r| @risques.include?(r[:deal].produit) } if @risques.present?
+    # The Kanban keeps the search, team, AM and risk filters; the others are about the letter.
+    steps = NewContractOnboarding.where(deal_id: deals.map(&:id)).index_by(&:deal_id)
+    @onboarding = rows.select { |r| new_contract?(r[:deal]) }
+      .map { |r| r.merge(onboarding: steps[r[:deal].id]) }
+      .sort_by { |r| TablePager.key(r[:deal].company.name) }
+      .group_by { |r| r[:onboarding]&.step || NewContractOnboarding::STEPS.first }
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?
     rows = rows.select { |r| @lettres.include?(lettre(r)) } if @lettres.present?
     @total = totals(rows)
@@ -103,7 +115,7 @@ class ResiliationsEnAttenteController < ApplicationController
 
   # Excluding again only updates the reason.
   def exclude
-    deal = Deal.find(params[:deal_id])
+    deal = @deal
     exclusion = TerminationExclusion.find_or_initialize_by(deal: deal)
     if exclusion.update(reason: params[:reason].to_s, user: current_user)
       redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} exclu du suivi."
@@ -113,12 +125,43 @@ class ResiliationsEnAttenteController < ApplicationController
   end
 
   def reinstate
-    deal = Deal.find(params[:deal_id])
+    deal = @deal
     TerminationExclusion.where(deal: deal).delete_all
     redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} réintégré au suivi."
   end
 
+  # Moves a new contract to another step of its set-up.
+  def onboarding_step
+    unless new_contract?(@deal)
+      return redirect_back_or_to(resiliations_en_attente_path, alert: "Ce produit n'est pas un nouveau contrat.")
+    end
+
+    onboarding = NewContractOnboarding.find_or_initialize_by(deal: @deal)
+    if onboarding.update(step: params[:step].to_s, user: current_user)
+      redirect_back_or_to resiliations_en_attente_path,
+        notice: "#{[ @deal.company.name, @deal.produit, @deal.college ].compact.join(" - ")} : #{onboarding.step}."
+    else
+      redirect_back_or_to resiliations_en_attente_path, alert: onboarding.errors.full_messages.to_sentence
+    end
+  end
+
   private
+
+  def sees_every_am?
+    current_user.privileged? || current_user.read_only?
+  end
+
+  # A deal of the page: for an AM, one of their own.
+  def set_followed_deal
+    @deal = Deal.find(params[:deal_id])
+    raise ActiveRecord::RecordNotFound unless sees_every_am? || @deal.effective_user == current_user
+  rescue ActiveRecord::RecordNotFound
+    redirect_back_or_to resiliations_en_attente_path, alert: "Élément introuvable."
+  end
+
+  def new_contract?(deal)
+    deal.is_a?(ProduitDeal) && deal.statut_renouvellement == "Nouveau contrat"
+  end
 
   def type(row)
     row[:deal].is_a?(UpsellDeal) ? TYPE_UPSELL : TYPE_RENEWAL

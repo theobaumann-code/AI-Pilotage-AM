@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -154,6 +154,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_170000) do
     t.index ["user_id"], name: "index_deals_on_user_id"
   end
 
+  create_table "new_contract_onboardings", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "deal_id", null: false
+    t.string "step", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["deal_id"], name: "index_new_contract_onboardings_on_deal_id", unique: true
+    t.index ["user_id"], name: "index_new_contract_onboardings_on_user_id"
+  end
+
   create_table "non_accompagne_churn_entries", force: :cascade do |t|
     t.decimal "amount", precision: 12, scale: 2, default: "0.0", null: false
     t.string "company_name", null: false
@@ -274,6 +284,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_170000) do
   add_foreign_key "companies", "users", column: "referent_id", on_delete: :nullify
   add_foreign_key "deals", "companies"
   add_foreign_key "deals", "users"
+  add_foreign_key "new_contract_onboardings", "deals", on_delete: :cascade
+  add_foreign_key "new_contract_onboardings", "users", on_delete: :nullify
   add_foreign_key "other_impacts", "companies"
   add_foreign_key "projection_departures", "users", on_delete: :cascade
   add_foreign_key "projection_moves", "projection_recruits", column: "recruit_id", on_delete: :cascade

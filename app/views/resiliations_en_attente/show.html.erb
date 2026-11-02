@@ -53,6 +53,43 @@
   <% end %>
 </div>
 
+<div class="section-card" id="nouveaux-contrats">
+  <h2>Mise en place des nouveaux contrats</h2>
+  <p class="section-sub">
+    Produits au statut « Nouveau contrat », de la création du fichier Sales à l'onboarding du contrat. La recherche et
+    les filtres Équipe, AM et Risque du tableau ci-dessous s'appliquent aussi ici.
+  </p>
+  <div class="kanban">
+    <% NewContractOnboarding::STEPS.each do |step| %>
+      <% cards = @onboarding.fetch(step, []) %>
+      <section class="kanban-column" aria-label="<%= step %>">
+        <h3 class="kanban-column-title"><span><%= step %></span><span class="badge reader"><%= cards.size %></span></h3>
+        <% if cards.empty? %>
+          <div class="kanban-empty">Aucun contrat</div>
+        <% end %>
+        <% cards.each do |r| %>
+          <% d = r[:deal]; o = r[:onboarding] %>
+          <div class="kanban-card">
+            <strong><%= d.company.name %></strong>
+            <% if @every_am %><br><small><%= d.effective_user.name %></small><% end %>
+            <br><%= d.produit %> · <%= d.college %><br><small><%= d.assureur %></small>
+            <% if o %>
+              <br><small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
+            <% end %>
+            <% unless current_user.read_only? %>
+              <%= form_with url: onboarding_step_resiliations_en_attente_path do %>
+                <%= hidden_field_tag :deal_id, d.id, id: nil %>
+                <%= select_tag :step, options_for_select(NewContractOnboarding::STEPS, step), id: nil,
+                      aria: { label: "Étape de #{d.company.name} - #{d.produit} #{d.college}" }, onchange: "this.form.requestSubmit()" %>
+              <% end %>
+            <% end %>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>
+
 <div class="section-card" id="resiliations">
   <div class="table-toolbar">
     <h2>Produits à résilier, nouveaux contrats et upsells</h2>
@@ -60,8 +97,11 @@
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
         <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "types", "types_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un client, une résiliation…" %>
-        <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
-        <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+        <%# An AM only sees their own produits: no team or AM to pick. %>
+        <% if @every_am %>
+          <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
+          <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+        <% end %>
         <%= render "shared/checklist_filter", param_name: "types", options: @type_options, selected: @types, legend: "Type de suivi" %>
         <%= render "shared/checklist_filter", param_name: "risques", options: @risque_options, selected: @risques, legend: "Risque" %>
         <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut" %>

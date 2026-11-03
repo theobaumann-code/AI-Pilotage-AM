@@ -150,12 +150,11 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_includes listed.keys, groupe.id
   end
 
-  test "each card filters the table on its letter state, the other filters kept" do
+  test "no summary cards on top: the letter states are filtered from the table's Lettre filter" do
     sign_in @admin
-    get resiliations_en_attente_path, params: { risques: [ "Mutuelle" ], lettres: [ "Lettre éditée" ], rs_page: 2 }
-    missing = resiliations_en_attente_path(risques: [ "Mutuelle" ], lettres: [ "Lettre attendue manquante" ])
-    assert_select "a.metric-card[href=?]", missing, text: /Lettre attendue manquante/
-    assert_select "a.metric-card[href=?]", resiliations_en_attente_path(risques: [ "Mutuelle" ]), text: /Produits et upsells suivis/
+    get resiliations_en_attente_path
+    assert_select ".metric-card", count: 0
+    assert_select ".checklist-filter-label", text: /Lettre/
   end
 
   test "a produit excluded by hand stays listed, out of the letter counts, until it is reinstated" do
@@ -346,14 +345,27 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
 
     sign_in @admin
     get resiliations_en_attente_path
-    assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card", text: /Am Suivi/
+    assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card .kanban-card-am", text: /Am Suivi/
+    assert_select ".kanban-card .kanban-card-status .badge.ok", { text: "Envoyée par l'assuré" },
+      "the termination's status, colored by the letter's state"
+    assert_select ".kanban[data-controller='kanban'] .kanban-card[draggable='true'][data-deal-id='#{@nouveau.id}']"
+
+    # A card dropped on another column is saved in JSON, the page staying where it is.
+    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Nouveau contrat signé" }, as: :json
+    assert_response :no_content
+    assert_equal [ "Nouveau contrat signé", @admin ], NewContractOnboarding.find_by!(deal: @nouveau).then { |o| [ o.step, o.user ] }
+    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Perdu" }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(deal: @nouveau).step
 
     reader = User.create!(email: "lecteur-kanban@example.com", name: "Lecteur Kanban", reader: true, active: true)
     sign_in reader
     get resiliations_en_attente_path
     assert_select ".kanban-card select", count: 0
+    assert_select ".kanban-card[draggable]", count: 0
+    assert_select "[data-controller='kanban']", count: 0
     post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Contrat onboardé" }
     assert_match "lecture seule", flash[:alert]
-    assert_equal "Signature en attente", NewContractOnboarding.find_by!(deal: @nouveau).step
+    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(deal: @nouveau).step
   end
 end

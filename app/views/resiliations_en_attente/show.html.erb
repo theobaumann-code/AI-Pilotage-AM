@@ -37,54 +37,47 @@
   <% end %>
 </div>
 
-<%# Each card filters the table on its letter state, the other filters kept. %>
-<div class="metrics-grid" style="grid-template-columns:repeat(5, minmax(0, 1fr));margin-bottom:20px;">
-  <% [ [ "Produits et upsells suivis", @all_total[:count], [] ],
-       [ ResiliationsEnAttenteController::LETTER_SIGNED, @all_total[:signed], [ ResiliationsEnAttenteController::LETTER_SIGNED ] ],
-       [ ResiliationsEnAttenteController::LETTER_EDITED, @all_total[:with_letter], [ ResiliationsEnAttenteController::LETTER_EDITED ] ],
-       [ ResiliationsEnAttenteController::LETTER_MISSING, @all_total[:missing_letter], [ ResiliationsEnAttenteController::LETTER_MISSING ] ],
-       [ ResiliationsEnAttenteController::LETTER_EXCLUDED, @all_total[:excluded], [ ResiliationsEnAttenteController::LETTER_EXCLUDED ] ] ].each do |title, value, lettres| %>
-    <% query = request.query_parameters.except("lettres", "lettres_open", "rs_page").merge(lettres.any? ? { "lettres" => lettres } : {}) %>
-    <%= link_to resiliations_en_attente_path(query), class: "metric-card metric-card--compact",
-          style: "text-decoration:none;color:inherit;#{'border-color:var(--primary);' if @lettres == lettres}" do %>
-      <div class="metric-card-title"><%= title %></div>
-      <div class="metric-col-value"><%= value %></div>
-    <% end %>
-  <% end %>
-</div>
-
 <div class="section-card" id="nouveaux-contrats">
   <h2>Mise en place des nouveaux contrats</h2>
   <p class="section-sub">
     Produits au statut « Nouveau contrat », de la création du fichier Sales à l'onboarding du contrat. La recherche et
     les filtres Équipe, AM et Risque du tableau ci-dessous s'appliquent aussi ici.
+    <% unless current_user.read_only? %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
   </p>
-  <div class="kanban">
+  <%# The letter's state colors the badge: green already terminated, amber edited, red missing, grey excluded. %>
+  <% letter_class = { ResiliationsEnAttenteController::LETTER_SIGNED => "ok", ResiliationsEnAttenteController::LETTER_EDITED => "warn",
+                      ResiliationsEnAttenteController::LETTER_MISSING => "ko", ResiliationsEnAttenteController::LETTER_EXCLUDED => "reader" } %>
+  <div class="kanban" data-controller="<%= "kanban" unless current_user.read_only? %>">
     <% NewContractOnboarding::STEPS.each do |step| %>
       <% cards = @onboarding.fetch(step, []) %>
-      <section class="kanban-column" aria-label="<%= step %>">
-        <h3 class="kanban-column-title"><span><%= step %></span><span class="badge reader"><%= cards.size %></span></h3>
-        <% if cards.empty? %>
-          <div class="kanban-empty">Aucun contrat</div>
-        <% end %>
-        <% cards.each do |r| %>
-          <% d = r[:deal]; o = r[:onboarding] %>
-          <div class="kanban-card">
-            <strong><%= d.company.name %></strong>
-            <% if @every_am %><br><small><%= d.effective_user.name %></small><% end %>
-            <br><%= d.produit %> · <%= d.college %><br><small><%= d.assureur %></small>
-            <% if o %>
-              <br><small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
-            <% end %>
-            <% unless current_user.read_only? %>
-              <%= form_with url: onboarding_step_resiliations_en_attente_path do %>
-                <%= hidden_field_tag :deal_id, d.id, id: nil %>
-                <%= select_tag :step, options_for_select(NewContractOnboarding::STEPS, step), id: nil,
-                      aria: { label: "Étape de #{d.company.name} - #{d.produit} #{d.college}" }, onchange: "this.form.requestSubmit()" %>
+      <section class="kanban-column" aria-label="<%= step %>" data-kanban-target="column" data-step="<%= step %>">
+        <h3 class="kanban-column-title"><span><%= step %></span><span class="badge reader" data-kanban-count><%= cards.size %></span></h3>
+        <div class="kanban-cards">
+          <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun contrat</div>
+          <% cards.each do |r| %>
+            <% d = r[:deal]; o = r[:onboarding]; t = r[:termination] %>
+            <div class="kanban-card" <% unless current_user.read_only? %>draggable="true" data-deal-id="<%= d.id %>"<% end %>>
+              <% if @every_am %>
+                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= d.effective_user.name %></div>
               <% end %>
-            <% end %>
-          </div>
-        <% end %>
+              <strong><%= d.company.name %></strong>
+              <br><%= d.produit %> · <%= d.college %> <small>· <%= d.assureur %></small>
+              <div class="kanban-card-status">
+                <span class="badge <%= letter_class[r[:letter]] %>" title="<%= r[:letter] %>"><%= t ? t.status_label : ResiliationsEnAttenteController::NONE %></span>
+              </div>
+              <% if o %>
+                <small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
+              <% end %>
+              <% unless current_user.read_only? %>
+                <%= form_with url: onboarding_step_resiliations_en_attente_path do %>
+                  <%= hidden_field_tag :deal_id, d.id, id: nil %>
+                  <%= select_tag :step, options_for_select(NewContractOnboarding::STEPS, step), id: nil,
+                        aria: { label: "Étape de #{d.company.name} - #{d.produit} #{d.college}" }, onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
       </section>
     <% end %>
   </div>

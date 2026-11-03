@@ -74,7 +74,7 @@ class ResiliationsEnAttenteController < ApplicationController
     # The Kanban keeps the search, team, AM and risk filters; the others are about the letter.
     steps = NewContractOnboarding.where(deal_id: deals.map(&:id)).index_by(&:deal_id)
     @onboarding = rows.select { |r| new_contract?(r[:deal]) }
-      .map { |r| r.merge(onboarding: steps[r[:deal].id]) }
+      .map { |r| r.merge(onboarding: steps[r[:deal].id], letter: lettre(r)) }
       .sort_by { |r| TablePager.key(r[:deal].company.name) }
       .group_by { |r| r[:onboarding]&.step || NewContractOnboarding::STEPS.first }
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?
@@ -136,12 +136,21 @@ class ResiliationsEnAttenteController < ApplicationController
       return redirect_back_or_to(resiliations_en_attente_path, alert: "Ce produit n'est pas un nouveau contrat.")
     end
 
+    # A card dropped on another column is moved in JSON, the page staying as it is; its select reloads the page.
     onboarding = NewContractOnboarding.find_or_initialize_by(deal: @deal)
     if onboarding.update(step: params[:step].to_s, user: current_user)
-      redirect_back_or_to resiliations_en_attente_path,
-        notice: "#{[ @deal.company.name, @deal.produit, @deal.college ].compact.join(" - ")} : #{onboarding.step}."
+      respond_to do |format|
+        format.json { head :no_content }
+        format.any do
+          redirect_back_or_to resiliations_en_attente_path,
+            notice: "#{[ @deal.company.name, @deal.produit, @deal.college ].compact.join(" - ")} : #{onboarding.step}."
+        end
+      end
     else
-      redirect_back_or_to resiliations_en_attente_path, alert: onboarding.errors.full_messages.to_sentence
+      respond_to do |format|
+        format.json { render json: { error: onboarding.errors.full_messages.to_sentence }, status: :unprocessable_entity }
+        format.any { redirect_back_or_to resiliations_en_attente_path, alert: onboarding.errors.full_messages.to_sentence }
+      end
     end
   end
 

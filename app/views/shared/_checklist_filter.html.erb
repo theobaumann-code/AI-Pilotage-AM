@@ -6,7 +6,8 @@
     even after you'd deliberately closed it yourself. With no prior explicit state (first visit), it still
     falls back to "open when something's selected" so the very first checkbox click doesn't require an
     extra click to see the panel open. %>
-<% open_param = "#{param_name}_open" %>
+<%# open_param: a second copy of the same filter elsewhere on the page keeps its own open state. %>
+<% open_param = local_assigns[:open_param] || "#{param_name}_open" %>
 <% is_open = params.key?(open_param) ? params[open_param] == "1" : selected.any? %>
 <details class="checklist-filter" <%= "open" if is_open %>>
   <summary class="checklist-filter-toggle <%= "active" if selected.any? %>">

@@ -37,11 +37,29 @@
   <% end %>
 </div>
 
+<%# The Kanban's Équipe and AM filters are the table's: picking one here filters both. Each copy keeps its own
+    open state, the other one's left closed unless it was open. %>
+<% closed_unless_open = ->(*keys) { safe_join(keys.map { |k| hidden_field_tag(k, params[k] || "0", id: nil) }) } %>
 <div class="section-card" id="nouveaux-contrats">
-  <h2>Mise en place des nouveaux contrats</h2>
+  <div class="table-toolbar">
+    <h2>Mise en place des nouveaux contrats</h2>
+    <% if @every_am %>
+      <div class="table-toolbar-controls">
+        <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
+          <%= preserved_query_fields("roles", "roles_open", "ams", "ams_open", "kanban_roles_open", "kanban_ams_open", "rs_page") %>
+          <%= closed_unless_open.call("roles_open", "ams_open") %>
+          <%= render "shared/checklist_filter", param_name: "roles", open_param: "kanban_roles_open", options: @role_options,
+                selected: @roles, legend: "Équipe" %>
+          <%= render "shared/checklist_filter", param_name: "ams", open_param: "kanban_ams_open", options: @am_options,
+                selected: @ams, legend: "AM" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
   <p class="section-sub">
-    Produits au statut « Nouveau contrat », de la création du fichier Sales à l'onboarding du contrat. La recherche et
-    les filtres Équipe, AM et Risque du tableau ci-dessous s'appliquent aussi ici.
+    Produits au statut « Nouveau contrat », de la création du fichier Sales à l'onboarding du contrat. Les filtres
+    Équipe et AM s'appliquent au Kanban et au tableau ci-dessous ; la recherche et le filtre Risque du tableau
+    s'appliquent aussi ici.
     <% unless current_user.read_only? %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
   </p>
   <%# The letter's state colors the badge: green already terminated, amber edited, red missing, grey excluded. %>
@@ -88,7 +106,9 @@
     <h2>Produits à résilier, nouveaux contrats et upsells</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "types", "types_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page") %>
+        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "types", "types_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page",
+              "kanban_roles_open", "kanban_ams_open") %>
+        <%= closed_unless_open.call("kanban_roles_open", "kanban_ams_open") if @every_am %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un client, une résiliation…" %>
         <%# An AM only sees their own produits: no team or AM to pick. %>
         <% if @every_am %>

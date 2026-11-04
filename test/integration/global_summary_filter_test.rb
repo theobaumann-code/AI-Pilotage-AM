@@ -69,6 +69,18 @@ class GlobalSummaryFilterTest < ActionDispatch::IntegrationTest
     assert_match "115,000", global_cards # both AMs plus non-accompagné, explicitly re-checked
   end
 
+  test "picking an AM overrides the team filter and leaves out the non-accompagné book" do
+    AppSetting.instance.update!(arr_non_accompagne: 5_000, taux_renouvellement_non_accompagne: 0)
+
+    sign_in @admin
+    get pilotage_path, params: { summary_ams: [ @am_a.name ], summary_roles: [ "KAM", "Non accompagné" ] }
+    assert_response :success
+    global_cards = @response.body[/id="global-summary-cards">.*?(?=<div class="section-card">)/m]
+    assert_match "10,000", global_cards
+    assert_no_match "15,000", global_cards
+    assert_no_match "100,000", global_cards
+  end
+
   test "checking only Non accompagné isolates it from every AM's own book" do
     AppSetting.instance.update!(arr_non_accompagne: 5_000, taux_renouvellement_non_accompagne: 0)
 

@@ -40,6 +40,12 @@ class GlobalProduitsTest < ActionDispatch::IntegrationTest
     assert_match "Client Gprod", produits_table(@response.body)
   end
 
+  test "picking an AM overrides the team filter: that AM's produits show whatever team is checked" do
+    sign_in @am
+    get pilotage_path, params: { produit_ams: [ @am.name ], produit_roles: [ "Admin" ] }
+    assert_match "Client Gprod", produits_table(@response.body)
+  end
+
   test "an admin editing another AM's produit from the global table persists to that AM's real record" do
     sign_in @admin
 

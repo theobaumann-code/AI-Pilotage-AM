@@ -212,14 +212,15 @@ class PilotageController < ApplicationController
 
   # A company is "at risk" once at least one of its still-active (non-churned) produits carries a nonzero
   # risque_churn - grouped from the same filtered produit-deal scope filtered_global_produits uses, so the
-  # AM/Équipe/Produit/Statut filters behave identically to every other Vue globale table.
+  # AM/Équipe/Produit/Statut filters behave identically to every other Vue globale table. In every table, picking
+  # AMs overrides the Équipe filter: only those AMs' deals show, whatever team they sit in.
   def filtered_at_risk_companies
     deals = ProduitDeal.includes(company: [ :user, :referent, :risk_notes ]).to_a
     deals = deals.reject(&:churned?)
     deals = deals.select { |d| d.risque_churn.to_i > 0 }
     deals = deals.select { |d| d.company.name.downcase.include?(@risque_q.downcase) } if @risque_q.present?
     deals = deals.select { |d| @risque_ams.include?(d.company.user.name) } if @risque_ams.present?
-    deals = deals.select { |d| @risque_roles.include?(d.company.user.team_label) } if @risque_roles.present?
+    deals = deals.select { |d| @risque_roles.include?(d.company.user.team_label) } if @risque_roles.present? && @risque_ams.empty?
     deals = deals.select { |d| @risque_produits.include?(d.produit) } if @risque_produits.present?
     deals = deals.select { |d| @risque_assureurs.include?(d.assureur) } if @risque_assureurs.present?
     deals = deals.select { |d| @risque_statuts.include?(d.statut_renouvellement) } if @risque_statuts.present?
@@ -253,7 +254,7 @@ class PilotageController < ApplicationController
     deals = ProduitDeal.includes(company: :user).where(statut_renouvellement: ProduitDeal::CHURNED).to_a
     deals = deals.select { |d| d.company.name.downcase.include?(@churn_q.downcase) } if @churn_q.present?
     deals = deals.select { |d| @churn_ams.include?(d.company.user.name) } if @churn_ams.present?
-    deals = deals.select { |d| @churn_roles.include?(d.company.user.team_label) } if @churn_roles.present?
+    deals = deals.select { |d| @churn_roles.include?(d.company.user.team_label) } if @churn_roles.present? && @churn_ams.empty?
     deals = deals.select { |d| @churn_produits.include?(d.produit) } if @churn_produits.present?
     deals = deals.select { |d| @churn_assureurs.include?(d.assureur) } if @churn_assureurs.present?
     deals = deals.select { |d| @churn_raisons.include?(d.churn_reason.presence || NOT_QUALIFIED) } if @churn_raisons.present?
@@ -264,7 +265,7 @@ class PilotageController < ApplicationController
     deals = UpsellDeal.includes(:user, company: :user).to_a
     deals = deals.select { |d| d.company.name.downcase.include?(@upsell_q.downcase) } if @upsell_q.present?
     deals = deals.select { |d| @upsell_ams.include?(d.effective_user.name) } if @upsell_ams.present?
-    deals = deals.select { |d| @upsell_roles.include?(d.effective_user.team_label) } if @upsell_roles.present?
+    deals = deals.select { |d| @upsell_roles.include?(d.effective_user.team_label) } if @upsell_roles.present? && @upsell_ams.empty?
     deals = deals.select { |d| @upsell_produits.include?(d.produit) } if @upsell_produits.present?
     deals = deals.select { |d| @upsell_statuts.include?(d.statut_signature) } if @upsell_statuts.present?
     deals.sort_by { |d| d.company.name }
@@ -274,7 +275,7 @@ class PilotageController < ApplicationController
     deals = ProduitDeal.includes(company: :user).to_a
     deals = deals.select { |d| d.company.name.downcase.include?(@produit_q.downcase) } if @produit_q.present?
     deals = deals.select { |d| @produit_ams.include?(d.company.user.name) } if @produit_ams.present?
-    deals = deals.select { |d| @produit_roles.include?(d.company.user.team_label) } if @produit_roles.present?
+    deals = deals.select { |d| @produit_roles.include?(d.company.user.team_label) } if @produit_roles.present? && @produit_ams.empty?
     deals = deals.select { |d| @produit_produits.include?(d.produit) } if @produit_produits.present?
     deals = deals.select { |d| @produit_assureurs.include?(d.assureur) } if @produit_assureurs.present?
     deals = deals.select { |d| d.taux.to_f >= @produit_taux_min } if @produit_taux_min

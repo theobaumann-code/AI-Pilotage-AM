@@ -24,11 +24,13 @@ class PortfolioSummary
   # PortfolioSummary caller (Mon portefeuille, the AM roster) omits it and is completely unaffected.
   # Vue globale's top summary cards, for the Équipe (`roles`) / AM (`ams`) filters picked above them - built here,
   # in one place, so the page and every inline edit that refreshes the cards (DealsController) agree. A filter
-  # narrows to the companies owned by the matching active AMs; the non-accompagné book counts with no team filter,
-  # or when "Non accompagné" is among the picked teams.
+  # narrows to the companies owned by the matching active AMs. Picking AMs overrides the team filter (only those
+  # AMs' companies, whatever their team, and no non-accompagné book); otherwise the non-accompagné book counts
+  # with no team filter, or when "Non accompagné" is among the picked teams.
   def self.vue_globale(ams: [], roles: [])
     ams = Array(ams).reject(&:blank?)
     roles = Array(roles).reject(&:blank?)
+    roles = [] if ams.present?
     companies = Company.includes(:produit_deals, :upsell_deals, :current_other_impacts)
     if ams.present? || roles.present?
       users = User.assignable.to_a
@@ -36,7 +38,7 @@ class PortfolioSummary
       users = users.select { |am| ams.include?(am.name) } if ams.present?
       companies = companies.where(user_id: users.map(&:id))
     end
-    include_non_accompagne = roles.empty? || roles.include?("Non accompagné")
+    include_non_accompagne = ams.empty? && (roles.empty? || roles.include?("Non accompagné"))
     new(companies, non_accompagne: (include_non_accompagne ? AppSetting.instance : nil))
   end
 

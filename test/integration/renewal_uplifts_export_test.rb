@@ -65,6 +65,19 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_equal before, ProduitDeal.order(:id).pluck(:id, :statut_renouvellement, :taux, :updated_at)
   end
 
+  test "opt-in exports the products settled on a new contract without changing them" do
+    before = ProduitDeal.order(:id).pluck(:id, :statut_renouvellement, :taux, :updated_at)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_new_contracts: "true" }, headers: auth
+    assert_response :success
+    data = response.parsed_body
+    assert_equal [ @deal.id.to_s ], data["rows"].map { |row| row["id"] }
+    assert_equal [ [ "Prévoyance", "Cadre", "AXA", "Nouveau contrat" ] ],
+      data["newContractRows"].map { |row| row.values_at("product", "college", "insurer", "status") }
+    assert_not data["newContractRows"].first.key?("arr")
+    assert_not data.key?("inProgressRows")
+    assert_equal before, ProduitDeal.order(:id).pluck(:id, :statut_renouvellement, :taux, :updated_at)
+  end
+
   test "pending extension requires the same dedicated authentication" do
     get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_in_progress: "true" }
     assert_response :unauthorized

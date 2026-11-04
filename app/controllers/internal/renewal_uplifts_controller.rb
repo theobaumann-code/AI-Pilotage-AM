@@ -11,8 +11,11 @@ module Internal
       return render json: { error: "campaign_mismatch" }, status: :conflict unless params[:campaign_year].to_s == year.to_s
 
       include_in_progress = params[:include_in_progress] == "true"
+      include_new_contracts = params[:include_new_contracts] == "true"
       deals = ProduitDeal.includes(:company).order(:id)
-      deals = deals.where(statut_renouvellement: "Augmenté") unless include_in_progress
+      unless include_in_progress
+        deals = deals.where(statut_renouvellement: [ "Augmenté", *("Nouveau contrat" if include_new_contracts) ])
+      end
       deals = deals.to_a
       response.headers["Cache-Control"] = "no-store"
       data = {
@@ -20,6 +23,11 @@ module Internal
         fetchedAt: Time.current.iso8601,
         rows: deals.select { |deal| deal.statut_renouvellement == "Augmenté" }.map { |deal| renewal_row(deal) }
       }
+      # Products the AM has settled on a new contract: Analytics pairs them with the BO's not yet signed
+      # new contracts to project insurer switches.
+      if include_new_contracts
+        data[:newContractRows] = deals.select { |deal| deal.statut_renouvellement == "Nouveau contrat" }.map { |deal| renewal_row(deal) }
+      end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
         # Same weights as the unfiltered product table. Other statuses are only

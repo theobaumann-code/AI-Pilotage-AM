@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   get "api/internal/renewal-uplifts", to: "internal/renewal_uplifts#index"
   get "api/internal/cross-sell", to: "internal/renewal_uplifts#cross_sell"
+  get "api/internal/am-leaderboard", to: "internal/am_leaderboard#index"
   devise_for :users, controllers: { omniauth_callbacks: "users/omniauth_callbacks" }
   devise_scope :user do
     get "users/sign_in", to: "devise/sessions#new", as: :new_user_session

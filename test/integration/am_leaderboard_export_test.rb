@@ -10,7 +10,7 @@ class AmLeaderboardExportTest < ActionDispatch::IntegrationTest
     @reader = User.create!(name: "Board reader", email: "board-reader@example.com", reader: true)
     company = Company.create!(name: "Board client", user: @am)
     company.produit_deals.create!(produit: "Mutuelle", college: "Ensemble du personnel", assureur: "AXA",
-      statut_renouvellement: "Augmenté", taux: 10, arr: 1000)
+      statut_renouvellement: "Augmenté", taux: 10, arr: 1000, risque_churn: 20)
     company.produit_deals.create!(produit: "Prévoyance", college: "Cadre", assureur: "AXA",
       statut_renouvellement: "Churné", arr: 500)
     @signed = company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 10, statut_signature: "Signé")
@@ -43,6 +43,9 @@ class AmLeaderboardExportTest < ActionDispatch::IntegrationTest
     assert_in_delta expected.nrr, row["nrrProjected"], 0.01
     assert_in_delta expected.churn_rate, row["churnRate"], 0.01
     assert_in_delta 500, row["churned"], 0.01
+    assert_in_delta expected.churn_total, row["churnProjected"], 0.01
+    assert_in_delta 700, row["churnProjected"], 0.01
+    assert_in_delta expected.churn_total_rate, row["churnProjectedRate"], 0.01
     assert_in_delta @signed.upsell_amount, row["upsellSigned"], 0.01
     assert_not data["ams"].any? { |am| am["name"] == @reader.name }
     assert_equal [ [ "Board client", "Board AM", 10 ] ], data["signedUpsells"].map { |u| u.values_at("company", "am", "employees") }

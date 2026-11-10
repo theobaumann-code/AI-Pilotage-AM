@@ -27,6 +27,22 @@ class SidecareMcpConnectionTest < ActiveSupport::TestCase
     assert_equal "next-refresh", connection.reload.credential["refresh_token"]
   end
 
+  test "a refused refresh pauses the BO reads for an hour" do
+    SidecareMcpClient.pause_store = ActiveSupport::Cache::MemoryStore.new
+    connection = SidecareMcpConnection.new(name: "sidecare")
+    connection.store_token!(token(expires_in: 61), client_id: "client")
+    travel 2.minutes do
+      calls = 0
+      oauth = FakeOAuth.new(->(_path, **_args) { calls += 1; raise SidecareMcpClient::Error, "Connexion MCP SideCare refusée (HTTP 400)." })
+      assert_raises(SidecareMcpClient::Error) { connection.access_token(oauth_client: oauth) }
+      assert_in_delta Time.current.to_i + 1.hour.to_i, SidecareMcpClient.paused_until, 2
+      assert_raises(SidecareMcpClient::Error) { connection.access_token(oauth_client: oauth) }
+      assert_equal 1, calls
+    end
+  ensure
+    SidecareMcpClient.pause_store = nil
+  end
+
   test "write scopes and incomplete OAuth grants are never persisted" do
     connection = SidecareMcpConnection.new(name: "sidecare")
     [ token(scope: "mcp:read mcp:write"), token(scope: "other"), token(refresh_token: nil) ].each do |body|

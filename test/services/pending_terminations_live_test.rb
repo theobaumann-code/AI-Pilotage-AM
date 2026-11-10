@@ -17,6 +17,9 @@ class PendingTerminationsLiveTest < ActiveSupport::TestCase
   end
 
   setup do
+    # Tuesday 10:00 in Paris: inside the BO window.
+    travel_to Time.zone.parse("2026-11-10T09:00:00Z")
+    SidecareMcpClient.pause_store = ActiveSupport::Cache::MemoryStore.new
     AppSetting.instance.update!(pending_terminations_imported_through: Date.new(2026, 10, 27), pending_terminations_synced_at: Time.current)
     BiAccount.create!(kind: "set", bi_id: 10, name: "Compte", am_email: "am@example.com", arr: 5000, synced_at: Time.current)
     [ 1, 2, 3 ].each do |id|
@@ -24,6 +27,10 @@ class PendingTerminationsLiveTest < ActiveSupport::TestCase
         terminable_type: "InternalContract", terminable_id: 77, contract_arr: 1000, synced_at: Time.current)
     end
     @cache = ActiveSupport::Cache::MemoryStore.new
+  end
+
+  teardown do
+    SidecareMcpClient.pause_store = nil
   end
 
   def letter(id, status: "termination_waiting_for_signature", **attributes)
@@ -81,13 +88,48 @@ class PendingTerminationsLiveTest < ActiveSupport::TestCase
     end
   end
 
-  test "successful reads share a minute cache and manual refresh bypasses it" do
+  test "successful reads share a five-minute cache and manual refresh bypasses it" do
     service = reader([])
     service.read
     service.read
     assert_equal 1, @mcp.calls.size
+    travel 4.minutes
+    service.read
+    assert_equal 1, @mcp.calls.size
     service.read(force: true)
     assert_equal 2, @mcp.calls.size
+    travel 6.minutes
+    service.read
+    assert_equal 3, @mcp.calls.size
+  end
+
+  test "outside weekdays 9:00-18:00 the BO is not read: the last read is kept, or BI alone" do
+    travel_to Time.zone.parse("2026-11-10T17:30:00Z") # 18:30 in Paris
+    service = reader([ letter(1, status: "termination_canceled") ], [ facts(1) ])
+    result = service.read
+    assert_empty @mcp.calls
+    assert_nil result.read_at
+    assert_equal false, result.live_window
+    assert_nil result.error
+    # A manual refresh still reads the BO, then the next page views keep that read without calling it.
+    assert service.read(force: true).read_at
+    travel_to Time.zone.parse("2026-11-14T10:00:00Z") # Saturday
+    result = service.read
+    assert_equal 1, @mcp.calls.size
+    assert result.read_at
+    assert_equal "Annulée", result.rows.to_h { |termination, _| [ termination.bi_id, termination ] }[1].status_label
+  end
+
+  test "a failed read keeps the last successful read with the error, and is not cached" do
+    service = reader([ letter(1, status: "termination_canceled") ], [ facts(1) ])
+    first = service.read
+    @mcp.letters = SidecareMcpClient::Error.new("Lectures BO SideCare en pause jusqu'à 10h15.")
+    travel 6.minutes
+    result = service.read
+    assert_equal first.read_at, result.read_at
+    assert_match "pause", result.error
+    service.read
+    assert_equal 3, @mcp.calls.size, "a failure is not cached: the client pause stops the BO calls"
   end
 
   test "missing context fails the entire overlay instead of dropping a new pending letter" do

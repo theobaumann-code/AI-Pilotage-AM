@@ -6,8 +6,11 @@
 <div class="bi-sync-bar" data-controller="<%= "live-refresh" if @live.connected %>">
   <span>
     <% if @live.read_at %>
-      <strong>BO SideCare en direct</strong> - statuts vérifiés à <%= l(@live.read_at.in_time_zone("Europe/Paris"), format: "%Hh%M") %>.
-      Actualisation chaque minute.
+      <strong>BO SideCare en direct</strong> - statuts vérifiés le <%= l(@live.read_at.in_time_zone("Europe/Paris"), format: "%d/%m à %Hh%M") %>.
+      Actualisation toutes les 5 minutes, en semaine de 9h à 18h.
+      <% if @live.error %><br><strong>Direct indisponible : <%= @live.error %></strong> Dernière lecture conservée.<% end %>
+    <% elsif @live.connected && @live.live_window == false && !@live.error %>
+      <strong>Direct BO en semaine de 9h à 18h.</strong> Affichage du dernier import BI.
     <% elsif @live.error %>
       <strong>Direct indisponible : <%= @live.error %></strong> Affichage du dernier import BI.
     <% else %>

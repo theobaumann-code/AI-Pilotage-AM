@@ -10,6 +10,59 @@ class SidecareMcpClient
     termination_signed_incomplete termination_signed_sent_to_insurer termination_canceled termination_sent_by_insuree
     terminated_by_insurer termination_in_preparation].freeze
 
+  PAUSE_KEY = "sidecare-mcp-pause-v1".freeze
+  PAUSE = 15.minutes
+  MAX_PAUSE = 1.hour
+  READ_EVERY = 5.minutes
+  LIVE_HOURS = (9...18)
+  class_attribute :pause_store, default: nil
+
+  # The BO is shared with the operations team: Pilotage AM reads it on weekdays from 9:00 to 18:00 in Paris only.
+  def self.live_window?(time = Time.current)
+    paris = time.in_time_zone("Europe/Paris")
+    !paris.saturday? && !paris.sunday? && LIVE_HOURS.cover?(paris.hour)
+  end
+
+  def self.store
+    pause_store || Rails.cache
+  end
+
+  def self.paused_until
+    until_at = store.read(PAUSE_KEY)
+    until_at if until_at.is_a?(Numeric) && until_at > Time.current.to_i
+  end
+
+  # Overload, rate limit, outage or refused refresh: every web process stops calling the BO for a while.
+  def self.pause!(duration, reason)
+    duration = duration.to_i.clamp(PAUSE.to_i, MAX_PAUSE.to_i)
+    until_at = Time.current.to_i + duration
+    return if paused_until.to_i >= until_at
+
+    Rails.logger.warn("[sidecare-mcp] Lectures BO suspendues #{duration / 60} min : #{reason}")
+    store.write(PAUSE_KEY, until_at, expires_in: duration)
+  end
+
+  def self.resume!
+    store.delete(PAUSE_KEY)
+  end
+
+  def self.ensure_not_paused!
+    until_at = paused_until
+    return unless until_at
+
+    raise Error, "Lectures BO SideCare en pause jusqu'à #{Time.zone.at(until_at).in_time_zone('Europe/Paris').strftime('%Hh%M')}."
+  end
+
+  def self.retry_after(response)
+    value = response["Retry-After"].to_s
+    return 0 if value.empty?
+    return value.to_i if value.match?(/\A\d+\z/)
+
+    (Time.httpdate(value) - Time.current).to_i
+  rescue ArgumentError
+    0
+  end
+
   def self.oauth(path, attributes = {}, json: false, **values)
     attributes = attributes.merge(values)
     request = Net::HTTP::Post.new(URI("#{ORIGIN}#{path}"))
@@ -31,11 +84,18 @@ class SidecareMcpClient
     response = Net::HTTP.start(request.uri.host, request.uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|
       http.request(request)
     end
+    check!(response)
+  rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => error
+    pause!(PAUSE, error.is_a?(Timeout::Error) ? "délai dépassé" : "BO injoignable")
+    raise Error, "MCP SideCare indisponible."
+  end
+
+  def self.check!(response)
+    code = response.code.to_i
+    pause!(retry_after(response), "HTTP #{code}") if code == 429 || code >= 500
     raise Error, "Connexion MCP SideCare refusée (HTTP #{response.code})." unless response.is_a?(Net::HTTPSuccess)
     raise Error, "Réponse MCP SideCare trop volumineuse." if response.body.to_s.bytesize > 1_000_000
     response
-  rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError
-    raise Error, "MCP SideCare indisponible."
   end
 
   def initialize(connection: SidecareMcpConnection.current, transport: nil)
@@ -71,6 +131,7 @@ class SidecareMcpClient
     raise Error, "Outil MCP non autorisé." unless name == "search_contract_terminations"
 
     2.times do |attempt|
+      self.class.ensure_not_paused!
       @token = @connection.access_token(rejected_token: attempt == 1 ? @token : nil)
       begin
         unless @version
@@ -104,6 +165,7 @@ class SidecareMcpClient
     request["Accept"] = "application/json, text/event-stream"
     request["MCP-Protocol-Version"] = @version if @version
     request.body = JSON.generate(jsonrpc: "2.0", id: id, method: method, params: params)
+    self.class.ensure_not_paused!
     response = @transport.call(request)
     body = if response["Content-Type"].to_s.include?("text/event-stream")
       response.body.split(/\r?\n\r?\n/).filter_map do |event|

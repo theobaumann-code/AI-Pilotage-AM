@@ -7,6 +7,51 @@ class SidecareMcpClientTest < ActiveSupport::TestCase
     end
   end
 
+  setup do
+    SidecareMcpClient.pause_store = ActiveSupport::Cache::MemoryStore.new
+  end
+
+  teardown do
+    SidecareMcpClient.pause_store = nil
+  end
+
+  def http_status(klass, code, retry_after: nil)
+    response = klass.new("1.1", code, "x")
+    response["Retry-After"] = retry_after if retry_after
+    response.instance_variable_set(:@read, true)
+    response.body = ""
+    response
+  end
+
+  test "a BO 503 or 429 pauses every reader, honouring Retry-After up to an hour" do
+    freeze_time do
+      assert_raises(SidecareMcpClient::Error) { SidecareMcpClient.check!(http_status(Net::HTTPServiceUnavailable, "503")) }
+      assert_equal Time.current.to_i + 15.minutes.to_i, SidecareMcpClient.paused_until
+      calls = 0
+      http = ->(_request) { calls += 1 }
+      error = assert_raises(SidecareMcpClient::Error) do
+        SidecareMcpClient.new(connection: FakeConnection.new([ "token" ]), transport: http).terminations(from: Date.current, through: Date.current)
+      end
+      assert_match "en pause", error.message
+      assert_equal 0, calls
+      SidecareMcpClient.resume!
+      assert_raises(SidecareMcpClient::Error) { SidecareMcpClient.check!(http_status(Net::HTTPTooManyRequests, "429", retry_after: "86400")) }
+      assert_equal Time.current.to_i + 1.hour.to_i, SidecareMcpClient.paused_until
+      SidecareMcpClient.resume!
+      assert_raises(SidecareMcpClient::Error) { SidecareMcpClient.check!(http_status(Net::HTTPBadRequest, "400")) }
+      assert_nil SidecareMcpClient.paused_until, "a tool or request error is not an overload"
+    end
+  end
+
+  test "the BO is read on weekdays from 9:00 to 18:00 in Paris" do
+    assert SidecareMcpClient.live_window?(Time.utc(2026, 11, 10, 8, 0))
+    assert_not SidecareMcpClient.live_window?(Time.utc(2026, 11, 10, 7, 59))
+    assert_not SidecareMcpClient.live_window?(Time.utc(2026, 11, 10, 17, 0))
+    assert_not SidecareMcpClient.live_window?(Time.utc(2026, 11, 14, 10, 0))
+    assert SidecareMcpClient.live_window?(Time.utc(2026, 7, 1, 15, 30))
+    assert_not SidecareMcpClient.live_window?(Time.utc(2026, 7, 1, 16, 0))
+  end
+
   def rpc_response(request, result, sse: false)
     body = JSON.generate(jsonrpc: "2.0", id: JSON.parse(request.body)["id"], result: result)
     response = Net::HTTPOK.new("1.1", "200", "OK")

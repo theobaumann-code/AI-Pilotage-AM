@@ -3,7 +3,7 @@
 # Every letter created in 2026 is followed whatever its status, so a signed or canceled one stays with its new
 # status. Rows are [termination, account] pairs, as BiPendingTermination.with_accounts returns them.
 class PendingTerminationsLive
-  Result = Struct.new(:rows, :read_at, :error, :connected, keyword_init: true)
+  Result = Struct.new(:rows, :read_at, :error, :connected, :live_window, keyword_init: true)
   PRODUCTS = { "other" => 0, "health_mutual" => 1, "provident_insurance" => 2, "health_and_provident" => 3,
     "tns_health_mutual" => 4, "tns_provident_insurance" => 5, "civil_liability" => 6 }.freeze
   COLLEGES = { "cadre" => "Cadres", "no_cadre" => "Non Cadres", "all_staff" => "Ensemble du personnel" }.freeze
@@ -25,14 +25,39 @@ class PendingTerminationsLive
     settings = AppSetting.instance
     imported = settings.pending_terminations_imported_through
     raise SidecareMcpClient::Error, "Synchronisez la BI pour initialiser la vision en direct." unless imported
-    key = [ "pending-terminations-live-v2", connection&.id, connection&.updated_at&.to_f,
-      settings.pending_terminations_synced_at&.to_f, imported.iso8601, today.iso8601 ]
+    scope = [ connection&.id, connection&.updated_at&.to_f, settings.pending_terminations_synced_at&.to_f, imported.iso8601 ]
+    key = [ "pending-terminations-live-v3", *scope, today.iso8601 ]
+    # The last successful read: kept outside the BO window and during a pause, until the next BI import.
+    last_key = [ "pending-terminations-live-last-v1", *scope ]
+    window = SidecareMcpClient.live_window?
     @cache.delete(key) if force
-    live = @cache.fetch(key, expires_in: 60.seconds) do
-      letters = (@client || SidecareMcpClient.new(connection: connection)).terminations(from: [ imported, today ].min, through: today)
-      validate!(letters)
-      { letters: letters, context: context(letters.select { |letter| followed?(letter) }), read_at: Time.current }
+    live = @cache.read(key)
+    unless live
+      # Outside the window, only a manual refresh reads the BO.
+      return overlay(baseline, @cache.read(last_key), window: false) unless window || force
+
+      begin
+        letters = (@client || SidecareMcpClient.new(connection: connection)).terminations(from: [ imported, today ].min, through: today)
+        validate!(letters)
+        live = { letters: letters, context: context(letters.select { |letter| followed?(letter) }), read_at: Time.current }
+        @cache.write(key, live, expires_in: SidecareMcpClient::READ_EVERY)
+        @cache.write(last_key, live, expires_in: 4.days)
+      rescue SidecareMcpClient::Error, BigQueryClient::QueryError => error
+        last = @cache.read(last_key)
+        return last ? overlay(baseline, last, window: window, error: error.message) :
+          Result.new(rows: with_accounts(baseline), error: error.message, connected: true, live_window: window)
+      end
     end
+    overlay(baseline, live, window: window)
+  rescue SidecareMcpClient::Error, BigQueryClient::QueryError => error
+    Result.new(rows: with_accounts(baseline), error: error.message, connected: true)
+  end
+
+  private
+
+  def overlay(baseline, live, window:, error: nil)
+    return Result.new(rows: with_accounts(baseline), connected: true, live_window: window, error: error) unless live
+
     changed = live[:letters].map { |letter| letter.fetch("id") }
     indexed = baseline.index_by(&:bi_id)
     rows = baseline.reject { |termination| changed.include?(termination.bi_id) }
@@ -50,12 +75,8 @@ class PendingTerminationsLive
         termination_date: letter["termination_date"], account_kind: facts["account_kind"], account_bi_id: facts["account_bi_id"],
         contract_arr: facts["contract_arr"], synced_at: live[:read_at])
     end
-    Result.new(rows: with_accounts(rows), read_at: live[:read_at], connected: true)
-  rescue SidecareMcpClient::Error, BigQueryClient::QueryError => error
-    Result.new(rows: with_accounts(baseline), error: error.message, connected: true)
+    Result.new(rows: with_accounts(rows), read_at: live[:read_at], connected: true, live_window: window, error: error)
   end
-
-  private
 
   def today
     Time.current.in_time_zone("Europe/Paris").to_date

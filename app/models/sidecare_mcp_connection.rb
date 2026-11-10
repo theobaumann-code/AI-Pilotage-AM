@@ -28,8 +28,15 @@ class SidecareMcpConnection < ApplicationRecord
     with_lock do
       data = credential
       if data.fetch("expires_at") <= Time.current.to_i + 60 || data.fetch("access_token") == rejected_token
-        token = oauth_client.oauth("/oauth/token", grant_type: "refresh_token", client_id: data.fetch("client_id"),
-          refresh_token: data.fetch("refresh_token"), resource: SidecareMcpClient::RESOURCE)
+        SidecareMcpClient.ensure_not_paused!
+        begin
+          token = oauth_client.oauth("/oauth/token", grant_type: "refresh_token", client_id: data.fetch("client_id"),
+            refresh_token: data.fetch("refresh_token"), resource: SidecareMcpClient::RESOURCE)
+        rescue SidecareMcpClient::Error => error
+          # A revoked grant needs a reconnection: retrying sooner cannot succeed.
+          SidecareMcpClient.pause!(SidecareMcpClient::MAX_PAUSE, "renouvellement OAuth refusé") if error.message.match?(/HTTP 4(?!29)\d\d/)
+          raise
+        end
         store_token!(token, client_id: data.fetch("client_id"))
         data = credential
       end

@@ -42,6 +42,7 @@ class SidecareMcpConnectionsController < ApplicationController
       code: params[:code].to_s, redirect_uri: pending[:redirect_uri], code_verifier: pending[:verifier], resource: SidecareMcpClient::RESOURCE)
     connection = SidecareMcpConnection.current || SidecareMcpConnection.new(name: "sidecare")
     connection.store_token!(token, client_id: pending[:client_id])
+    SidecareMcpClient.resume!
     redirect_to resiliations_en_attente_path, notice: "MCP SideCare connecté en lecture seule."
   rescue SidecareMcpClient::Error => error
     redirect_to resiliations_en_attente_path, alert: error.message

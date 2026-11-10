@@ -1,0 +1,103 @@
+require "test_helper"
+require_relative "../arr_et_primes_fixture"
+
+# "ARR et primes": Analytics' "Détail par deal" table, with the date d'effet filter and the Responsable AM column.
+class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
+  FakeAnalytics = Struct.new(:payload, :forced) do
+    def arr_stats(_year, force: false)
+      self.forced = force
+      payload
+    end
+
+    def health_tsa_rate
+      0.1532
+    end
+  end
+
+  setup do
+    @am = User.create!(email: "am-arr@sidecare.com", name: "Am Arr", active: true)
+    @admin = User.create!(email: "admin-arr@sidecare.com", name: "Admin Arr", admin: true, active: true)
+    @analytics = FakeAnalytics.new(ArrEtPrimesFixture.payload)
+    analytics = @analytics
+    context = ArrEtPrimesFixture::CONTEXT
+    AnalyticsClient.define_singleton_method(:configured?) { true }
+    AnalyticsClient.define_singleton_method(:new) { |**| analytics }
+    reader = Object.new
+    reader.define_singleton_method(:read) { |**| context }
+    ArrDealContext.define_singleton_method(:new) { |**| reader }
+  end
+
+  teardown do
+    AnalyticsClient.singleton_class.remove_method(:configured?)
+    AnalyticsClient.singleton_class.remove_method(:new)
+    ArrDealContext.singleton_class.remove_method(:new)
+  end
+
+  def listed
+    @controller.instance_variable_get(:@pager).records.map(&:name)
+  end
+
+  test "shows Analytics' deals with their Responsable AM and date d'effet, to every user" do
+    sign_in @am
+    get arr_et_primes_path(annee: 2026)
+    assert_response :success
+    assert_equal [ "Groupe Alpha", "Jean TNS", "Sans Prix" ], listed, "sorted by retained ARR, the unestimable last"
+    assert_select "th", text: /Responsable AM/
+    assert_select "th", text: /Date d'effet/
+    assert_select "td", text: "Claire AM"
+    assert_select "td", text: "01/03/2026"
+    assert_select "a[href=?]", "https://www.sidecare.com/administration/company_sets/10", text: "Groupe Alpha"
+    assert_select "a[href=?]", "https://www.sidecare.com/administration/contrats-individuels/77"
+    assert_select ".metric-col-value", text: "1 604€" # 1 500€ + the TNS health contract net of TSA (120€ / 1,1532)
+    assert_select "a.app-nav-link.active", text: /ARR et primes/
+  end
+
+  test "filters by date d'effet, team, search and numeric bounds" do
+    sign_in @am
+    get arr_et_primes_path(annee: 2026, effet_du: "2026-06-01", effet_au: "2026-12-31")
+    assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
+    assert_select ".metric-col-value", text: "500€"
+
+    get arr_et_primes_path(annee: 2026, equipe: "Inbound")
+    assert_equal [ "Jean TNS" ], listed
+
+    get arr_et_primes_path(annee: 2026, q: "paul")
+    assert_equal [ "Sans Prix" ], listed
+
+    get arr_et_primes_path(annee: 2026, arr_min: "200")
+    assert_equal [ "Groupe Alpha" ], listed
+
+    get arr_et_primes_path(annee: 2026, ap_sort: "am", ap_dir: "asc")
+    assert_equal [ "Groupe Alpha", "Sans Prix", "Jean TNS" ], listed, "the deal without AM last"
+  end
+
+  test "exports the filtered deals with the Analytics columns, the AM and the date d'effet" do
+    sign_in @am
+    get export_arr_et_primes_path(annee: 2026, base: "TTC", effet_au: "2026-04-30")
+    assert_response :success
+    rows = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
+    assert_equal [ "Commercial", "Responsable AM", "Deal" ], rows.first.first(3)
+    assert_includes rows.first, "ARR TTC retenu"
+    assert_equal [ [ "Anna Rossin", "Claire AM", "Groupe Alpha", "2026-03-01" ], [ "Bob Inbound", nil, "Jean TNS", "2026-04-01" ] ],
+                 rows.drop(1).map { |r| r.values_at(0, 1, 2, 7) }
+  end
+
+  test "re-reading Analytics is for administrators and KAMs" do
+    sign_in @am
+    post refresh_arr_et_primes_path(annee: 2026)
+    assert_not @analytics.forced
+
+    sign_in @admin
+    post refresh_arr_et_primes_path(annee: 2026)
+    assert @analytics.forced
+    assert_redirected_to arr_et_primes_path(annee: 2026)
+  end
+
+  test "says what is missing when Analytics cannot be read" do
+    AnalyticsClient.define_singleton_method(:configured?) { false }
+    sign_in @am
+    get arr_et_primes_path
+    assert_response :success
+    assert_select "[role=alert]", text: /ANALYTICS_SERVICE_TOKEN/
+  end
+end

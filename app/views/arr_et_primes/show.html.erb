@@ -1,0 +1,178 @@
+<% content_for :title, "ARR et primes - Pilotage NRR" %>
+<%# Amounts and rates worded as in Analytics' ArrByDealTable: "12 345€", "12,5%". %>
+<% eur = ->(v) { "#{number_with_delimiter(v.to_f.round, delimiter: " ")}€" } %>
+<% pct = ->(v) { "#{number_with_precision(v.to_f * 100, precision: 1, strip_insignificant_zeros: true, separator: ",")}%" } %>
+<% day = ->(d) { d ? l(Date.iso8601(d), format: "%d/%m/%Y") : "-" } %>
+<% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
+
+<h1 class="section-title">ARR et primes</h1>
+
+<div class="bi-sync-bar">
+  <span>
+    <strong>Chiffres de SideCare Analytics</strong> - Performance › ARR et primes, détail par deal : les contrats signés dans l'année,
+    rattachés à leur commercial. Relus toutes les 30 minutes au plus.
+    <% if @closing.is_a?(Hash) && @closing.dig("current", "calculatedAt") %>
+      Calcul Analytics du <strong><%= l(Time.iso8601(@closing.dig("current", "calculatedAt")).in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %></strong>.
+    <% end %>
+    <br>Dates d'effet et Responsables AM : BI SideCare (le Responsable AM du groupe, sinon celui de l'entreprise).
+  </span>
+  <% if current_user.privileged? && @arr %>
+    <%= button_to "Relire Analytics", refresh_arr_et_primes_path(request.query_parameters), class: "button", form: { style: "display:inline;" },
+          data: { turbo_submits_with: "Lecture…" } %>
+  <% end %>
+</div>
+
+<div class="section-card" id="detail-par-deal">
+  <div class="table-toolbar">
+    <h2>Détail par deal</h2>
+    <div class="table-toolbar-controls">
+      <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" } do %>
+        <%= preserved_query_fields("annee", "equipe", "base", "effet_du", "effet_au", "q", "ap_page") %>
+        <label class="page-size-label">Année
+          <%= select_tag :annee, options_for_select(@years, @year), onchange: "this.form.requestSubmit()", "aria-label": "Année de signature" %>
+        </label>
+        <% if @arr %>
+          <label class="page-size-label">Équipe
+            <%= select_tag :equipe, options_for_select([ [ "Toutes les équipes", "" ] ] + @arr.teams, @arr.team), onchange: "this.form.requestSubmit()" %>
+          </label>
+          <label class="page-size-label" title="HT : hors TSA. TTC : TSA incluse.">Base
+            <%= select_tag :base, options_for_select(ArrEtPrimes::BASES, @arr.basis), onchange: "this.form.requestSubmit()" %>
+          </label>
+        <% end %>
+        <div class="range-filter <%= "active" if @date_from || @date_to %>">
+          <span class="range-filter-label">Date d'effet</span>
+          <%= date_field_tag :effet_du, @date_from, id: nil, "aria-label": "Date d'effet à partir du", onchange: "this.form.requestSubmit()" %>
+          <span aria-hidden="true">–</span>
+          <%= date_field_tag :effet_au, @date_to, id: nil, "aria-label": "Date d'effet jusqu'au", onchange: "this.form.requestSubmit()" %>
+        </div>
+        <%= live_search_field :q, @q, placeholder: "Filtrer (groupe, commercial, AM, risque, assureur, identifiant BO)…" %>
+      <% end %>
+      <% if @arr %>
+        <%= link_to "Export CSV", export_arr_et_primes_path(request.query_parameters), class: "button", data: { turbo: false } %>
+      <% end %>
+    </div>
+  </div>
+
+  <% if @error %>
+    <p class="empty-state" role="alert"><%= @error %></p>
+  <% else %>
+    <% if @context_error %>
+      <p class="section-sub" role="alert" style="color:var(--red);"><%= @context_error %></p>
+    <% end %>
+    <% basis = @arr.basis %>
+    <p class="section-sub" role="status" style="margin-top:-8px;">
+      <strong><%= @totals[:count] %></strong> deals - ARR <%= basis %> retenu <strong><%= eur.call(@totals[:arr]) %></strong>.
+      <% if @date_from || @date_to %>
+        Contrats prenant effet <%= "du #{l(@date_from, format: "%d/%m/%Y")}" if @date_from %> <%= "au #{l(@date_to, format: "%d/%m/%Y")}" if @date_to %> :
+        un deal ne garde que ses contrats dans cette période, et ses montants, salariés et visibles avec eux.
+      <% end %>
+    </p>
+
+    <div class="metrics-grid" style="grid-template-columns:repeat(7, minmax(0, 1fr));margin-bottom:12px;">
+      <% [ [ "Deals", number_with_delimiter(@totals[:count], delimiter: " ") ],
+           [ "Salariés", number_with_delimiter(@totals[:salaries], delimiter: " ") ],
+           [ "Visibles", number_with_delimiter(@totals[:visibles], delimiter: " ") ],
+           [ "Primes #{basis} retenues", eur.call(@totals[:primes]) ],
+           [ "ARR #{basis} retenu", eur.call(@totals[:arr]), "color:var(--burgundy);" ],
+           [ "ARR #{basis} fact.", eur.call(@totals[:factured_arr]), "color:var(--green);", "Primes #{basis} fact. : #{eur.call(@totals[:factured_primes])}" ],
+           [ "Taux moyen", pct.call(@totals[:rate]) ] ].each do |title, value, style, sub| %>
+        <div class="metric-card metric-card--compact">
+          <div class="metric-card-title"><%= title %></div>
+          <div class="metric-col-value" style="font-size:16px;<%= style %>"><%= value %></div>
+          <% if sub %><small class="muted-count"><%= sub %></small><% end %>
+        </div>
+      <% end %>
+    </div>
+
+    <p class="section-sub" style="margin-bottom:4px;">
+      Sources : <%= number_with_delimiter(@totals[:invoice], delimiter: " ") %> facturés, <%= number_with_delimiter(@totals[:estimation], delimiter: " ") %> estimés<%= ", #{number_with_delimiter(@totals[:mixed], delimiter: " ")} mixtes" if @totals[:mixed].positive? %>.
+    </p>
+    <% if @reliability.any? %>
+      <p class="section-sub">
+        Fiabilité du prix, en part de l’ARR <%= basis %> retenu :
+        <% @reliability.each_with_index do |(level, share), i| %><%= " · " if i.positive? %><strong><%= ArrEtPrimes::CONFIDENCE_LABELS[level].downcase %></strong> <%= pct.call(share) %><% end %>
+        <i class="fa-regular fa-circle-question" title="<%= ArrEtPrimes::RELIABILITY_NOTE %>" aria-label="Définition de la fiabilité du prix de l’ARR"></i>
+      </p>
+    <% end %>
+
+    <% active_ranges = @ranges.count { |_, (min, max)| min || max } %>
+    <details class="checklist-filter" style="margin-bottom:12px;" <%= "open" if active_ranges.positive? %>>
+      <summary class="checklist-filter-toggle <%= "active" if active_ranges.positive? %>">
+        <span class="checklist-filter-label">Filtres numériques<%= active_ranges.positive? ? " · #{active_ranges} actif#{"s" if active_ranges > 1}" : " · salariés, visibles, primes, ARR, commission" %></span>
+        <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
+      </summary>
+      <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" }, style: "display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;" do %>
+        <%= preserved_query_fields(*ArrEtPrimes::METRICS.flat_map { |key, _| [ "#{key}_min", "#{key}_max" ] }, "ap_page") %>
+        <% ArrEtPrimes::METRICS.each do |key, label| %>
+          <% min, max = @ranges[key] %>
+          <%= render "shared/range_filter", min_name: "#{key}_min", max_name: "#{key}_max", min: min, max: max,
+                legend: format(label, basis: basis) + (key == :commission_rate ? " (%)" : (key.in?(%i[salaries_count visible_employees]) ? "" : " (€)")) %>
+        <% end %>
+        <p class="muted-count" style="flex-basis:100%;margin:0;">Bornes incluses, appliquées à chaque deal. Les totaux et l’export suivent les filtres.</p>
+      <% end %>
+    </details>
+
+    <div class="table-scroll">
+      <table class="deals-table">
+        <caption class="sr-only">Détail des primes et de l’ARR <%= basis %> par deal</caption>
+        <thead>
+          <tr>
+            <%= sortable_th(@pager, :deal, "Deal (groupe)") %>
+            <%= sortable_th(@pager, :sales_name, "Commercial") %>
+            <%= sortable_th(@pager, :am, "Responsable AM") %>
+            <%= sortable_th(@pager, :types, "Risques") %>
+            <%= sortable_th(@pager, :banking_actor, "Assureur") %>
+            <%= sortable_th(@pager, :date_effet, "Date d'effet") %>
+            <%= sortable_th(@pager, :salaries_count, "Salariés", col_class: "numeric") %>
+            <%= sortable_th(@pager, :visible_employees, "Visibles", col_class: "numeric") %>
+            <%= sortable_th(@pager, :primes, "Primes #{basis} retenues", col_class: "numeric") %>
+            <%= sortable_th(@pager, :commission_rate, "Taux comm.", col_class: "numeric") %>
+            <%= sortable_th(@pager, :arr, "ARR #{basis} retenu", col_class: "numeric") %>
+            <%= sortable_th(@pager, :factured_primes, "Primes #{basis} facturées", col_class: "numeric") %>
+            <%= sortable_th(@pager, :factured_arr, "ARR #{basis} facturé", col_class: "numeric") %>
+            <%= sortable_th(@pager, :source, "Source") %>
+          </tr>
+        </thead>
+        <tbody>
+          <% if @all_rows.empty? %>
+            <tr><td colspan="14" class="empty-state">Aucun deal dans le périmètre sélectionné.</td></tr>
+          <% elsif @pager.records.empty? %>
+            <tr><td colspan="14" class="empty-state">Aucun deal ne correspond à ces filtres.</td></tr>
+          <% else %>
+            <% @pager.records.each do |d| %>
+              <% source = d.source_info %>
+              <tr>
+                <td><%= link_to d.name, d.bo_url, target: "_blank", rel: "noopener noreferrer", title: d.bo_title, style: "font-weight:600;" %></td>
+                <td><%= d.sales_name %></td>
+                <td><%= d.am || "-" %></td>
+                <td><% d.types.each do |t| %><span class="badge <%= risk_css.call(t) %>" style="font-size:11px;padding:1px 8px;"><%= t %></span> <% end %></td>
+                <td><%= d.banking_actor.presence || "-" %></td>
+                <td><%= day.call(d.date_effet) %></td>
+                <td class="numeric"><%= d.salaries_count %></td>
+                <td class="numeric">
+                  <% if d.visible_employees.positive? %>
+                    <span style="<%= "color:var(--green);font-weight:600;" if d.salaries_count.positive? && d.visible_employees >= d.salaries_count %>"><%= d.visible_employees %></span>
+                    <% if d.salaries_count.positive? %><small class="muted-count">(<%= (d.visible_employees * 100.0 / d.salaries_count).round %>%)</small><% end %>
+                  <% else %>
+                    <span class="muted-count">-</span>
+                  <% end %>
+                </td>
+                <td class="numeric"><%= d.unestimable? ? "-" : eur.call(d.primes) %></td>
+                <td class="numeric" title="<%= d.types.size > 1 ? "Taux pondéré: ARR / primes annualisées" : "Taux de commission total" %>"><%= d.unestimable? ? "-" : pct.call(d.commission_rate) %></td>
+                <td class="numeric" style="font-weight:600;color:var(--burgundy);"><%= d.unestimable? ? "-" : eur.call(d.arr) %></td>
+                <td class="numeric"><%= d.factured_primes.positive? ? eur.call(d.factured_primes) : "-" %></td>
+                <td class="numeric" style="font-weight:600;color:var(--green);"><%= d.factured_arr.positive? ? eur.call(d.factured_arr) : "-" %></td>
+                <td style="white-space:nowrap;" title="<%= source[:title] %>">
+                  <span class="badge <%= { "Facturé" => "ok", "Mixte" => "tl" }.fetch(d.compact_source, "warn") %>" style="font-size:11px;padding:1px 8px;"><%= d.compact_source %></span>
+                  <% if d.reliability %><small class="muted-count">Fiabilité <%= d.reliability.downcase %></small><% end %>
+                </td>
+              </tr>
+            <% end %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= pagination_controls(@pager) %>
+    <%= page_size_select(@pager) %>
+  <% end %>
+</div>

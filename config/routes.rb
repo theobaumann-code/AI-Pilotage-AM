@@ -53,6 +53,10 @@ Rails.application.routes.draw do
     delete "teams/:team_id", action: :destroy_team, as: :team
   end
   resource :autres_statistiques, only: [ :show ], controller: "autres_statistiques"
+  resource :arr_et_primes, only: [ :show ], path: "arr-et-primes", controller: "arr_et_primes" do
+    get :export
+    post :refresh
+  end
   resources :companies, only: [ :create, :update, :destroy ] do
     member { patch :reassign_am }
   end

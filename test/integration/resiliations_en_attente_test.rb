@@ -227,7 +227,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
       get resiliations_en_attente_path
       assert_response :success
       assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
-      assert_select "a.app-nav-link.active", text: "Suivi des résiliations"
+      assert_select "a.app-nav-link.active", text: "Démarches de renouvellement"
       assert_select "button", text: "Synchroniser la BI", count: 0
       assert_select "button", text: "Connecter MCP SideCare", count: 0
     end
@@ -346,8 +346,8 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get resiliations_en_attente_path
     assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card .kanban-card-am", text: /Am Suivi/
-    assert_select ".kanban-card .kanban-card-status .badge.ok", { text: "Envoyée par l'assuré" },
-      "the termination's status, colored by the letter's state"
+    assert_select ".kanban-card .kanban-card-produit", text: "Mutuelle"
+    assert_select ".kanban", { text: /Envoyée par l'assuré/, count: 0 }, "no termination status on the cards"
     assert_select ".kanban[data-controller='kanban'] .kanban-card[draggable='true'][data-deal-id='#{@nouveau.id}']"
 
     # A card dropped on another column is saved in JSON, the page staying where it is.

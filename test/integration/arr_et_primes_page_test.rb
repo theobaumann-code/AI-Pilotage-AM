@@ -37,8 +37,8 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     @controller.instance_variable_get(:@pager).records.map(&:name)
   end
 
-  test "shows Analytics' deals with their Responsable AM and date d'effet, to every user" do
-    sign_in @am
+  test "shows Analytics' deals with their Responsable AM and date d'effet" do
+    sign_in @admin
     get arr_et_primes_path(annee: 2026)
     assert_response :success
     assert_equal [ "Groupe Alpha", "Jean TNS", "Sans Prix" ], listed, "sorted by retained ARR, the unestimable last"
@@ -49,11 +49,11 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "https://www.sidecare.com/administration/company_sets/10", text: "Groupe Alpha"
     assert_select "a[href=?]", "https://www.sidecare.com/administration/contrats-individuels/77"
     assert_select ".metric-col-value", text: "1 604€" # 1 500€ + the TNS health contract net of TSA (120€ / 1,1532)
-    assert_select "a.app-nav-link.active", text: /ARR et primes/
+    assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
   end
 
   test "filters by date d'effet, team, search and numeric bounds" do
-    sign_in @am
+    sign_in @admin
     get arr_et_primes_path(annee: 2026, effet_du: "2026-06-01", effet_au: "2026-12-31")
     assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
     assert_select ".metric-col-value", text: "500€"
@@ -72,7 +72,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
   end
 
   test "exports the filtered deals with the Analytics columns, the AM and the date d'effet" do
-    sign_in @am
+    sign_in @admin
     get export_arr_et_primes_path(annee: 2026, base: "TTC", effet_au: "2026-04-30")
     assert_response :success
     rows = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
@@ -82,10 +82,20 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
                  rows.drop(1).map { |r| r.values_at(0, 1, 2, 7) }
   end
 
-  test "re-reading Analytics is for administrators and KAMs" do
-    sign_in @am
-    post refresh_arr_et_primes_path(annee: 2026)
-    assert_not @analytics.forced
+  test "the page, its export and re-reading Analytics are for administrators only, not the KAMs" do
+    kam = User.create!(email: "kam-arr@sidecare.com", name: "Kam Arr", kam: true, active: true)
+    [ @am, kam ].each do |user|
+      sign_in user
+      get arr_et_primes_path(annee: 2026)
+      assert_redirected_to root_path
+      get export_arr_et_primes_path(annee: 2026)
+      assert_redirected_to root_path
+      post refresh_arr_et_primes_path(annee: 2026)
+      assert_not @analytics.forced
+
+      get pilotage_path
+      assert_select "a.app-nav-link", { text: /Suivi de l'onboarding/, count: 0 }, "#{user.name} has no link to it"
+    end
 
     sign_in @admin
     post refresh_arr_et_primes_path(annee: 2026)
@@ -95,7 +105,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
 
   test "says what is missing when Analytics cannot be read" do
     AnalyticsClient.define_singleton_method(:configured?) { false }
-    sign_in @am
+    sign_in @admin
     get arr_et_primes_path
     assert_response :success
     assert_select "[role=alert]", text: /ANALYTICS_SERVICE_TOKEN/

@@ -731,8 +731,7 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 /* About three cards show per column, the rest scrolls inside it. */
 .kanban-cards{max-height:480px;overflow-y:auto;padding-right:2px;}
 .kanban-card-am{display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 8px;border-radius:999px;background:var(--info-bg);color:var(--info);font-size:12px;font-weight:700;}
-.kanban-card-status{margin:6px 0 2px;}
-.kanban-card-status .badge{white-space:normal;}
+.kanban-card-produit{margin:6px 0 2px;font-size:14px;font-weight:700;color:var(--primary);}
 .kanban-card[draggable="true"]{cursor:grab;}
 .kanban-card.is-dragging{opacity:.45;}
 .kanban-column.is-drop-target{border-color:var(--primary);background:var(--surface);}

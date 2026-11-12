@@ -1,11 +1,11 @@
 require "csv"
 
-# "ARR et primes": the "Détail par deal" table of SideCare Analytics (Performance > ARR et primes), with Analytics' own
-# figures (ArrEtPrimes, read through AnalyticsClient), narrowed by the date d'effet of the contracts and showing each
-# deal's "Responsable AM" (ArrDealContext). Read-only, open to everyone like Vue globale; re-reading Analytics right
-# away is left to the administrators and KAMs.
+# "Suivi de l'onboarding" (formerly "ARR et primes"): the "Détail par deal" table of SideCare Analytics
+# (Performance > ARR et primes), with Analytics' own figures (ArrEtPrimes, read through AnalyticsClient), narrowed by
+# the date d'effet of the contracts and showing each deal's "Responsable AM" (ArrDealContext). Administrators only,
+# not the KAMs.
 class ArrEtPrimesController < ApplicationController
-  before_action :require_admin!, only: :refresh
+  before_action :require_strict_admin!
 
   SORTS = {
     deal: ->(d) { d.name }, sales_name: ->(d) { d.sales_name }, am: ->(d) { d.am }, types: ->(d) { d.types.join(" + ") },

@@ -1,7 +1,7 @@
-<% content_for :title, "Suivi des résiliations - Pilotage NRR" %>
+<% content_for :title, "Démarches de renouvellement - Pilotage NRR" %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
 
-<h1 class="section-title">Suivi des résiliations</h1>
+<h1 class="section-title">Démarches de renouvellement</h1>
 
 <div class="bi-sync-bar" data-controller="<%= "live-refresh" if @live.connected %>">
   <span>
@@ -65,9 +65,6 @@
     s'appliquent aussi ici.
     <% unless current_user.read_only? %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
   </p>
-  <%# The letter's state colors the badge: green already terminated, amber edited, red missing, grey excluded. %>
-  <% letter_class = { ResiliationsEnAttenteController::LETTER_SIGNED => "ok", ResiliationsEnAttenteController::LETTER_EDITED => "warn",
-                      ResiliationsEnAttenteController::LETTER_MISSING => "ko", ResiliationsEnAttenteController::LETTER_EXCLUDED => "reader" } %>
   <div class="kanban" data-controller="<%= "kanban" unless current_user.read_only? %>">
     <% NewContractOnboarding::STEPS.each do |step| %>
       <% cards = @onboarding.fetch(step, []) %>
@@ -76,16 +73,15 @@
         <div class="kanban-cards">
           <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun contrat</div>
           <% cards.each do |r| %>
-            <% d = r[:deal]; o = r[:onboarding]; t = r[:termination] %>
+            <% d = r[:deal]; o = r[:onboarding] %>
             <div class="kanban-card" <% unless current_user.read_only? %>draggable="true" data-deal-id="<%= d.id %>"<% end %>>
               <% if @every_am %>
                 <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= d.effective_user.name %></div>
               <% end %>
               <strong><%= d.company.name %></strong>
-              <br><%= d.produit %> · <%= d.college %> <small>· <%= d.assureur %></small>
-              <div class="kanban-card-status">
-                <span class="badge <%= letter_class[r[:letter]] %>" title="<%= r[:letter] %>"><%= t ? t.status_label : ResiliationsEnAttenteController::NONE %></span>
-              </div>
+              <%# The produit being renewed comes first, its collège and insurer below. %>
+              <div class="kanban-card-produit"><%= d.produit %></div>
+              <small><%= [ d.college, d.assureur ].compact_blank.join(" · ") %></small>
               <% if o %>
                 <small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
               <% end %>

@@ -74,7 +74,7 @@ class ResiliationsEnAttenteController < ApplicationController
     # The Kanban keeps the search, team, AM and risk filters; the others are about the letter.
     steps = NewContractOnboarding.where(deal_id: deals.map(&:id)).index_by(&:deal_id)
     @onboarding = rows.select { |r| new_contract?(r[:deal]) }
-      .map { |r| r.merge(onboarding: steps[r[:deal].id], letter: lettre(r)) }
+      .map { |r| r.merge(onboarding: steps[r[:deal].id]) }
       .sort_by { |r| TablePager.key(r[:deal].company.name) }
       .group_by { |r| r[:onboarding]&.step || NewContractOnboarding::STEPS.first }
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?

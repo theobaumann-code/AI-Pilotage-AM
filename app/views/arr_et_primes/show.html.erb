@@ -1,11 +1,11 @@
-<% content_for :title, "ARR et primes - Pilotage NRR" %>
+<% content_for :title, "Suivi de l'onboarding - Pilotage NRR" %>
 <%# Amounts and rates worded as in Analytics' ArrByDealTable: "12 345€", "12,5%". %>
 <% eur = ->(v) { "#{number_with_delimiter(v.to_f.round, delimiter: " ")}€" } %>
 <% pct = ->(v) { "#{number_with_precision(v.to_f * 100, precision: 1, strip_insignificant_zeros: true, separator: ",")}%" } %>
 <% day = ->(d) { d ? l(Date.iso8601(d), format: "%d/%m/%Y") : "-" } %>
 <% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
 
-<h1 class="section-title">ARR et primes</h1>
+<h1 class="section-title">Suivi de l'onboarding</h1>
 
 <div class="bi-sync-bar">
   <span>

@@ -1,7 +1,7 @@
 <% content_for :title, "Attribution portefeuille - Pilotage NRR" %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% bi = @vue == "bi" %>
-<% turbo_refreshes_with method: :replace, scroll: :preserve %>
+<% keep_scroll_on_table_reloads %>
 
 <h1 class="section-title">Attribution portefeuille</h1>
 

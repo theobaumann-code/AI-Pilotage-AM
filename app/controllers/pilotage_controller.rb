@@ -30,7 +30,7 @@ class PilotageController < ApplicationController
     @risque_assureurs = Array(params[:risque_assureurs]).reject(&:blank?)
     @risque_statuts = Array(params[:risque_statuts]).reject(&:blank?)
     @risque_referents = Array(params[:risque_referents]).reject(&:blank?)
-    @risque_manque_offres = params[:risque_manque_offres].present?
+    @risque_manque_offres = params[:risque_manque_offres] == "1"
     @available_risque_ams = @active_ams.map(&:name)
     @referent_candidates = User.active.managers.order(:name).to_a
     @available_referents = [ NO_REFERENT ] + @referent_candidates.map(&:name)
@@ -192,7 +192,7 @@ class PilotageController < ApplicationController
     @risque_assureurs = Array(params[:risque_assureurs]).reject(&:blank?)
     @risque_statuts = Array(params[:risque_statuts]).reject(&:blank?)
     @risque_referents = Array(params[:risque_referents]).reject(&:blank?)
-    @risque_manque_offres = params[:risque_manque_offres].present?
+    @risque_manque_offres = params[:risque_manque_offres] == "1"
 
     csv = CSV.generate(col_sep: ";") do |csv|
       csv << [ "Nom", "AM", "Nb produits à risque", "ARR à risque (€)", "% risque max", "Manque d'offres",

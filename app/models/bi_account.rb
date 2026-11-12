@@ -36,8 +36,11 @@ class BiAccount < ApplicationRecord
     return source unless arr_calculation["reference_contracts"].to_i.positive?
 
     quarter = arr_calculation["reference_quarter"]
+    covered = arr_calculation["covered_contracts"].to_i
     source.merge(detail: [ "#{quarter} annualisé", *(source[:detail] unless arr_source == "invoice") ].join(" + "),
                  title: [ "Facturation du #{quarter} annualisée pour les contrats signés avant le 1er juin #{quarter.last(4)}.",
+                          ("#{covered} contrat(s) sans salarié visible non valorisé(s) : leurs salariés sont facturés sur un " \
+                           "contrat du même risque." if covered.positive?),
                           source[:title][/Partie estimée.*/m] ].compact.join(" "))
   end
 

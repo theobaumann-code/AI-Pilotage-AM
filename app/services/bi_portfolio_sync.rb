@@ -83,9 +83,12 @@ class BiPortfolioSync
       invoiced = invoiced_contract(row, result)
       [ net_of_tsa(result, row), invoiced && net_of_tsa(invoiced, row) ]
     end
-    engine = arr_attrs(results.map(&:first))
+    referenced = results.filter_map { |result, _| result[:risque] if result[:basis] == "reference" }
+    valued = results.zip(contracts).reject { |(result, _), row| covered?(result, row, referenced, today) }.map(&:first)
+    covered = results.size - valued.size
+    engine = arr_attrs(valued.map(&:first), covered)
     # The real invoicing wherever an estimated contract has one: what an admin can force instead (BiArrOverride).
-    invoice = arr_attrs(results.map { |result, invoiced| invoiced || result }) if results.any?(&:last)
+    invoice = arr_attrs(valued.map { |result, invoiced| invoiced || result }, covered) if valued.any?(&:last)
     forced = !invoice.nil? && @forced.include?([ first["kind"], first["account_id"] ])
     contract_results = results.map(&:first)
 
@@ -107,11 +110,18 @@ class BiPortfolioSync
     result.merge(arr: result[:arr].to_f / net, risque: row["risque"], standard: row["standard"])
   end
 
-  # The BiAccount::ARR_COLUMNS of a set of contract results.
-  def arr_attrs(results)
+  # A contract in force with no visible employee, beside a contract of the same risk valued at the reference quarter:
+  # its employees are billed on that one (a group billed on its head company), so it adds no ARR of its own.
+  def covered?(result, row, referenced, today)
+    row["contract_id"].present? && result[:basis] != "reference" && referenced.include?(result[:risque]) &&
+      row["visible_employees"].to_i.zero? && row["start_date"].to_s <= today
+  end
+
+  # The BiAccount::ARR_COLUMNS of a set of contract results; `covered` contracts are left out of it (covered?).
+  def arr_attrs(results, covered = 0)
     arr_of = ->(list) { list.sum { |r| r[:arr] }.round(2) }
     calculation = AnalyticsArr.account_calculation(results).merge("reference_quarter" => reference_quarter[:label],
-      "reference_contracts" => results.count { |r| r[:basis] == "reference" }) if results.any?
+      "reference_contracts" => results.count { |r| r[:basis] == "reference" }, "covered_contracts" => covered) if results.any?
     {
       arr: arr_of.call(results),
       arr_sante: arr_of.call(results.select { |r| r[:risque] == "sante" }),

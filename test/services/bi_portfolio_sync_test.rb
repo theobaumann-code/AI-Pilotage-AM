@@ -120,6 +120,32 @@ class BiPortfolioSyncTest < ActiveSupport::TestCase
     assert mixed.arr_forcable?, "the estimated contract can still be forced"
   end
 
+  test "a contract with no visible employee adds nothing beside a contract of the same risk at the reference quarter" do
+    travel_to Time.zone.local(2026, 11, 2, 12)
+    reference = { "reference_primes" => 40_000.0, "reference_arr" => 4_000.0 }
+    empty = { "visible_employees" => 0, "effective_salaries" => 100 }
+    provident = { "risque" => "prevoyance", "contract_type" => "CompanyProvidentInsuranceInternalContract" }
+    client = FakeClient.new([
+      bi_row(1, 10, **reference), bi_row(1, 11, **empty), bi_row(1, 12, **empty, "start_date" => "2027-01-01"),
+      bi_row(1, 13), bi_row(1, 14, **empty, **provident),
+      bi_row(2, 20, **empty)
+    ])
+    BiPortfolioSync.new(client: client).sync!
+
+    group, alone = BiAccount.order(:bi_id).to_a
+    health = (4_000 / 1.1532).round(2)
+    visible = (100 * 0.80 / 0.9885 * 600 * 0.1 / 1.1532).round(2)
+    signed = (100 * 0.80 * 600 * 0.1 / 1.1532).round(2)
+    provident_signed = (100 * 0.95 * 600 * 0.1).round(2)
+    assert_equal 5, group.contracts_count, "the left-out contract still counts as one of the account's contracts"
+    assert_equal [ 1, 3 ], [ group.arr_calculation["covered_contracts"], group.contracts_estimated ]
+    assert_equal (health + signed + visible).round(2), group.arr_sante.to_f, "a contract not in force yet, or with visibles, stays"
+    assert_equal provident_signed, group.arr_prevoyance.to_f, "another risk stays"
+    assert_match "1 contrat(s) sans salarié visible", group.arr_source_label[:title]
+
+    assert_equal [ signed, 0 ], [ alone.arr.to_f, alone.arr_calculation["covered_contracts"] ], "no reference contract: the engine values it"
+  end
+
   test "the reference quarter follows the calendar, and the query with it" do
     { [ 2027, 1, 1 ] => [ "T3 2026", "2026-07-01", "2026-09-30", 2026 ], [ 2027, 3, 31 ] => [ "T3 2026", "2026-07-01", "2026-09-30", 2026 ],
       [ 2027, 4, 1 ] => [ "T4 2026", "2026-10-01", "2026-12-31", 2026 ], [ 2027, 5, 31 ] => [ "T4 2026", "2026-10-01", "2026-12-31", 2026 ],

@@ -142,7 +142,7 @@
         <% end %>
         <%= link_to "Exporter CSV", export_risque_pilotage_path(risque_q: @risque_q, risque_ams: @risque_ams,
               risque_roles: @risque_roles, risque_produits: @risque_produits, risque_assureurs: @risque_assureurs, risque_referents: @risque_referents, risque_statuts: @risque_statuts,
-              risque_manque_offres: @risque_manque_offres), class: "button", data: { turbo: false } %>
+              risque_manque_offres: (@risque_manque_offres ? "1" : nil)), class: "button", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">

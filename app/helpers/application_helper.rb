@@ -60,6 +60,18 @@ module ApplicationHelper
     params.permit(summary_ams: [], summary_roles: []).to_h.symbolize_keys
   end
 
+  # For a page whose reloads keep it where it was (turbo_refreshes_with scroll: :preserve, which only covers
+  # "replace" visits to the same page): its tables' sorts, pages and page sizes become such visits too, instead of
+  # ordinary ones that send the page back to the top.
+  def keep_scroll_on_table_reloads
+    turbo_refreshes_with method: :replace, scroll: :preserve
+    @table_reload_action = "replace"
+  end
+
+  def table_reload_data
+    { turbo_action: @table_reload_action } if @table_reload_action
+  end
+
   def table_query_path(overrides)
     "#{request.path}?#{table_query(overrides).to_query}"
   end
@@ -88,7 +100,7 @@ module ApplicationHelper
       content_tag(:i, "", class: "fa-regular #{pager.sort_dir == "asc" ? "fa-arrow-up-short-wide" : "fa-arrow-down-wide-short"} sort-arrow")
     end
     content_tag(:th, class: classes) do
-      link_to(path) { safe_join([ label, arrow ]) }
+      link_to(path, data: table_reload_data) { safe_join([ label, arrow ]) }
     end
   end
 
@@ -96,10 +108,10 @@ module ApplicationHelper
     content_tag(:div, class: "pagination-bar") do
       safe_join([
         link_to("‹ Précédent", table_query_path(pager.page_param => pager.page - 1),
-          class: "button page-btn#{" disabled" if pager.page <= 1}"),
+          class: "button page-btn#{" disabled" if pager.page <= 1}", data: table_reload_data),
         content_tag(:span, "Page #{pager.page} / #{pager.total_pages} (#{pluralize(pager.total_count, "résultat")})", class: "page-info"),
         link_to("Suivant ›", table_query_path(pager.page_param => pager.page + 1),
-          class: "button page-btn#{" disabled" if pager.page >= pager.total_pages}")
+          class: "button page-btn#{" disabled" if pager.page >= pager.total_pages}", data: table_reload_data)
       ])
     end
   end
@@ -112,7 +124,7 @@ module ApplicationHelper
   end
 
   def page_size_select(pager)
-    form_with url: request.path, method: :get do
+    form_with url: request.path, method: :get, data: table_reload_data do
       safe_join([
         preserved_query_fields(pager.size_param, pager.page_param),
         content_tag(:label, class: "page-size-label") {

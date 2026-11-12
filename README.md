@@ -144,7 +144,9 @@ en cours telle que saisie dans l'outil, jusqu'à sa clôture dans l'Historique.
   l'année de ce trimestre vaut sa facturation du trimestre, annualisée, si les
   trois mois sont facturés sans anomalie. Tout autre contrat suit le moteur ARR
   d'Analytics (`AnalyticsArr`, `BiArrEstimateSql`), inchangé, qui lit les
-  factures de cette même année.
+  factures de cette même année. Un contrat en vigueur sans salarié visible n'est
+  pas valorisé quand un contrat du même risque du compte vaut le trimestre de
+  référence : ses salariés y sont facturés (groupe facturé sur sa tête).
 - « Comptes sans AM » liste les comptes sans AM de plus de 2 000 € d'ARR ; sous
   5 000 €, seulement ceux qui ont au moins un produit santé standard
   (`offer_kind` différent de 3, « sur mesure »).

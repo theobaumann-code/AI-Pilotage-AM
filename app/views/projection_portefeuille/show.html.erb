@@ -1,7 +1,7 @@
 <% content_for :title, "Projection portefeuille - Pilotage NRR" %>
-<%# Every filter and action here reloads the whole page (no turbo-frames): those reloads are "replace" visits to this
-    same page, and this keeps the page where it was instead of jumping back to the top. %>
-<% turbo_refreshes_with method: :replace, scroll: :preserve %>
+<%# Every filter, sort and action here reloads the whole page (no turbo-frames): those reloads are "replace" visits to
+    this same page, and this keeps the page where it was instead of jumping back to the top. %>
+<% keep_scroll_on_table_reloads %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% delta = ->(n) { n.zero? ? "" : (n > 0 ? "+#{n}" : n.to_s) } %>
 

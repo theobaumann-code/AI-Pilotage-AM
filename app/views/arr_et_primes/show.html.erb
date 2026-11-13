@@ -60,33 +60,12 @@
       <p class="section-sub" role="alert" style="color:var(--red);"><%= @context_error %></p>
     <% end %>
     <% basis = @arr.basis %>
-    <p class="section-sub" role="status" style="margin-top:-8px;">
-      <strong><%= @totals[:count] %></strong> deals - ARR <%= basis %> retenu <strong><%= eur.call(@totals[:arr]) %></strong>.
-      <% if @date_from || @date_to %>
+    <% if @date_from || @date_to %>
+      <p class="section-sub" role="status" style="margin-top:-8px;">
         Contrats prenant effet <%= "du #{l(@date_from, format: "%d/%m/%Y")}" if @date_from %> <%= "au #{l(@date_to, format: "%d/%m/%Y")}" if @date_to %> :
         un deal ne garde que ses contrats dans cette période, et ses montants, salariés et visibles avec eux.
-      <% end %>
-    </p>
-
-    <div class="metrics-grid" style="grid-template-columns:repeat(7, minmax(0, 1fr));margin-bottom:12px;">
-      <% [ [ "Deals", number_with_delimiter(@totals[:count], delimiter: " ") ],
-           [ "Salariés", number_with_delimiter(@totals[:salaries], delimiter: " ") ],
-           [ "Visibles", number_with_delimiter(@totals[:visibles], delimiter: " ") ],
-           [ "Primes #{basis} retenues", eur.call(@totals[:primes]) ],
-           [ "ARR #{basis} retenu", eur.call(@totals[:arr]), "color:var(--burgundy);" ],
-           [ "ARR #{basis} fact.", eur.call(@totals[:factured_arr]), "color:var(--green);", "Primes #{basis} fact. : #{eur.call(@totals[:factured_primes])}" ],
-           [ "Taux moyen", pct.call(@totals[:rate]) ] ].each do |title, value, style, sub| %>
-        <div class="metric-card metric-card--compact">
-          <div class="metric-card-title"><%= title %></div>
-          <div class="metric-col-value" style="font-size:16px;<%= style %>"><%= value %></div>
-          <% if sub %><small class="muted-count"><%= sub %></small><% end %>
-        </div>
-      <% end %>
-    </div>
-
-    <p class="section-sub" style="margin-bottom:4px;">
-      Sources : <%= number_with_delimiter(@totals[:invoice], delimiter: " ") %> facturés, <%= number_with_delimiter(@totals[:estimation], delimiter: " ") %> estimés<%= ", #{number_with_delimiter(@totals[:mixed], delimiter: " ")} mixtes" if @totals[:mixed].positive? %>.
-    </p>
+      </p>
+    <% end %>
     <% if @reliability.any? %>
       <p class="section-sub">
         Fiabilité du prix, en part de l’ARR <%= basis %> retenu :

@@ -97,7 +97,6 @@ class ArrEtPrimesController < ApplicationController
                            date_to: @date_to, health_tsa_rate: (client.health_tsa_rate rescue nil), context: context)
     @all_rows = @arr.deals
     @rows = ArrEtPrimes.filter_metrics(ArrEtPrimes.search(@all_rows, @q), @ranges)
-    @totals = ArrEtPrimes.totals(@rows)
     @reliability = ArrEtPrimes.reliability_breakdown(@rows)
   rescue AnalyticsClient::Error => error
     @error = error.message

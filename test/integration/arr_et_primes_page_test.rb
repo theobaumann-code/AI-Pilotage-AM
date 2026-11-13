@@ -48,7 +48,8 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "01/03/2026"
     assert_select "a[href=?]", "https://www.sidecare.com/administration/company_sets/10", text: "Groupe Alpha"
     assert_select "a[href=?]", "https://www.sidecare.com/administration/contrats-individuels/77"
-    assert_select ".metric-col-value", text: "1 604€" # 1 500€ + the TNS health contract net of TSA (120€ / 1,1532)
+    assert_select ".metric-card", 0, "no totals cards above the table"
+    assert_no_match "Sources :", @response.body
     assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
   end
 
@@ -56,7 +57,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get arr_et_primes_path(annee: 2026, effet_du: "2026-06-01", effet_au: "2026-12-31")
     assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
-    assert_select ".metric-col-value", text: "500€"
+    assert_match "Contrats prenant effet du 01/06/2026 au 31/12/2026", @response.body
 
     get arr_et_primes_path(annee: 2026, equipe: "Inbound")
     assert_equal [ "Jean TNS" ], listed

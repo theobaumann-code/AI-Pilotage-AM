@@ -61,8 +61,13 @@ class User < ApplicationRecord
   ADMIN_ROLE_LABELS = [ "Admin", ROLE_LABELS[:tl_am], ROLE_LABELS[:head_csm] ].freeze
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
   PORTFOLIO_ROLES = [ :am, :kam, :tl_am, :tl_csm, :head_csm ].freeze
-  # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille").
-  CSM_PORTFOLIO_ROLES = [ :csm, :tl_csm, :head_csm ].freeze
+  # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille"): the CSMs, and every AM and
+  # manager, who also follows a few accounts as CSM by default.
+  CSM_PORTFOLIO_ROLES = [ :csm, :am, :kam, :tl_am, :tl_csm, :head_csm ].freeze
+  # Ceiling of CSM accounts, by role - kept apart from ACCOUNT_LIMITS, the AM side. An AM (KAM included) or any other
+  # role gets the default.
+  CSM_DEFAULT_ACCOUNT_LIMIT = 20
+  CSM_ACCOUNT_LIMITS = { csm: 50, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
 
   def active_for_authentication?
     super && active?

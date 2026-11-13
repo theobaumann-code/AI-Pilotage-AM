@@ -214,14 +214,14 @@ class PortfolioProjection
       key = "user:#{u.id}"
       next unless u.role.in?(@suivi.portfolio_roles) || used.include?(key)
 
-      Holder.new(key: key, name: u.name, role: u.role_label, limit: u.account_limit, user: u, departing: @departing_ids.include?(u.id))
+      Holder.new(key: key, name: u.name, role: u.role_label, limit: @suivi.account_limit(u.role), user: u, departing: @departing_ids.include?(u.id))
     end
     recruits = @recruits.map do |r|
       Holder.new(key: "recruit:#{r.id}", name: r.name, role: r.role, limit: r.account_limit, recruit: r, departing: false)
     end
     hors = used.select { |k| k.start_with?("hors:") }.sort.map do |key|
       name = @entries.find { |e| e.bo_key == key }&.account&.then { |a| @suivi.name_of(a) } || key.delete_prefix("hors:")
-      Holder.new(key: key, name: name, role: "Hors outil", limit: User::DEFAULT_ACCOUNT_LIMIT, departing: false)
+      Holder.new(key: key, name: name, role: "Hors outil", limit: @suivi.hors_outil_limit, departing: false)
     end
     teams = @teams.map do |t|
       Holder.new(key: "team:#{t.id}", name: t.name, role: "Équipe", limit: nil, team: t, departing: false)

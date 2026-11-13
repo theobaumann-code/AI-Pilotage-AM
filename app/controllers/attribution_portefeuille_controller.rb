@@ -85,7 +85,7 @@ class AttributionPortefeuilleController < ApplicationController
   def brut_row(user, companies)
     fully_churned, active = companies.partition { |c| c.produit_deals.any? && c.produit_deals.all?(&:churned?) }
     arr = active.sum { |c| c.produit_deals.reject(&:churned?).sum { |d| d.arr.to_f } }
-    row(user: user, name: user.name, role: user.role_label, limit: user.account_limit,
+    row(user: user, name: user.name, role: user.role_label, limit: @suivi.account_limit(user.role),
       comptes: active.size, churned: fully_churned.size, arr: arr)
   end
 
@@ -97,10 +97,10 @@ class AttributionPortefeuilleController < ApplicationController
       accounts = accounts_by_email.delete(user.email.downcase) || []
       next unless portfolio_holder?(user, accounts)
 
-      bi_row(accounts, user: user, name: user.name, role: user.role_label, limit: user.account_limit)
+      bi_row(accounts, user: user, name: user.name, role: user.role_label, limit: @suivi.account_limit(user.role))
     end
     rows + accounts_by_email.map do |email, accounts|
-      bi_row(accounts, user: nil, name: @suivi.name_of(accounts.first) || email, role: "Hors outil", limit: User::DEFAULT_ACCOUNT_LIMIT)
+      bi_row(accounts, user: nil, name: @suivi.name_of(accounts.first) || email, role: "Hors outil", limit: @suivi.hors_outil_limit)
     end
   end
 

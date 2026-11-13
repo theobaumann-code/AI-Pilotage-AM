@@ -3,7 +3,7 @@
 # belongs to one suivi's projection (PortfolioSuivi), with the roles of that side.
 class Projection::Recruit < ApplicationRecord
   ROLES = { "AM" => :am, "KAM" => :kam, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
-  CSM_ROLES = { "CSM" => :csm, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
+  CSM_ROLES = { "CSM" => :csm, "AM" => :am, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
 
   has_many :moves, class_name: "Projection::Move", dependent: :delete_all
 
@@ -19,6 +19,6 @@ class Projection::Recruit < ApplicationRecord
   end
 
   def account_limit
-    User::ACCOUNT_LIMITS.fetch(self.class.roles_for(suivi).fetch(role), User::DEFAULT_ACCOUNT_LIMIT)
+    PortfolioSuivi.new(suivi).account_limit(self.class.roles_for(suivi).fetch(role))
   end
 end

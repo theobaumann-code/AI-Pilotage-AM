@@ -48,7 +48,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert @claire.reader?
     assert @claire.read_only?
     assert_not_includes User.assignable, @claire
-    assert_equal User::DEFAULT_ACCOUNT_LIMIT, @claire.account_limit
+    assert_equal 50, PortfolioSuivi.new("csm").account_limit(@claire.role)
 
     @claire.update!(role: "AM")
     assert_equal [ :am, nil ], [ @claire.role, @claire.poste ]
@@ -59,7 +59,9 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal [ 2, 14_000.0, "CSM" ], [ csm["Claire"][:comptes], csm["Claire"][:arr], csm["Claire"][:role] ]
     assert_equal 1, csm["David"][:comptes]
     assert_equal [ 1, "Hors outil" ], [ csm["Ancienne CSM"][:comptes], csm["Ancienne CSM"][:role] ]
-    assert_not csm.key?("AM Csm"), "an AM without CSM accounts has no CSM portfolio"
+    assert_equal [ 0, 20, "AM" ], [ csm["AM Csm"][:comptes], csm["AM Csm"][:limit], csm["AM Csm"][:role] ],
+                 "every AM is also a CSM by default, with a small CSM ceiling"
+    assert_equal [ 50, 50 ], [ csm["Claire"][:limit], csm["Ancienne CSM"][:limit] ]
     assert_equal 23_000.0, @controller.instance_variable_get(:@totals)[:arr]
     assert_equal [ "Compte Csm 5" ], @controller.instance_variable_get(:@sam_pager).records.map(&:name), "the account without CSM is to assign"
     assert_match "Comptes suivis par un CSM", @response.body
@@ -69,6 +71,21 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     am = attribution_rows("am")
     assert_equal [ 3, 22_000.0 ], [ am["AM Csm"][:comptes], am["AM Csm"][:arr] ]
     assert_not am.key?("Claire"), "a CSM is not in the AM portfolios"
+  end
+
+  test "CSM ceilings: 50 for a CSM, 20 for an AM or a KAM, 8 for a team lead, 4 for the Head of CSM" do
+    csm = PortfolioSuivi.new("csm")
+    tl_am = User.create!(email: "tlam-csm@sidecare.com", name: "TL AM Csm", active: true, role: "TL AM")
+    tl_cc = User.create!(email: "tlcc-csm@sidecare.com", name: "TL CC Csm", active: true, role: "TL Customer Care")
+    head = User.create!(email: "head-csm@sidecare.com", name: "Head Csm", active: true, role: "Head of CSM")
+    kam = User.create!(email: "kam-csm@sidecare.com", name: "KAM Csm", active: true, role: "KAM")
+    assert_equal [ 50, 20, 20, 8, 8, 4 ], [ @claire, @am, kam, tl_am, tl_cc, head ].map { |u| csm.account_limit(u.role) }
+    assert_equal [ 54, 35, 9, 24, 4 ], [ @am, kam, tl_am, tl_cc, head ].map(&:account_limit), "the AM side keeps its ceilings"
+
+    rows = attribution_rows("csm")
+    assert_equal [ 8, 4 ], [ rows["TL AM Csm"][:limit], rows["Head Csm"][:limit] ]
+    assert_not rows.key?("Admin Csm"), "a plain admin is no CSM"
+    assert_equal({ "CSM" => 50, "AM" => 20, "TL AM" => 8 }, %w[CSM AM TL\ AM].to_h { |r| [ r, Projection::Recruit.new(suivi: "csm", role: r).account_limit ] })
   end
 
   test "the raw view ignores the CSM switch" do
@@ -100,7 +117,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     post teams_projection_portefeuille_path(suivi: "am"), params: { name: "CSM Juniors" }
 
     recruit = Projection::Recruit.sole
-    assert_equal [ "csm", User::DEFAULT_ACCOUNT_LIMIT ], [ recruit.suivi, recruit.account_limit ]
+    assert_equal [ "csm", 50 ], [ recruit.suivi, recruit.account_limit ]
     assert_equal 2, Projection::Team.count, "the same team name can exist on each side"
     holders = projection("csm").holders.map(&:name)
     assert_includes holders, "Recrue CSM 1"

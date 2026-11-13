@@ -79,7 +79,10 @@ class ArrEtPrimesTest < ActiveSupport::TestCase
     assert_equal [ "Groupe Alpha" ], ArrEtPrimes.search(deals, "claire").map(&:name)
     assert_equal [ "Jean TNS" ], ArrEtPrimes.search(deals, "77").map(&:name)
     assert_equal [ "Groupe Alpha" ], ArrEtPrimes.filter_metrics(deals, arr: [ 1_000.0, nil ]).map(&:name)
-    assert_equal [ "Groupe Alpha", "Jean TNS" ], ArrEtPrimes.filter_metrics(deals, commission_rate: [ 9.99, 10.01 ]).map(&:name)
+    # Taux de visibles: Groupe Alpha 80 / 120, Jean TNS 1 / 1, Sans Prix 0 / 5.
+    assert_in_delta 80.0 / 120, deal(build, "Groupe Alpha").visibility_rate, 1e-9
+    assert_equal [ "Jean TNS" ], ArrEtPrimes.filter_metrics(deals, visibility_rate: [ 100.0, nil ]).map(&:name)
+    assert_equal [ "Groupe Alpha", "Sans Prix" ], ArrEtPrimes.filter_metrics(deals, visibility_rate: [ nil, 70.0 ]).map(&:name)
 
     tns = 120 / 1.1532 # a TNS health contract is net of TSA too on the HT basis, as in Analytics
     assert_in_delta 1_500 + tns, deals.sum(&:arr), 0.01

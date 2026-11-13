@@ -11,7 +11,7 @@ class ArrEtPrimesController < ApplicationController
     deal: ->(d) { d.name }, sales_name: ->(d) { d.sales_name }, am: ->(d) { d.am }, types: ->(d) { d.types.join(" + ") },
     banking_actor: ->(d) { d.banking_actor }, date_effet: ->(d) { d.date_effet },
     salaries_count: ->(d) { d.metric(:salaries_count) }, visible_employees: ->(d) { d.metric(:visible_employees) },
-    primes: ->(d) { d.metric(:primes) }, commission_rate: ->(d) { d.metric(:commission_rate) }, arr: ->(d) { d.metric(:arr) },
+    primes: ->(d) { d.metric(:primes) }, visibility_rate: ->(d) { d.metric(:visibility_rate) }, arr: ->(d) { d.metric(:arr) },
     affiliation_rate: ->(d) { d.metric(:affiliation_rate) }, source: ->(d) { d.source_info[:label] }
   }.freeze
   # How the date d'effet narrows the deals: between two dates, from one, up to one, or on one day (bounds included).
@@ -37,13 +37,13 @@ class ArrEtPrimesController < ApplicationController
     basis = @arr.basis
     csv = CSV.generate(col_sep: ";") do |out|
       out << [ "Commercial", "Responsable AM", "Deal", "Group ID", "Type groupe", "Risques", "Assureur", "Date d'effet", "Salariés", "Visibles",
-               "Primes #{basis} retenues", "ARR #{basis} retenu", "Taux commission", "Taux d'affiliation", "Taux d'affiliation santé",
+               "Primes #{basis} retenues", "ARR #{basis} retenu", "Taux de visibles", "Taux d'affiliation", "Taux d'affiliation santé",
                "Taux d'affiliation prévoyance", "Source", "Détails source", "Fiabilité du prix", "Taille échantillon", "Références de tarification",
                "Groupes de référence (minimum)", "Version formule", "Calculé le", "Signature", "Backoffice" ]
       sorted_rows.each do |d|
         out << [ d.sales_name, d.am, d.name, d.group_id, d.group_type, d.types.join(" + "), d.banking_actor, d.date_effet,
                  d.salaries_count, d.visible_employees, (d.primes.round(2) unless d.unestimable?), (d.arr.round(2) unless d.unestimable?),
-                 (d.commission_rate.round(4) unless d.unestimable?), d.affiliation_rate&.round(4), d.affiliation_rate("Santé")&.round(4),
+                 d.visibility_rate&.round(4), d.affiliation_rate&.round(4), d.affiliation_rate("Santé")&.round(4),
                  d.affiliation_rate("Prévoyance")&.round(4),
                  d.source_info[:label], d.source_details.join(" + "), (ArrEtPrimes::CONFIDENCE_LABELS[d.confidence] if d.confidence),
                  d.pricing_sample_size, d.pricing_references.join(" ; "), d.pricing_reference_groups, d.formula_versions.join(" + "),

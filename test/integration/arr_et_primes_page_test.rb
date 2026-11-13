@@ -52,7 +52,24 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "th", text: /Taux d'affiliation/
     assert_select "th", { text: /factur/, count: 0 }, "no invoiced premiums or ARR columns"
     assert_select "td", text: /76,3%/ # Groupe Alpha: 61 affiliés / 80 visibles
+    assert_select "th", text: /Taux de visibles/
+    assert_select "td", text: /66,7%/ # Groupe Alpha: 80 visibles / 120 déclarés
+    assert_select "th", { text: /Taux comm/i, count: 0 }, "no commission rate column"
     assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
+  end
+
+  test "filters by taux d'affiliation and taux de visibles, in percent, from the top of the page" do
+    sign_in @admin
+    get arr_et_primes_path(annee: 2026)
+    assert_select ".onboarding-filters input[name=affiliation_rate_min]"
+    assert_select ".onboarding-filters input[name=visibility_rate_max]"
+
+    get arr_et_primes_path(annee: 2026, affiliation_rate_min: "70", affiliation_rate_max: "80")
+    assert_equal [ "Groupe Alpha" ], listed
+    get arr_et_primes_path(annee: 2026, visibility_rate_min: "100")
+    assert_equal [ "Jean TNS" ], listed
+    get arr_et_primes_path(annee: 2026, visibility_rate_max: "70")
+    assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
   end
 
   test "shows the key figures of the deals shown" do

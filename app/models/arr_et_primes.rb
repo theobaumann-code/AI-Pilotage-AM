@@ -18,12 +18,13 @@ class ArrEtPrimes
   HEALTH_TSA_RATE_CHANGE_YEAR = 2026
   CONFIDENCE_ORDER = AnalyticsArr::CONFIDENCE_ORDER
   CONFIDENCE_LABELS = AnalyticsArr::CONFIDENCE_LABELS
-  # As Analytics' ArrDetailFilters: inclusive bounds in displayed units, the commission rate in percent.
+  # As Analytics' ArrDetailFilters: inclusive bounds in displayed units, the rates in percent.
   METRICS = [
+    [ :affiliation_rate, "Taux d'affiliation" ], [ :visibility_rate, "Taux de visibles" ],
     [ :salaries_count, "Salariés" ], [ :visible_employees, "Visibles" ], [ :primes, "Primes %{basis} retenues" ],
-    [ :commission_rate, "Taux de commission" ], [ :arr, "ARR %{basis} retenu" ], [ :affiliation_rate, "Taux d'affiliation" ]
+    [ :arr, "ARR %{basis} retenu" ]
   ].freeze
-  PERCENT_METRICS = %i[commission_rate affiliation_rate].freeze
+  PERCENT_METRICS = %i[affiliation_rate visibility_rate].freeze
   # The AM filter's value for the deals nobody is Responsable AM of.
   NO_AM = "Sans AM".freeze
   RISKS = [ "Santé", "Prévoyance" ].freeze
@@ -55,6 +56,11 @@ class ArrEtPrimes
       visibles.positive? ? pairs.sum(&:first).to_f / visibles : nil
     end
 
+    # Salariés visibles / salariés déclarés (signed); nil without a declared employee.
+    def visibility_rate
+      salaries_count.positive? ? visible_employees.to_f / salaries_count : nil
+    end
+
     def am
       am_names.join(" / ").presence
     end
@@ -82,10 +88,10 @@ class ArrEtPrimes
 
     # A metric as the numeric filters and the sort read it: nil when the deal has no price.
     def metric(key)
-      return nil if %i[primes arr commission_rate].include?(key) && unestimable?
-      return affiliation_rate&.*(100) if key == :affiliation_rate
+      return nil if %i[primes arr].include?(key) && unestimable?
+      return public_send(key)&.*(100) if PERCENT_METRICS.include?(key)
 
-      key == :commission_rate ? commission_rate * 100 : public_send(key)
+      public_send(key)
     end
 
     def compact_source

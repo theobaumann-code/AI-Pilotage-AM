@@ -22,7 +22,8 @@
 
 <div class="toolbar onboarding-filters" style="margin-bottom:14px;">
   <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" } do %>
-    <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "ap_page") %>
+    <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "ap_page",
+          *ArrEtPrimes::PERCENT_METRICS.flat_map { |key| [ "#{key}_min", "#{key}_max" ] }) %>
     <label>Année
       <%= select_tag :annee, options_for_select(@years, @year), onchange: "this.form.requestSubmit()", "aria-label": "Année de signature" %>
     </label>
@@ -45,6 +46,11 @@
         <%= date_field_tag :effet_au, @date_to, id: nil, "aria-label": "Date d'effet jusqu'au", onchange: "this.form.requestSubmit()" %>
       <% end %>
     </div>
+    <%# The rates in percent, bounds included: "Taux d'affiliation (%) 50 – 80". %>
+    <% ArrEtPrimes::METRICS.select { |key, _| key.in?(ArrEtPrimes::PERCENT_METRICS) }.each do |key, label| %>
+      <% min, max = @ranges[key] %>
+      <%= render "shared/range_filter", min_name: "#{key}_min", max_name: "#{key}_max", min: min, max: max, legend: "#{label} (%)" %>
+    <% end %>
   <% end %>
 </div>
 
@@ -135,18 +141,20 @@
       </p>
     <% end %>
 
-    <% active_ranges = @ranges.count { |_, (min, max)| min || max } %>
+    <%# The rates are filtered at the top of the page; the other amounts here. %>
+    <% panel_metrics = ArrEtPrimes::METRICS.reject { |key, _| key.in?(ArrEtPrimes::PERCENT_METRICS) } %>
+    <% active_ranges = panel_metrics.count { |key, _| @ranges[key].any? } %>
     <details class="checklist-filter" style="margin-bottom:12px;" <%= "open" if active_ranges.positive? %>>
       <summary class="checklist-filter-toggle <%= "active" if active_ranges.positive? %>">
-        <span class="checklist-filter-label">Filtres numériques<%= active_ranges.positive? ? " · #{active_ranges} actif#{"s" if active_ranges > 1}" : " · salariés, visibles, primes, ARR, commission" %></span>
+        <span class="checklist-filter-label">Filtres numériques<%= active_ranges.positive? ? " · #{active_ranges} actif#{"s" if active_ranges > 1}" : " · salariés, visibles, primes, ARR" %></span>
         <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
       </summary>
       <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" }, style: "display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;" do %>
-        <%= preserved_query_fields(*ArrEtPrimes::METRICS.flat_map { |key, _| [ "#{key}_min", "#{key}_max" ] }, "ap_page") %>
-        <% ArrEtPrimes::METRICS.each do |key, label| %>
+        <%= preserved_query_fields(*panel_metrics.flat_map { |key, _| [ "#{key}_min", "#{key}_max" ] }, "ap_page") %>
+        <% panel_metrics.each do |key, label| %>
           <% min, max = @ranges[key] %>
           <%= render "shared/range_filter", min_name: "#{key}_min", max_name: "#{key}_max", min: min, max: max,
-                legend: format(label, basis: basis) + (key.in?(ArrEtPrimes::PERCENT_METRICS) ? " (%)" : (key.in?(%i[salaries_count visible_employees]) ? "" : " (€)")) %>
+                legend: format(label, basis: basis) + (key.in?(%i[salaries_count visible_employees]) ? "" : " (€)") %>
         <% end %>
         <p class="muted-count" style="flex-basis:100%;margin:0;">Bornes incluses, appliquées à chaque deal. Les chiffres clés et l’export suivent les filtres.</p>
       <% end %>
@@ -165,8 +173,8 @@
             <%= sortable_th(@pager, :date_effet, "Date d'effet") %>
             <%= sortable_th(@pager, :salaries_count, "Salariés", col_class: "numeric") %>
             <%= sortable_th(@pager, :visible_employees, "Visibles", col_class: "numeric") %>
+            <%= sortable_th(@pager, :visibility_rate, "Taux de visibles", col_class: "numeric") %>
             <%= sortable_th(@pager, :primes, "Primes #{basis} retenues", col_class: "numeric") %>
-            <%= sortable_th(@pager, :commission_rate, "Taux comm.", col_class: "numeric") %>
             <%= sortable_th(@pager, :arr, "ARR #{basis} retenu", col_class: "numeric") %>
             <%= sortable_th(@pager, :affiliation_rate, "Taux d'affiliation", col_class: "numeric") %>
             <%= sortable_th(@pager, :source, "Source") %>
@@ -189,15 +197,16 @@
                 <td><%= day.call(d.date_effet) %></td>
                 <td class="numeric"><%= d.salaries_count %></td>
                 <td class="numeric">
-                  <% if d.visible_employees.positive? %>
-                    <span style="<%= "color:var(--green);font-weight:600;" if d.salaries_count.positive? && d.visible_employees >= d.salaries_count %>"><%= d.visible_employees %></span>
-                    <% if d.salaries_count.positive? %><small class="muted-count">(<%= (d.visible_employees * 100.0 / d.salaries_count).round %>%)</small><% end %>
+                  <%= d.visible_employees.positive? ? d.visible_employees : tag.span("-", class: "muted-count") %>
+                </td>
+                <td class="numeric" title="Salariés visibles / salariés déclarés">
+                  <% if (visibility = d.visibility_rate) %>
+                    <span style="font-weight:600;<%= "color:var(--green);" if visibility >= 1 %>"><%= pct.call(visibility) %></span>
                   <% else %>
                     <span class="muted-count">-</span>
                   <% end %>
                 </td>
                 <td class="numeric"><%= d.unestimable? ? "-" : eur.call(d.primes) %></td>
-                <td class="numeric" title="<%= d.types.size > 1 ? "Taux pondéré: ARR / primes annualisées" : "Taux de commission total" %>"><%= d.unestimable? ? "-" : pct.call(d.commission_rate) %></td>
                 <td class="numeric" style="font-weight:600;color:var(--burgundy);"><%= d.unestimable? ? "-" : eur.call(d.arr) %></td>
                 <% by_risk = ArrEtPrimes::RISKS.filter_map { |risk| (r = d.affiliation_rate(risk)) && "#{risk} #{pct.call(r)}" } %>
                 <td class="numeric" title="Salariés affiliés à ce jour / salariés visibles">

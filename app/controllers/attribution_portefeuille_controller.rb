@@ -4,17 +4,21 @@
 # Two views. "bi" (the default) prepares the next campaign from the BI: accounts and their AM as the BO has them
 # (bi_accounts, see BiPortfolioSync), plus the unassigned accounts worth giving to an AM. "brut" is the current
 # campaign as entered in the app (companies and their produits), kept as-is until it is closed into Historique.
+#
+# The BI view follows either the AMs' portfolios or the CSMs' (?suivi=csm, see PortfolioSuivi): same tables, built
+# from each account's CSM in the BO instead of its AM. The raw view only knows AMs.
 class AttributionPortefeuilleController < ApplicationController
   before_action :require_admin!
 
   VUES = %w[bi brut].freeze
   RISQUES = [ "Santé", "Prévoyance", "Double risque" ].freeze
   OPEN_UPSELL_STATUTS = [ "Non démarré", "En cours" ].freeze
-  ROLES_ORDER = [ "KAM", "AM", "TL AM", "TL Customer Care", "Head of CSM", "Admin", "Hors outil" ].freeze
+  ROLES_ORDER = [ "KAM", "AM", "TL AM", "CSM", "TL Customer Care", "Head of CSM", "Admin", "Lecteur", "Hors outil" ].freeze
 
   def show
     @vue = VUES.include?(params[:vue]) ? params[:vue] : "bi"
     @annee = AppSetting.instance.annee_en_cours
+    @suivi = @vue == "bi" ? PortfolioSuivi.from_param(params[:suivi]) : PortfolioSuivi.new("am")
 
     if @vue == "brut"
       @rows = brut_rows
@@ -63,7 +67,7 @@ class AttributionPortefeuilleController < ApplicationController
   # Everyone who carries - or could carry - a portfolio: AMs, KAMs and team leads, plus anyone who has
   # accounts (an admin with none isn't a portfolio holder and would only inflate the capacity).
   def portfolio_holder?(user, accounts)
-    user.role.in?(User::PORTFOLIO_ROLES) || accounts.any?
+    user.role.in?(@suivi.portfolio_roles) || accounts.any?
   end
 
   def brut_rows
@@ -85,18 +89,18 @@ class AttributionPortefeuilleController < ApplicationController
       comptes: active.size, churned: fully_churned.size, arr: arr)
   end
 
-  # The BO names each account's AM by their e-mail, matched to the app's users. An AM the BO knows but the app
-  # doesn't (or not as an active user) still gets a row - their accounts must not silently vanish from the totals.
+  # The BO names each account's AM (or CSM) by their e-mail, matched to the app's users. A holder the BO knows but the
+  # app doesn't (or not as an active user) still gets a row - their accounts must not silently vanish from the totals.
   def bi_rows
-    accounts_by_email = BiAccount.with_am.active.group_by(&:am_email)
-    rows = User.assignable.order(:name).filter_map do |user|
+    accounts_by_email = BiAccount.with_holder(@suivi).active.group_by { |a| @suivi.email_of(a) }
+    rows = @suivi.users.order(:name).filter_map do |user|
       accounts = accounts_by_email.delete(user.email.downcase) || []
       next unless portfolio_holder?(user, accounts)
 
       bi_row(accounts, user: user, name: user.name, role: user.role_label, limit: user.account_limit)
     end
     rows + accounts_by_email.map do |email, accounts|
-      bi_row(accounts, user: nil, name: accounts.first.am_name || email, role: "Hors outil", limit: User::DEFAULT_ACCOUNT_LIMIT)
+      bi_row(accounts, user: nil, name: @suivi.name_of(accounts.first) || email, role: "Hors outil", limit: User::DEFAULT_ACCOUNT_LIMIT)
     end
   end
 
@@ -190,14 +194,16 @@ class AttributionPortefeuilleController < ApplicationController
       upsell: open_upsells.any?, upsell_amount: open_upsells.sum(&:upsell_amount).to_f }
   end
 
-  # Every BI account that has an AM and an active contract, with the same follow-up data as the raw view: ARR,
-  # risk covered, and the upsell opportunity - the risk it doesn't hold yet, valued on its headcount.
+  # Every BI account that has an AM (or a CSM) and an active contract, with the same follow-up data as the raw view:
+  # ARR, risk covered, and the upsell opportunity - the risk it doesn't hold yet, valued on its headcount. :am_name is
+  # the holder's name whichever the suivi.
   def load_bi_entreprises
     read_entreprise_filters
-    accounts = BiAccount.with_am.active.to_a
-    names = User.where(email: accounts.map(&:am_email).uniq).to_h { |u| [ u.email.downcase, u.name ] }
+    accounts = BiAccount.with_holder(@suivi).active.to_a
+    names = User.where(email: accounts.map { |a| @suivi.email_of(a) }.uniq).to_h { |u| [ u.email.downcase, u.name ] }
     page_entreprises(accounts.map do |account|
-      { account: account, name: account.name.to_s, am_name: names[account.am_email] || account.am_name || account.am_email,
+      email = @suivi.email_of(account)
+      { account: account, name: account.name.to_s, am_name: names[email] || @suivi.name_of(account) || email,
         arr: account.arr.to_f, risque: account.risque, churned: false,
         upsell: account.upsell?, upsell_produit: account.upsell_produit, upsell_amount: account.upsell_amount }
     end)
@@ -205,7 +211,7 @@ class AttributionPortefeuilleController < ApplicationController
 
   def load_sans_am
     @sam_q = params[:sam_q].to_s.strip
-    all = BiAccount.sans_am.to_a
+    all = BiAccount.sans_holder(@suivi).to_a
     @sam_all_total = { count: all.size, arr: all.sum { |a| a.arr.to_f } }
     rows = @sam_q.present? ? all.select { |a| a.name.to_s.downcase.include?(@sam_q.downcase) } : all
     @sam_total = { count: rows.size, arr: rows.sum { |a| a.arr.to_f } }

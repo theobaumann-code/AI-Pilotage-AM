@@ -2,12 +2,12 @@
 <div class="section-card">
   <%= turbo_frame_tag "ent-table-frame" do %>
     <div class="table-toolbar">
-      <h2><%= bi ? "Comptes suivis par un AM" : "Entreprises" %></h2>
+      <h2><%= bi ? "Comptes suivis par un #{@suivi.label}" : "Entreprises" %></h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
           <%= preserved_query_fields("ent_q", "ent_ams", "ent_ams_open", "ent_risques", "ent_risques_open", "ent_upsell", "ent_page") %>
           <%= live_search_field :ent_q, @ent_q, placeholder: bi ? "Rechercher un compte…" : "Rechercher une entreprise…" %>
-          <%= render "shared/checklist_filter", param_name: "ent_ams", options: @ent_available_ams, selected: @ent_ams, legend: "AM" %>
+          <%= render "shared/checklist_filter", param_name: "ent_ams", options: @ent_available_ams, selected: @ent_ams, legend: @suivi.label %>
           <%= render "shared/checklist_filter", param_name: "ent_risques", options: AttributionPortefeuilleController::RISQUES, selected: @ent_risques, legend: "Risque" %>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
             <%= check_box_tag :ent_upsell, "1", @ent_upsell, onchange: "this.form.requestSubmit()" %>
@@ -36,7 +36,7 @@
         <thead>
           <tr>
             <%= sortable_th(@ent_pager, :nom, bi ? "Compte" : "Entreprise", col_class: "col-nom") %>
-            <%= sortable_th(@ent_pager, :am, "AM") %>
+            <%= sortable_th(@ent_pager, :am, @suivi.label) %>
             <%= sortable_th(@ent_pager, :arr, "Enjeu ARR (€)", col_class: "col-arr") %>
             <%= sortable_th(@ent_pager, :risque, "Risque couvert") %>
             <%= sortable_th(@ent_pager, :upsell, "Opportunité d'upsell") %>

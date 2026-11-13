@@ -50,6 +50,15 @@ class BiPortfolioSyncTest < ActiveSupport::TestCase
     assert_match "`dogwood-method-256009.BI_EU`.s_company_sets", client.sql
   end
 
+  test "keeps each account's CSM beside its AM, e-mail normalised like the AM's" do
+    client = FakeClient.new([ bi_row(1, nil, "csm_email" => " CSM@SideCare.com ", "csm_name" => " Csm Bi "),
+                              bi_row(2, nil, "csm_email" => nil, "csm_name" => nil) ])
+    BiPortfolioSync.new(client: client).sync!
+    assert_equal [ "csm@sidecare.com", "Csm Bi" ], BiAccount.find_by!(bi_id: 1).slice(:csm_email, :csm_name).values
+    assert_equal [ nil, nil ], BiAccount.find_by!(bi_id: 2).slice(:csm_email, :csm_name).values
+    assert_match "csm_administrator_id AS csm_id", client.sql
+  end
+
   test "an empty answer raises and keeps the accounts already there" do
     BiAccount.create!(kind: "set", bi_id: 1, name: "Garde", synced_at: 1.day.ago)
     assert_raises(BigQueryClient::QueryError) { BiPortfolioSync.new(client: FakeClient.new([])).sync! }

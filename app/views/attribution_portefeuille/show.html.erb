@@ -5,7 +5,7 @@
 
 <h1 class="section-title">Attribution portefeuille</h1>
 
-<%= render "attribution_portefeuille/view_switch", annee: @annee, current: @vue %>
+<%= render "attribution_portefeuille/view_switch", annee: @annee, current: @vue, suivi: @suivi %>
 
 <% if bi %>
   <div class="bi-sync-bar">
@@ -20,6 +20,14 @@
     <%= button_to "Synchroniser maintenant", sync_bi_attribution_portefeuille_path, class: "button", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Synchronisation…" } %>
   </div>
+  <% if @suivi.csm? %>
+    <p class="section-sub">
+      Portefeuilles des CSM : chaque compte avec son CSM dans le BO (le « CSM » du company set, celui de l'entreprise hors set),
+      compté à part des portefeuilles AM. Plafond de comptes par personne : <strong><%= User::DEFAULT_ACCOUNT_LIMIT %> pour un CSM,
+      <%= User::ACCOUNT_LIMITS[:tl_csm] %> pour un TL Customer Care, <%= User::ACCOUNT_LIMITS[:head_csm] %> pour un Head of CSM</strong>.
+      Un CSM est reconnu par son e-mail : créez-le dans Gestion des droits avec le rôle « CSM » (droits de lecteur), sinon il apparaît « Hors outil ».
+    </p>
+  <% end %>
 <% else %>
   <p class="section-sub">
     Campagne <%= @annee %> telle que saisie dans l'outil, conservée jusqu'à sa clôture dans l'Historique.

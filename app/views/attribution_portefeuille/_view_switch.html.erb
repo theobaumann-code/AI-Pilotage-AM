@@ -1,6 +1,18 @@
-<%# The three views of next / current campaign's portfolios. current: "bi", "projection" or "brut". %>
+<%# The three views of next / current campaign's portfolios. current: "bi", "projection" or "brut". suivi: the
+    PortfolioSuivi the BI and projection views follow (AM or CSM portfolios), kept when moving between them; the raw
+    view only knows AMs, so it has no AM / CSM switch. %>
+<% suivi ||= PortfolioSuivi.new("am") %>
+<% kept = suivi.csm? ? suivi.key : nil %>
 <nav class="view-switch" aria-label="Campagne">
-  <%= link_to "Attribution #{annee + 1} · données BI", attribution_portefeuille_path(vue: "bi"), class: ("active" if current == "bi"), aria: { current: ("page" if current == "bi") } %>
-  <%= link_to "Projection #{annee + 1}", projection_portefeuille_path, class: ("active" if current == "projection"), aria: { current: ("page" if current == "projection") } %>
+  <%= link_to "Attribution #{annee + 1} · données BI", attribution_portefeuille_path(vue: "bi", suivi: kept), class: ("active" if current == "bi"), aria: { current: ("page" if current == "bi") } %>
+  <%= link_to "Projection #{annee + 1}", projection_portefeuille_path(suivi: kept), class: ("active" if current == "projection"), aria: { current: ("page" if current == "projection") } %>
   <%= link_to "Campagne #{annee} · données brutes", attribution_portefeuille_path(vue: "brut"), class: ("active" if current == "brut"), aria: { current: ("page" if current == "brut") } %>
 </nav>
+<% unless current == "brut" %>
+  <nav class="suivi-switch" aria-label="Portefeuilles suivis">
+    <% PortfolioSuivi::KEYS.each do |key| %>
+      <% path = current == "projection" ? projection_portefeuille_path(suivi: key) : attribution_portefeuille_path(vue: "bi", suivi: key) %>
+      <%= link_to "Portefeuilles #{key.upcase}", path, class: ("active" if suivi.key == key), aria: { current: ("page" if suivi.key == key) } %>
+    <% end %>
+  </nav>
+<% end %>

@@ -1,26 +1,36 @@
 # One account as the BI sees it, refreshed by BiPortfolioSync: a company set (kind "set"), or a user pro that
 # belongs to no set (kind "user_pro"). Its AM is the set's "responsable AM" when there is a set, the user pro's
-# own otherwise - read-only here, it changes in the BO. Feeds "Attribution portefeuille" for the next campaign.
+# own otherwise, and its CSM likewise - read-only here, they change in the BO. Feeds "Attribution portefeuille"
+# for the next campaign, on the AM side and on the CSM side (PortfolioSuivi).
 class BiAccount < ApplicationRecord
   KINDS = { "set" => "Company set", "user_pro" => "Entreprise" }.freeze
 
-  # "Comptes sans AM": unassigned accounts worth giving to an AM - over 2 000 € of ARR, and over 5 000 € unless
-  # they hold at least one standard health product (any offer but "sur mesure").
+  # "Comptes sans AM" (and "sans CSM", same criteria): unassigned accounts worth giving to someone - over 2 000 € of
+  # ARR, and over 5 000 € unless they hold at least one standard health product (any offer but "sur mesure").
   SANS_AM_MIN_ARR = 2_000
   SANS_AM_MIN_ARR_WITHOUT_STANDARD = 5_000
 
   # A client the AM still has to look after: at least one active health or provident contract. Accounts whose
   # contracts are all terminated are left out of the AMs' portfolios altogether.
   scope :active, -> { where("contracts_count > 0") }
-  scope :with_am, -> { where.not(am_email: nil) }
-  scope :without_am, -> { where(am_email: nil) }
+  # suivi: "am" or "csm" (or a PortfolioSuivi) - whose portfolio the account is or isn't in. The column comes from
+  # this fixed list, never from the suivi's own text.
+  HOLDER_EMAIL_COLUMNS = { "am" => :am_email, "csm" => :csm_email }.freeze
+  scope :with_holder, ->(suivi) { where.not(HOLDER_EMAIL_COLUMNS.fetch(suivi.to_s) => nil) }
+  scope :without_holder, ->(suivi) { where(HOLDER_EMAIL_COLUMNS.fetch(suivi.to_s) => nil) }
+  scope :with_am, -> { with_holder("am") }
+  scope :without_am, -> { without_holder("am") }
 
   def self.last_synced_at
     maximum(:synced_at)
   end
 
   def self.sans_am
-    without_am.where("arr > ?", SANS_AM_MIN_ARR)
+    sans_holder("am")
+  end
+
+  def self.sans_holder(suivi)
+    without_holder(suivi).where("arr > ?", SANS_AM_MIN_ARR)
       .where("arr >= ? OR has_standard_sante", SANS_AM_MIN_ARR_WITHOUT_STANDARD)
   end
 

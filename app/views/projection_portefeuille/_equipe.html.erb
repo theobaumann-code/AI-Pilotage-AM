@@ -6,18 +6,18 @@
     <h2>Équipe projetée</h2>
   </div>
   <p class="section-sub" style="margin-top:-8px;">
-    Un AM « sortant » ne compte plus de capacité et ses comptes du BO passent dans « À réattribuer ».
-    Une recrue est fictive : elle peut reprendre des comptes qui ont déjà un AM dans le BO, jamais des comptes sans AM.
+    Un <%= who %> « sortant » ne compte plus de capacité et ses comptes du BO passent dans « À réattribuer ».
+    Une recrue est fictive : elle peut reprendre des comptes qui ont déjà un <%= who %> dans le BO, jamais des comptes sans <%= who %>.
   </p>
   <div class="projection-team">
     <div>
-      <h3>AM de l'outil</h3>
+      <h3><%= who %> de l'outil</h3>
       <ul class="projection-team-list">
         <% people.each do |h| %>
           <li class="<%= "is-departing" if h.departing %>">
             <span><strong><%= h.name %></strong> <span class="badge <%= role_badge_class(h.user) %>"><%= h.role %></span>
               <% if h.departing %><span class="badge ko">Sortant</span><% end %></span>
-            <%= button_to (h.departing ? "Réintégrer" : "Marquer sortant"), toggle_departure_projection_portefeuille_path(user_id: h.user.id),
+            <%= button_to (h.departing ? "Réintégrer" : "Marquer sortant"), toggle_departure_projection_portefeuille_path(user_id: h.user.id, suivi: @suivi),
                   class: "button #{h.departing ? "" : "ghost-danger"}", form: { style: "display:inline;", data: { turbo_action: "replace" } } %>
           </li>
         <% end %>
@@ -32,34 +32,34 @@
           <% recruits.each do |h| %>
             <li>
               <span><strong><%= h.name %></strong> <span class="badge tl"><%= h.role %></span> <small>plafond <%= h.limit %></small></span>
-              <%= button_to "Retirer", recruit_projection_portefeuille_path(recruit_id: h.recruit.id), method: :delete, class: "button ghost-danger",
-                    form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer #{h.name} ? Ses comptes reviennent à leur AM du BO." } } %>
+              <%= button_to "Retirer", recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :delete, class: "button ghost-danger",
+                    form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer #{h.name} ? Ses comptes reviennent à leur #{who} du BO." } } %>
             </li>
           <% end %>
         </ul>
       <% end %>
-      <%= form_with url: recruits_projection_portefeuille_path, method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
-        <%= text_field_tag :name, nil, placeholder: "Nom (ex. Recrue AM 1)", required: true %>
-        <%= select_tag :role, options_for_select(Projection::Recruit::ROLES.keys, "AM") %>
+      <%= form_with url: recruits_projection_portefeuille_path(suivi: @suivi), method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
+        <%= text_field_tag :name, nil, placeholder: "Nom (ex. Recrue #{who} 1)", required: true %>
+        <%= select_tag :role, options_for_select(Projection::Recruit.roles_for(@suivi).keys, who) %>
         <%= submit_tag "Ajouter une recrue", class: "button primary" %>
       <% end %>
     </div>
     <div>
       <h3>Équipes</h3>
-      <p class="muted-count">Pour confier des comptes à une équipe plutôt qu'à un AM (ex. CSM Juniors). Sans plafond de comptes ; peut aussi recevoir des comptes sans AM.</p>
+      <p class="muted-count">Pour confier des comptes à une équipe plutôt qu'à un <%= who %> (ex. <%= who %> Juniors). Sans plafond de comptes ; peut aussi recevoir des comptes sans <%= who %>.</p>
       <% if teams.any? %>
         <ul class="projection-team-list">
           <% teams.each do |h| %>
             <li>
               <span><strong><%= h.name %></strong> <span class="badge kam">Équipe</span></span>
-              <%= button_to "Retirer", team_projection_portefeuille_path(team_id: h.team.id), method: :delete, class: "button ghost-danger",
-                    form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer l'équipe #{h.name} ? Ses comptes reviennent à leur AM du BO." } } %>
+              <%= button_to "Retirer", team_projection_portefeuille_path(team_id: h.team.id, suivi: @suivi), method: :delete, class: "button ghost-danger",
+                    form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer l'équipe #{h.name} ? Ses comptes reviennent à leur #{who} du BO." } } %>
             </li>
           <% end %>
         </ul>
       <% end %>
-      <%= form_with url: teams_projection_portefeuille_path, method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
-        <%= text_field_tag :name, nil, placeholder: "Nom (ex. CSM Juniors)", required: true, id: nil %>
+      <%= form_with url: teams_projection_portefeuille_path(suivi: @suivi), method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
+        <%= text_field_tag :name, nil, placeholder: "Nom (ex. #{who} Juniors)", required: true, id: nil %>
         <%= submit_tag "Ajouter une équipe", class: "button primary" %>
       <% end %>
     </div>

@@ -9,7 +9,7 @@
   <div class="card"><div class="label">Capacité restante</div><div class="value" style="color:<%= @totals[:remaining] < 0 ? "var(--red)" : "var(--green)" %>"><%= @totals[:remaining] %></div></div>
   <div class="card"><div class="label">Dans le rouge</div><div class="value" style="color:<%= @over.any? ? "var(--red)" : "var(--green)" %>"><%= @over.size %> / <%= @totals[:people] %></div></div>
   <% if bi %>
-    <div class="card"><div class="label">Comptes sans AM à attribuer</div><div class="value" style="color:<%= @sam_all_total[:count] > 0 ? "var(--burgundy)" : "var(--green)" %>"><%= @sam_all_total[:count] %></div></div>
+    <div class="card"><div class="label">Comptes sans <%= @suivi.label %> à attribuer</div><div class="value" style="color:<%= @sam_all_total[:count] > 0 ? "var(--burgundy)" : "var(--green)" %>"><%= @sam_all_total[:count] %></div></div>
   <% end %>
 </div>
 
@@ -31,7 +31,7 @@
   <p class="section-sub" style="margin-top:-8px;">
     La barre représente le nombre de comptes ; le trait bordeaux marque le plafond de la personne. Rouge au-delà du plafond, vert en dessous.
     « Restant à attribuer » = plafond − comptes (négatif = surcharge).
-    <% if bi %>« Hors outil » = AM renseigné dans le BO sans compte actif dans l'outil (rapprochement par e-mail).<% end %>
+    <% if bi %>« Hors outil » = <%= @suivi.label %> renseigné dans le BO sans compte actif dans l'outil (rapprochement par e-mail).<% end %>
   </p>
   <div class="table-scroll">
     <table class="deals-table attribution-table">
@@ -51,7 +51,7 @@
       </thead>
       <tbody>
         <% if @pager.records.empty? %>
-          <tr><td colspan="10" class="empty-state">Aucun AM ni KAM actif.</td></tr>
+          <tr><td colspan="10" class="empty-state"><%= @suivi.csm? ? "Aucun CSM actif." : "Aucun AM ni KAM actif." %></td></tr>
         <% else %>
           <% @pager.records.each do |r| %>
             <tr class="<%= "row-over-capacity" if r[:over] %>">

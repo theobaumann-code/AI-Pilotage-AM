@@ -2,7 +2,7 @@
 -- Tables are read from the dataset BiPortfolioSync#sql fills in (e.g. `project.BI_EU`).
 WITH
 user_pros AS (
-  SELECT id, social_name, siren, account_manager_administrator_id AS am_id
+  SELECT id, social_name, siren, account_manager_administrator_id AS am_id, csm_administrator_id AS csm_id
   FROM %{dataset}.s_user_pros
   QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY _PARTITIONTIME DESC) = 1
 ),
@@ -24,7 +24,7 @@ memberships AS (
 ),
 -- Every user pro mapped to its account: its company set if it has one, otherwise itself.
 members AS (
-  SELECT up.id AS user_pro_id, up.am_id,
+  SELECT up.id AS user_pro_id, up.am_id, up.csm_id,
          IF(m.company_set_id IS NULL, 'user_pro', 'set') AS kind,
          IFNULL(m.company_set_id, up.id) AS account_id
   FROM user_pros up
@@ -40,10 +40,21 @@ set_am AS (
   WHERE g.group_type = 'set'
   GROUP BY 1
 ),
+-- The CSM is found the same way: the set's own "csm" in the BO, the user pro's own CSM outside any set.
+set_csm AS (
+  SELECT g.group_id AS account_id, ANY_VALUE(mb.csm_id) AS csm_id
+  FROM %{dataset}.groups_bo g
+  JOIN members mb ON mb.kind = 'set' AND mb.account_id = g.group_id
+  JOIN administrators a ON a.id = mb.csm_id AND a.name = TRIM(g.csm)
+  WHERE g.group_type = 'set'
+  GROUP BY 1
+),
 account_am AS (
-  SELECT mb.kind, mb.account_id, ANY_VALUE(IF(mb.kind = 'set', s.am_id, mb.am_id)) AS am_id, COUNT(*) AS user_pros_count
+  SELECT mb.kind, mb.account_id, ANY_VALUE(IF(mb.kind = 'set', s.am_id, mb.am_id)) AS am_id,
+         ANY_VALUE(IF(mb.kind = 'set', sc.csm_id, mb.csm_id)) AS csm_id, COUNT(*) AS user_pros_count
   FROM members mb
   LEFT JOIN set_am s ON mb.kind = 'set' AND s.account_id = mb.account_id
+  LEFT JOIN set_csm sc ON mb.kind = 'set' AND sc.account_id = mb.account_id
   GROUP BY 1, 2
 ),
 -- The contracts an account is made of: active, signed and sent to the insurer (subscription_status 5), and at an
@@ -94,11 +105,12 @@ SELECT am.kind, am.account_id,
        IF(am.kind = 'set', cs.name, up.social_name) AS name,
        IF(am.kind = 'user_pro', up.siren, NULL) AS siren,
        am.user_pros_count,
-       a.email AS am_email, a.name AS am_name,
+       a.email AS am_email, a.name AS am_name, csm.email AS csm_email, csm.name AS csm_name,
        IFNULL(g.visible_employees_count, g.employees_count) AS employees_count,
        c.id AS account_contract_id, c.risque, c.standard, e.*, r.reference_primes, r.reference_arr
 FROM account_am am
 LEFT JOIN administrators a ON a.id = am.am_id
+LEFT JOIN administrators csm ON csm.id = am.csm_id
 LEFT JOIN company_sets cs ON am.kind = 'set' AND cs.id = am.account_id
 LEFT JOIN user_pros up ON am.kind = 'user_pro' AND up.id = am.account_id
 LEFT JOIN %{dataset}.groups_bo g ON g.group_type = am.kind AND g.group_id = am.account_id
@@ -107,6 +119,6 @@ LEFT JOIN (
 ) c ON c.kind = am.kind AND c.account_id = am.account_id
 LEFT JOIN contract_arr_engine e ON e.contract_id = c.id
 LEFT JOIN contract_reference r ON r.contract_id = c.id
--- Only what the page can show: every account with an AM, and unassigned accounts with a contract (the "sans AM"
--- list keeps the big enough ones).
-WHERE am.am_id IS NOT NULL OR c.id IS NOT NULL
+-- Only what the page can show: every account with an AM or a CSM, and unassigned accounts with a contract (the
+-- "sans AM" and "sans CSM" lists keep the big enough ones).
+WHERE am.am_id IS NOT NULL OR am.csm_id IS NOT NULL OR c.id IS NOT NULL

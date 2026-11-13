@@ -3,32 +3,34 @@ require "csv"
 # "Projection portefeuille": next campaign's portfolios, starting from the BI's real assignment, with temporary
 # what-ifs on top - AMs leaving, fictitious recruits, accounts moved in bulk (see PortfolioProjection). Admins and KAMs,
 # like "Attribution portefeuille". Fully separate from every other page: nothing here changes the BO or any KPI.
+#
+# Two independent projections, one per suivi (?suivi=csm, see PortfolioSuivi): the AMs' portfolios and the CSMs'. Every
+# action works on the projection of the suivi it is sent with, and resetting one leaves the other untouched.
 class ProjectionPortefeuilleController < ApplicationController
   before_action :require_admin!
+  before_action :set_suivi
 
   # Query params kept across a bulk action, so the page comes back with the same filters / sort / page.
-  KEPT_PARAMS = %w[pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_modified pc_sm pc_sort pc_dir pc_page
+  KEPT_PARAMS = %w[suivi pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_modified pc_sm pc_sort pc_dir pc_page
                    pc_size ps_q ps_risques_open ps_sm ps_sort ps_dir ps_page ps_size].freeze
   KEPT_ARRAY_PARAMS = %i[pc_concerned pc_movements pc_owners pc_bo pc_risques ps_risques].freeze
 
-  # The movements an account can show in "Comptes en projection", in the order of the Mouvement filter.
+  # The movements an account can show in "Comptes en projection" (see #movements for the whole list).
   NO_MOVEMENT = "Aucun mouvement".freeze
   TERMINATED_MOVEMENT = "Résilié".freeze
   TEAM_MOVEMENT = "Confié à une équipe".freeze
-  MOVEMENTS = [ "Réattribué", "Attribué (était sans AM)", TEAM_MOVEMENT, "Retiré à l'AM", "AM sortant", "Plus accompagné",
-                TERMINATED_MOVEMENT, NO_MOVEMENT ].freeze
 
   def show
     @annee = AppSetting.instance.annee_en_cours
     @last_synced_at = BiAccount.last_synced_at
-    @projection = PortfolioProjection.new
+    @projection = PortfolioProjection.new(suivi: @suivi)
     load_rows
     load_comptes
     load_sans_am
   end
 
   def bulk
-    projection = PortfolioProjection.new
+    projection = PortfolioProjection.new(suivi: @suivi)
     keys = if params[:all_filtered] == "1"
       (params[:table] == "sans_am" ? filtered_sans_am(projection) : filtered_comptes(projection)).map(&:account_key)
     else
@@ -37,7 +39,7 @@ class ProjectionPortefeuilleController < ApplicationController
     result = projection.apply!(keys, action: params[:bulk_action].to_s, target: params[:target].presence, by: current_user)
     notice = "#{result[:done]} compte#{"s" if result[:done] > 1} mis à jour dans la projection."
     if result[:skipped] > 0
-      notice += " #{result[:skipped]} ignoré#{"s" if result[:skipped] > 1} (un compte sans AM dans le BO ne peut pas aller à une recrue ni être mis en réserve)."
+      notice += " #{result[:skipped]} ignoré#{"s" if result[:skipped] > 1} (un compte sans #{who} dans le BO ne peut pas aller à une recrue ni être mis en réserve)."
     end
     redirect_to back_path(params[:table]), notice: notice
   rescue PortfolioProjection::Error => error
@@ -45,20 +47,20 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   def toggle_departure
-    user = User.assignable.find(params[:user_id])
-    departure = Projection::Departure.find_by(user: user)
+    user = @suivi.users.find(params[:user_id])
+    departure = Projection::Departure.for_suivi(@suivi).find_by(user: user)
     if departure
       departure.destroy!
       notice = "#{user.name} reste dans la projection : ses comptes du BO lui reviennent."
     else
-      Projection::Departure.create!(user: user)
+      Projection::Departure.create!(user: user, suivi: @suivi.key)
       notice = "#{user.name} est sortant(e) : ses comptes passent dans « À réattribuer »."
     end
     redirect_to back_path("equipe"), notice: notice
   end
 
   def create_recruit
-    recruit = Projection::Recruit.new(name: params[:name], role: params[:role])
+    recruit = Projection::Recruit.new(name: params[:name], role: params[:role], suivi: @suivi.key)
     if recruit.save
       redirect_to back_path("equipe"), notice: "#{recruit.name} ajouté(e) à la projection."
     else
@@ -67,13 +69,13 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   def destroy_recruit
-    recruit = Projection::Recruit.find(params[:recruit_id])
+    recruit = Projection::Recruit.for_suivi(@suivi).find(params[:recruit_id])
     recruit.destroy!
-    redirect_to back_path("equipe"), notice: "#{recruit.name} retiré(e) : ses comptes reviennent à leur AM du BO."
+    redirect_to back_path("equipe"), notice: "#{recruit.name} retiré(e) : ses comptes reviennent à leur #{who} du BO."
   end
 
   def create_team
-    team = Projection::Team.new(name: params[:name])
+    team = Projection::Team.new(name: params[:name], suivi: @suivi.key)
     if team.save
       redirect_to back_path("equipe"), notice: "Équipe #{team.name} ajoutée à la projection."
     else
@@ -82,44 +84,61 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   def destroy_team
-    team = Projection::Team.find(params[:team_id])
+    team = Projection::Team.for_suivi(@suivi).find(params[:team_id])
     team.destroy!
-    redirect_to back_path("equipe"), notice: "Équipe #{team.name} retirée : ses comptes reviennent à leur AM du BO."
+    redirect_to back_path("equipe"), notice: "Équipe #{team.name} retirée : ses comptes reviennent à leur #{who} du BO."
   end
 
-  # Starts the projection over from the BO: every departure, recruit, team and move is dropped.
+  # Starts the suivi's projection over from the BO: its departures, recruits, teams and moves are dropped - the other
+  # suivi's projection stays as it is.
   def destroy
-    Projection::Move.delete_all
-    Projection::Departure.delete_all
-    Projection::Recruit.delete_all
-    Projection::Team.delete_all
-    redirect_to projection_portefeuille_path, notice: "Projection réinitialisée : elle reprend l'attribution du BO."
+    [ Projection::Move, Projection::Departure, Projection::Recruit, Projection::Team ].each { |model| model.for_suivi(@suivi).delete_all }
+    redirect_to projection_portefeuille_path(suivi: @suivi), notice: "Projection #{who} réinitialisée : elle reprend l'attribution du BO."
   end
 
   # The "plan de mouvements": every account whose projected holder differs from the BO - what to enter in the BO
   # once the projection is decided.
   def export
-    projection = PortfolioProjection.new
+    projection = PortfolioProjection.new(suivi: @suivi)
     csv = CSV.generate(col_sep: ";") do |out|
-      out << [ "Compte", "Type", "SIREN", "AM dans le BO", "AM projeté", "Mouvement", "Statut", "ARR (€)", "Risque couvert" ]
+      out << [ "Compte", "Type", "SIREN", "#{who} dans le BO", "#{who} projeté", "Mouvement", "Statut", "ARR (€)", "Risque couvert" ]
       projection.tracked_entries.select(&:moved?).sort_by { |e| [ projection.label(e.bo_key), e.account.name.to_s ] }.each do |e|
         out << [ e.account.name, e.account.kind_label, e.account.siren, projection.label(e.bo_key), projection.label(e.key),
                  movement_label(e), status_label(e), e.account.arr.to_f.round(2), e.account.risque ]
       end
     end
-    send_data "\xEF\xBB\xBF" + csv, filename: "plan-mouvements-projection-#{Date.current.iso8601}.csv", type: "text/csv; charset=utf-8"
+    filename = "plan-mouvements-projection-#{"csm-" if @suivi.csm?}#{Date.current.iso8601}.csv"
+    send_data "\xEF\xBB\xBF" + csv, filename: filename, type: "text/csv; charset=utf-8"
   end
 
-  helper_method :movement_label, :status_label
+  helper_method :movement_label, :status_label, :who
+
+  # "AM" or "CSM": who the projection's portfolios belong to, as the page words it.
+  def who
+    @suivi.label
+  end
+
+  # Every movement in the order of the Mouvement filter.
+  def movements
+    [ "Réattribué", assigned_movement, TEAM_MOVEMENT, removed_movement, "#{who} sortant", "Plus accompagné", TERMINATED_MOVEMENT, NO_MOVEMENT ]
+  end
+
+  def assigned_movement
+    "Attribué (était sans #{who})"
+  end
+
+  def removed_movement
+    @suivi.csm? ? "Retiré au CSM" : "Retiré à l'AM"
+  end
 
   def movement_label(entry)
     case entry.key
     when PortfolioProjection::RESERVE
-      entry.move ? "Retiré à l'AM" : "AM sortant"
+      entry.move ? removed_movement : "#{who} sortant"
     when PortfolioProjection::DROP then "Plus accompagné"
     when PortfolioProjection::TERMINATED then TERMINATED_MOVEMENT
     when /\Ateam:/ then TEAM_MOVEMENT
-    else entry.bo_key == PortfolioProjection::NONE ? "Attribué (était sans AM)" : "Réattribué"
+    else entry.bo_key == PortfolioProjection::NONE ? assigned_movement : "Réattribué"
     end
   end
 
@@ -135,6 +154,10 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   private
+
+  def set_suivi
+    @suivi = PortfolioSuivi.from_param(params[:suivi])
+  end
 
   def back_path(anchor)
     kept = params.permit(KEPT_PARAMS.map(&:to_sym), KEPT_ARRAY_PARAMS.to_h { |name| [ name, [] ] }).to_h.symbolize_keys
@@ -212,8 +235,8 @@ class ProjectionPortefeuilleController < ApplicationController
     @pc_bo_options = all.map { |e| @projection.label(e.bo_key) }.uniq.sort
     # People only (holders on either side), without the reserve / dropped / unassigned places.
     @pc_concerned_options = all.flat_map { |e| [ e.bo_key, e.key ] }.uniq
-      .reject { |key| PortfolioProjection::PLACE_LABELS.key?(key) }.map { |key| @projection.label(key) }.uniq.sort
-    @pc_movement_options = MOVEMENTS
+      .reject { |key| PortfolioProjection::PLACE_KEYS.include?(key) }.map { |key| @projection.label(key) }.uniq.sort
+    @pc_movement_options = movements
     rows = filtered_comptes(@projection)
     @pc_total = { count: rows.size, arr: rows.sum { |e| e.account.arr.to_f } }
     @pc_pager = TablePager.new(rows, params: params.reverse_merge("pc_size" => 50), prefix: "pc",

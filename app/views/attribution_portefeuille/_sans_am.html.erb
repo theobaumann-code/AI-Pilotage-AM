@@ -1,7 +1,7 @@
 <div class="section-card">
   <%= turbo_frame_tag "sam-table-frame" do %>
     <div class="table-toolbar">
-      <h2>Comptes sans AM</h2>
+      <h2>Comptes sans <%= @suivi.label %></h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
           <%= preserved_query_fields("sam_q", "sam_page") %>
@@ -10,8 +10,8 @@
       </div>
     </div>
     <p class="section-sub" style="margin-top:-8px;">
-      <strong><%= @sam_total[:count] %></strong> compte<%= "s" if @sam_total[:count] > 1 %> sans responsable AM · ARR <strong><%= eur.call(@sam_total[:arr]) %></strong>.
-      Company sets et entreprises hors set de plus de <%= number_with_delimiter(BiAccount::SANS_AM_MIN_ARR, delimiter: " ") %> € d'ARR sans AM ;
+      <strong><%= @sam_total[:count] %></strong> compte<%= "s" if @sam_total[:count] > 1 %> sans <%= @suivi.csm? ? "CSM" : "responsable AM" %> · ARR <strong><%= eur.call(@sam_total[:arr]) %></strong>.
+      Company sets et entreprises hors set de plus de <%= number_with_delimiter(BiAccount::SANS_AM_MIN_ARR, delimiter: " ") %> € d'ARR sans <%= @suivi.label %> ;
       sous <%= number_with_delimiter(BiAccount::SANS_AM_MIN_ARR_WITHOUT_STANDARD, delimiter: " ") %> €, seulement ceux qui ont au moins un produit santé standard (toute offre hors « sur mesure »).
     </p>
     <div class="table-scroll">
@@ -28,7 +28,7 @@
         </thead>
         <tbody>
           <% if @sam_pager.records.empty? %>
-            <tr><td colspan="6" class="empty-state">Aucun compte sans AM pour ce filtre.</td></tr>
+            <tr><td colspan="6" class="empty-state">Aucun compte sans <%= @suivi.label %> pour ce filtre.</td></tr>
           <% else %>
             <% @sam_pager.records.each do |a| %>
               <tr>

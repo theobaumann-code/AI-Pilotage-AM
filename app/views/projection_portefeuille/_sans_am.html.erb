@@ -1,6 +1,6 @@
 <div class="section-card" id="sans_am">
   <div class="table-toolbar">
-    <h2>Comptes sans AM</h2>
+    <h2>Comptes sans <%= who %></h2>
     <div class="table-toolbar-controls">
       <%= form_with url: projection_portefeuille_path(anchor: "sans_am"), method: :get, data: { turbo_action: "replace" } do %>
         <%= preserved_query_fields("ps_q", "ps_risques", "ps_risques_open", "ps_sm", "ps_page") %>
@@ -14,9 +14,9 @@
     </div>
   </div>
   <p class="section-sub" style="margin-top:-8px;">
-    <strong><%= @ps_total[:count] %></strong> compte<%= "s" if @ps_total[:count] > 1 %> sans AM dans le BO, pas encore attribué<%= "s" if @ps_total[:count] > 1 %> dans la projection ·
+    <strong><%= @ps_total[:count] %></strong> compte<%= "s" if @ps_total[:count] > 1 %> sans <%= who %> dans le BO, pas encore attribué<%= "s" if @ps_total[:count] > 1 %> dans la projection ·
     ARR <strong><%= eur.call(@ps_total[:arr]) %></strong>. Mêmes critères que l'onglet BI (plus de 2 000 € d'ARR ; sous 5 000 €, avec un produit santé standard).
-    Les AM de l'outil et les équipes peuvent les recevoir, pas les recrues fictives.
+    Les <%= who %> de l'outil et les équipes peuvent les recevoir, pas les recrues fictives.
   </p>
 
   <%= form_with url: bulk_projection_portefeuille_path, method: :post, data: { turbo_action: "replace" } do %>
@@ -37,7 +37,7 @@
         </thead>
         <tbody>
           <% if @ps_pager.records.empty? %>
-            <tr><td colspan="7" class="empty-state">Aucun compte sans AM pour ce filtre.</td></tr>
+            <tr><td colspan="7" class="empty-state">Aucun compte sans <%= who %> pour ce filtre.</td></tr>
           <% else %>
             <% @ps_pager.records.each do |e| %>
               <% a = e.account %>

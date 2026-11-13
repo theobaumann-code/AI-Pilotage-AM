@@ -6,6 +6,9 @@
 # Holder keys: "user:<id>", "recruit:<id>", "team:<id>", "hors:<email>" (a BO AM unknown to the app). Projected-only places:
 # RESERVE (to reassign: taken off someone, or left by an AM who is leaving), DROP (no longer followed), and NONE
 # (no AM in the BO and none given in the projection - the "Comptes sans AM" list).
+#
+# One projection per suivi (PortfolioSuivi): the AM one above, and the CSM one, built the same way from each account's
+# CSM in the BO, with its own departures, recruits, teams and moves ("AM" then reads "CSM" throughout).
 class PortfolioProjection
   RESERVE = "reserve".freeze
   DROP = "drop".freeze
@@ -14,6 +17,7 @@ class PortfolioProjection
   # no portfolio, reserve or "Comptes sans AM" counts it any more (unlike DROP, a client kept without an AM).
   TERMINATED = "terminate".freeze
   PLACE_LABELS = { RESERVE => "À réattribuer", DROP => "Non accompagné", NONE => "Sans AM", TERMINATED => "Résilié" }.freeze
+  PLACE_KEYS = PLACE_LABELS.keys.freeze
 
   Holder = Struct.new(:key, :name, :role, :limit, :user, :recruit, :team, :departing, keyword_init: true) do
     def recruit?
@@ -42,18 +46,20 @@ class PortfolioProjection
 
   class Error < StandardError; end
 
-  attr_reader :entries, :holders, :orphan_moves
+  attr_reader :entries, :holders, :orphan_moves, :suivi
 
-  def initialize
-    @departing_ids = Projection::Departure.pluck(:user_id).to_set
-    @users = User.assignable.order(:name).to_a
+  def initialize(suivi: PortfolioSuivi.new("am"))
+    @suivi = suivi
+    @place_labels = PLACE_LABELS.merge(NONE => "Sans #{suivi.label}")
+    @departing_ids = Projection::Departure.for_suivi(suivi).pluck(:user_id).to_set
+    @users = suivi.users.order(:name).to_a
     @users_by_email = @users.index_by { |u| u.email.downcase }
-    @recruits = Projection::Recruit.order(:name).to_a
-    @teams = Projection::Team.order(:name).to_a
-    moves = Projection::Move.includes(:user).index_by(&:key)
+    @recruits = Projection::Recruit.for_suivi(suivi).order(:name).to_a
+    @teams = Projection::Team.for_suivi(suivi).order(:name).to_a
+    moves = Projection::Move.for_suivi(suivi).includes(:user).index_by(&:key)
 
-    sans_am_ids = BiAccount.sans_am.pluck(:id).to_set
-    accounts = BiAccount.active.to_a.select { |a| a.am_email.present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) }
+    sans_am_ids = BiAccount.sans_holder(suivi).pluck(:id).to_set
+    accounts = BiAccount.active.to_a.select { |a| holder_email(a).present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) }
     @entries = accounts.map { |account| build_entry(account, moves.delete(key_of(account))) }
     @orphan_moves = moves.values
     @holders = build_holders
@@ -74,7 +80,7 @@ class PortfolioProjection
 
   # The name a holder key or place shows under.
   def label(key)
-    PLACE_LABELS[key] || holder(key)&.name || key.to_s.delete_prefix("hors:")
+    @place_labels[key] || holder(key)&.name || key.to_s.delete_prefix("hors:")
   end
 
   # Accounts in someone's portfolio, the reserve, dropped or terminated - everything but the still-unassigned ones.
@@ -117,8 +123,8 @@ class PortfolioProjection
 
   # Applies one bulk action to the accounts behind `keys` ("kind:bi_id"). action: "assign" (to `target`, a
   # holder key), "reserve", "drop", "terminate" or "revert" (back to what the BO says). Returns { done:, skipped: } counts.
-  def self.apply!(keys, action:, target: nil, by: nil)
-    new.apply!(keys, action: action, target: target, by: by)
+  def self.apply!(keys, action:, target: nil, by: nil, suivi: PortfolioSuivi.new("am"))
+    new(suivi: suivi).apply!(keys, action: action, target: target, by: by)
   end
 
   def apply!(keys, action:, target: nil, by: nil)
@@ -149,6 +155,10 @@ class PortfolioProjection
 
   private
 
+  def holder_email(account)
+    @suivi.email_of(account)
+  end
+
   def arr_of(entries)
     entries.sum { |e| e.account.arr.to_f }
   end
@@ -160,10 +170,11 @@ class PortfolioProjection
   end
 
   def bo_key_for(account)
-    return NONE if account.am_email.blank?
+    email = holder_email(account)
+    return NONE if email.blank?
 
-    user = @users_by_email[account.am_email]
-    user ? "user:#{user.id}" : "hors:#{account.am_email}"
+    user = @users_by_email[email]
+    user ? "user:#{user.id}" : "hors:#{email}"
   end
 
   def build_entry(account, move)
@@ -186,9 +197,9 @@ class PortfolioProjection
   # Whether the BO has caught up with a move since it was made: :applied (it now names the same AM), :conflict
   # (it changed to someone else), or :pending (still as it was - the change remains to be made in the BO).
   def status_of(move, account)
-    if move.action == "assign" && move.user && account.am_email == move.user.email.downcase
+    if move.action == "assign" && move.user && holder_email(account) == move.user.email.downcase
       :applied
-    elsif account.am_email != move.original_am_email
+    elsif holder_email(account) != move.original_am_email
       :conflict
     else
       :pending
@@ -201,7 +212,7 @@ class PortfolioProjection
     used = @entries.flat_map { |e| [ e.bo_key, e.key ] }.to_set
     people = @users.filter_map do |u|
       key = "user:#{u.id}"
-      next unless u.role.in?(User::PORTFOLIO_ROLES) || used.include?(key)
+      next unless u.role.in?(@suivi.portfolio_roles) || used.include?(key)
 
       Holder.new(key: key, name: u.name, role: u.role_label, limit: u.account_limit, user: u, departing: @departing_ids.include?(u.id))
     end
@@ -209,7 +220,7 @@ class PortfolioProjection
       Holder.new(key: "recruit:#{r.id}", name: r.name, role: r.role, limit: r.account_limit, recruit: r, departing: false)
     end
     hors = used.select { |k| k.start_with?("hors:") }.sort.map do |key|
-      name = @entries.find { |e| e.bo_key == key }&.account&.am_name || key.delete_prefix("hors:")
+      name = @entries.find { |e| e.bo_key == key }&.account&.then { |a| @suivi.name_of(a) } || key.delete_prefix("hors:")
       Holder.new(key: key, name: name, role: "Hors outil", limit: User::DEFAULT_ACCOUNT_LIMIT, departing: false)
     end
     teams = @teams.map do |t|
@@ -245,19 +256,19 @@ class PortfolioProjection
     else bo_default
     end
 
-    existing = Projection::Move.find_by(kind: account.kind, bi_id: account.bi_id)
+    existing = Projection::Move.find_by(suivi: @suivi.key, kind: account.kind, bi_id: account.bi_id)
     if wanted == bo_default
       existing&.destroy!
       return true
     end
 
-    move = existing || Projection::Move.new(kind: account.kind, bi_id: account.bi_id)
+    move = existing || Projection::Move.new(suivi: @suivi.key, kind: account.kind, bi_id: account.bi_id)
     move.assign_attributes(
       action: wanted.start_with?("user:", "recruit:", "team:") ? "assign" : wanted,
       user_id: wanted.start_with?("user:") ? wanted.delete_prefix("user:").to_i : nil,
       recruit_id: wanted.start_with?("recruit:") ? wanted.delete_prefix("recruit:").to_i : nil,
       team_id: wanted.start_with?("team:") ? wanted.delete_prefix("team:").to_i : nil,
-      original_am_email: account.am_email, created_by: by
+      original_am_email: holder_email(account), created_by: by
     )
     move.save!
     true

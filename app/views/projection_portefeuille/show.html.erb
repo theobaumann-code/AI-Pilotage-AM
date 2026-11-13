@@ -7,11 +7,11 @@
 
 <h1 class="section-title">Attribution portefeuille</h1>
 
-<%= render "attribution_portefeuille/view_switch", annee: @annee, current: "projection" %>
+<%= render "attribution_portefeuille/view_switch", annee: @annee, current: "projection", suivi: @suivi %>
 
 <p class="section-sub">
-  Brouillon de la campagne <%= @annee + 1 %> : il part de l'attribution du BO (données BI) et vous y posez vos hypothèses -
-  AM sortants, recrues fictives, comptes réattribués, retirés ou plus accompagnés. Rien n'est envoyé au BO et aucune autre page n'en dépend.
+  Brouillon de la campagne <%= @annee + 1 %> pour les portefeuilles <%= who %> : il part de l'attribution du BO (données BI) et vous y posez vos hypothèses -
+  <%= who %> sortants, recrues fictives, comptes réattribués, retirés ou plus accompagnés. Rien n'est envoyé au BO et aucune autre page n'en dépend.
   Les hypothèses suivent la synchronisation BI quotidienne (ARR, contrats) sans être perdues.
 </p>
 
@@ -35,9 +35,9 @@
       <% end %>
     </span>
     <span style="display:flex;gap:8px;flex-wrap:wrap;">
-      <%= link_to "Exporter le plan de mouvements", export_projection_portefeuille_path, class: "button", data: { turbo: false } %>
-      <%= button_to "Réinitialiser la projection", projection_portefeuille_path, method: :delete, class: "button ghost-danger",
-            form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Effacer tous les AM sortants, recrues et mouvements de la projection ?" } } %>
+      <%= link_to "Exporter le plan de mouvements", export_projection_portefeuille_path(suivi: @suivi), class: "button", data: { turbo: false } %>
+      <%= button_to "Réinitialiser la projection #{who}", projection_portefeuille_path(suivi: @suivi), method: :delete, class: "button ghost-danger",
+            form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Effacer tous les #{who} sortants, recrues, équipes et mouvements de la projection #{who} ?" } } %>
     </span>
   </div>
 

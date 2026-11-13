@@ -1,5 +1,5 @@
 # Pulls the BI's view of every account (company set, or user pro outside any set) - its "responsable AM" in the
-# BO, its ARR and the risks it is covered for - into bi_accounts, which "Attribution portefeuille" reads for the
+# BO and its CSM, its ARR and the risks it is covered for - into bi_accounts, which "Attribution portefeuille" reads for the
 # next campaign. A full replace each run: an account reassigned in the BO shows up under its new AM on the next
 # sync, one that lost its AM drops into "Comptes sans AM". The query itself lives in bi_portfolio_query.sql and
 # returns one row per account and contract; the ARR of a contract is its invoicing of the reference quarter when it
@@ -10,7 +10,7 @@ class BiPortfolioSync
   # TSA on health premiums, removed so that health ARR is net - the 2026 rate, the same as the upsell formula. Health
   # premiums, invoiced as well as estimated, include it; provident carries none.
   HEALTH_TSA_RATE = UpsellDeal::MUTUELLE_TAXE
-  ACCOUNT_COLUMNS = %w[kind name siren user_pros_count am_email am_name employees_count].freeze
+  ACCOUNT_COLUMNS = %w[kind name siren user_pros_count am_email am_name csm_email csm_name employees_count].freeze
 
   def self.sync!
     new.sync!
@@ -73,8 +73,10 @@ class BiPortfolioSync
   def record_for(rows, now, today)
     first = rows.first
     attrs = first.slice(*ACCOUNT_COLUMNS).symbolize_keys
-    attrs[:am_email] = attrs[:am_email].to_s.strip.downcase.presence
-    attrs[:am_name] = attrs[:am_name].to_s.strip.presence
+    %w[am csm].each do |suivi|
+      attrs[:"#{suivi}_email"] = attrs[:"#{suivi}_email"].to_s.strip.downcase.presence
+      attrs[:"#{suivi}_name"] = attrs[:"#{suivi}_name"].to_s.strip.presence
+    end
 
     # BI joins can repeat an identical contract row. Count it once without collapsing different estimates.
     contracts = rows.select { |row| row["account_contract_id"] }.uniq

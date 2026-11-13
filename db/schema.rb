@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_13_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -66,6 +66,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
     t.integer "contracts_count", default: 0, null: false
     t.integer "contracts_estimated", default: 0, null: false
     t.datetime "created_at", null: false
+    t.string "csm_email"
+    t.string "csm_name"
     t.integer "employees_count"
     t.boolean "has_prevoyance", default: false, null: false
     t.boolean "has_sante", default: false, null: false
@@ -78,6 +80,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
     t.datetime "updated_at", null: false
     t.integer "user_pros_count", default: 0, null: false
     t.index ["am_email"], name: "index_bi_accounts_on_am_email"
+    t.index ["csm_email"], name: "index_bi_accounts_on_csm_email"
     t.index ["kind", "bi_id"], name: "index_bi_accounts_on_kind_and_bi_id", unique: true
   end
 
@@ -185,9 +188,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
 
   create_table "projection_departures", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.string "suivi", default: "am", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
-    t.index ["user_id"], name: "index_projection_departures_on_user_id", unique: true
+    t.index ["suivi", "user_id"], name: "index_projection_departures_on_suivi_and_user_id", unique: true
+    t.index ["user_id"], name: "index_projection_departures_on_user_id"
   end
 
   create_table "projection_moves", force: :cascade do |t|
@@ -198,12 +203,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
     t.string "kind", null: false
     t.string "original_am_email"
     t.bigint "recruit_id"
+    t.string "suivi", default: "am", null: false
     t.bigint "team_id"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["created_by_id"], name: "index_projection_moves_on_created_by_id"
-    t.index ["kind", "bi_id"], name: "index_projection_moves_on_kind_and_bi_id", unique: true
     t.index ["recruit_id"], name: "index_projection_moves_on_recruit_id"
+    t.index ["suivi", "kind", "bi_id"], name: "index_projection_moves_on_suivi_and_kind_and_bi_id", unique: true
     t.index ["team_id"], name: "index_projection_moves_on_team_id"
     t.index ["user_id"], name: "index_projection_moves_on_user_id"
   end
@@ -212,14 +218,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
     t.datetime "created_at", null: false
     t.string "name", null: false
     t.string "role", null: false
+    t.string "suivi", default: "am", null: false
     t.datetime "updated_at", null: false
   end
 
   create_table "projection_teams", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.string "suivi", default: "am", null: false
     t.datetime "updated_at", null: false
-    t.index "lower((name)::text)", name: "index_projection_teams_on_lower_name", unique: true
+    t.index "suivi, lower((name)::text)", name: "index_projection_teams_on_suivi_and_lower_name", unique: true
   end
 
   create_table "risk_notes", force: :cascade do |t|

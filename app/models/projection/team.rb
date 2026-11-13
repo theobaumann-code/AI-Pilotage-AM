@@ -4,6 +4,9 @@
 class Projection::Team < ApplicationRecord
   has_many :moves, class_name: "Projection::Move", dependent: :delete_all
 
+  scope :for_suivi, ->(suivi) { where(suivi: suivi.to_s) }
+
   normalizes :name, with: ->(name) { name.to_s.strip }
-  validates :name, presence: true, uniqueness: { case_sensitive: false }
+  validates :suivi, inclusion: { in: PortfolioSuivi::KEYS }
+  validates :name, presence: true, uniqueness: { case_sensitive: false, scope: :suivi }
 end

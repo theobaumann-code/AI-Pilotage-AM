@@ -37,14 +37,17 @@ class User < ApplicationRecord
   validate :reader_owns_no_company, if: :read_only?
 
   # A lead's "poste" rides on rights that must match it: TL AM and Head of CSM = admin rights, TL Customer Care =
-  # plain user rights (neither admin, KAM nor lecteur). If the rights are changed so they no longer match (admin
+  # plain user rights (neither admin, KAM nor lecteur), CSM = lecteur rights (a CSM only signs in to consult, and is
+  # never anyone's AM: they are matched to the BO by e-mail for the CSM portfolios of "Attribution portefeuille").
+  # If the rights are changed so they no longer match (admin
   # taken away from a TL AM, a TL Customer Care promoted...), the poste is dropped rather than left lying.
   before_validation :align_poste_with_rights
 
   POSTE_TL_AM = "TL AM".freeze
   POSTE_TL_CSM = "TL Customer Care".freeze
   POSTE_HEAD_CSM = "Head of CSM".freeze
-  POSTES = [ POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM ].freeze
+  POSTE_CSM = "CSM".freeze
+  POSTES = [ POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
   ADMIN_POSTES = [ POSTE_TL_AM, POSTE_HEAD_CSM ].freeze
 
   # Maximum number of client accounts one person can carry, by role - an unlisted role (AM, admin...) gets the
@@ -53,11 +56,13 @@ class User < ApplicationRecord
   ACCOUNT_LIMITS = { kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4 }.freeze
 
   ROLE_LABELS = { admin: "Admin", kam: "KAM", reader: "Lecteur", am: "AM", tl_am: "TL AM", tl_csm: "TL Customer Care",
-                  head_csm: "Head of CSM" }.freeze
+                  head_csm: "Head of CSM", csm: "CSM" }.freeze
   # Roles that carry admin rights, as the "Équipe" selector labels them.
   ADMIN_ROLE_LABELS = [ "Admin", ROLE_LABELS[:tl_am], ROLE_LABELS[:head_csm] ].freeze
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
   PORTFOLIO_ROLES = [ :am, :kam, :tl_am, :tl_csm, :head_csm ].freeze
+  # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille").
+  CSM_PORTFOLIO_ROLES = [ :csm, :tl_csm, :head_csm ].freeze
 
   def active_for_authentication?
     super && active?
@@ -74,6 +79,7 @@ class User < ApplicationRecord
     return :head_csm if poste == POSTE_HEAD_CSM && admin?
     return :admin if admin?
     return :kam if kam?
+    return :csm if poste == POSTE_CSM && reader?
     return :reader if reader?
     return :tl_csm if poste == POSTE_TL_CSM
     :am
@@ -96,20 +102,20 @@ class User < ApplicationRecord
   # Virtual attribute so the create/edit forms can offer one "Équipe" selector (AM/KAM/Admin/TL AM/
   # TL Customer Care/Lecteur) instead of independent checkboxes - assignable like any other attribute
   # (user.update(role: "KAM")). "TL AM" and "Head of CSM" mean admin rights plus the poste; "TL Customer Care"
-  # plain user rights plus the poste. Any value other than the known labels is treated as "AM", the safe default.
+  # plain user rights plus the poste, "CSM" lecteur rights plus the poste. Any value other than the known labels is treated as "AM", the safe default.
   def role=(label)
     label = label.to_s
     self.admin = ADMIN_ROLE_LABELS.include?(label)
     self.kam = (label == "KAM")
-    self.reader = (label == "Lecteur")
+    self.reader = [ "Lecteur", ROLE_LABELS[:csm] ].include?(label)
     self.poste = { ROLE_LABELS[:tl_am] => POSTE_TL_AM, ROLE_LABELS[:tl_csm] => POSTE_TL_CSM,
-                   ROLE_LABELS[:head_csm] => POSTE_HEAD_CSM }[label]
+                   ROLE_LABELS[:head_csm] => POSTE_HEAD_CSM, ROLE_LABELS[:csm] => POSTE_CSM }[label]
   end
 
   # A "lecteur" can sign in and look at everything but change nothing - enforced server-side for every
   # non-GET request (see ApplicationController#block_read_only_users!), not just by hiding buttons.
   def read_only?
-    role == :reader
+    [ :reader, :csm ].include?(role)
   end
 
   # KAM has the same rights as admin everywhere in the app (see ApplicationController#require_admin! and
@@ -125,6 +131,7 @@ class User < ApplicationRecord
   def align_poste_with_rights
     self.poste = nil if ADMIN_POSTES.include?(poste) && !admin?
     self.poste = nil if poste == POSTE_TL_CSM && (admin? || kam? || reader?)
+    self.poste = nil if poste == POSTE_CSM && !reader?
     self.poste = nil unless POSTES.include?(poste)
   end
 

@@ -79,7 +79,7 @@ class ArrDealContext
         WHERE ic.id IN UNNEST(#{list(contract_ids)})
         QUALIFY ROW_NUMBER() OVER (PARTITION BY ic.id ORDER BY ic.updated_at DESC) = 1
       ),
-      affiliates AS (
+      contract_affiliates AS (
         SELECT h.internal_contract_id AS contract_id, COUNT(DISTINCT h.employee_id) AS affiliates
         FROM #{dataset}.health_mutual_affiliations h
         WHERE h.internal_contract_id IN UNNEST(#{list(contract_ids)})
@@ -106,7 +106,7 @@ class ArrDealContext
       SELECT 'contract' AS kind, c.id, CAST(NULL AS STRING) AS am_name, CAST(c.start_date AS STRING) AS start_date,
              IFNULL(af.affiliates, 0) AS affiliates
       FROM contracts c
-      LEFT JOIN (SELECT contract_id, SUM(affiliates) AS affiliates FROM affiliates GROUP BY 1) af ON af.contract_id = c.id
+      LEFT JOIN (SELECT ca.contract_id, SUM(ca.affiliates) AS affiliates FROM contract_affiliates ca GROUP BY 1) af ON af.contract_id = c.id
     SQL
   end
 

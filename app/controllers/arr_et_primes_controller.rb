@@ -12,9 +12,10 @@ class ArrEtPrimesController < ApplicationController
     banking_actor: ->(d) { d.banking_actor }, date_effet: ->(d) { d.date_effet },
     salaries_count: ->(d) { d.metric(:salaries_count) }, visible_employees: ->(d) { d.metric(:visible_employees) },
     primes: ->(d) { d.metric(:primes) }, commission_rate: ->(d) { d.metric(:commission_rate) }, arr: ->(d) { d.metric(:arr) },
-    factured_primes: ->(d) { d.metric(:factured_primes) }, factured_arr: ->(d) { d.metric(:factured_arr) },
-    source: ->(d) { d.source_info[:label] }
+    affiliation_rate: ->(d) { d.metric(:affiliation_rate) }, source: ->(d) { d.source_info[:label] }
   }.freeze
+  # How the date d'effet narrows the deals: between two dates, from one, up to one, or on one day (bounds included).
+  DATE_MODES = { "entre" => "Entre le", "apres" => "À partir du", "avant" => "Jusqu'au", "le" => "Le" }.freeze
 
   def show
     load_deals
@@ -36,13 +37,14 @@ class ArrEtPrimesController < ApplicationController
     basis = @arr.basis
     csv = CSV.generate(col_sep: ";") do |out|
       out << [ "Commercial", "Responsable AM", "Deal", "Group ID", "Type groupe", "Risques", "Assureur", "Date d'effet", "Salariés", "Visibles",
-               "Primes #{basis} retenues", "ARR #{basis} retenu", "Taux commission", "Primes #{basis} facturées", "ARR #{basis} facturé",
-               "Source", "Détails source", "Fiabilité du prix", "Taille échantillon", "Références de tarification",
+               "Primes #{basis} retenues", "ARR #{basis} retenu", "Taux commission", "Taux d'affiliation", "Taux d'affiliation santé",
+               "Taux d'affiliation prévoyance", "Source", "Détails source", "Fiabilité du prix", "Taille échantillon", "Références de tarification",
                "Groupes de référence (minimum)", "Version formule", "Calculé le", "Signature", "Backoffice" ]
       sorted_rows.each do |d|
         out << [ d.sales_name, d.am, d.name, d.group_id, d.group_type, d.types.join(" + "), d.banking_actor, d.date_effet,
                  d.salaries_count, d.visible_employees, (d.primes.round(2) unless d.unestimable?), (d.arr.round(2) unless d.unestimable?),
-                 (d.commission_rate.round(4) unless d.unestimable?), d.factured_primes.round(2), d.factured_arr.round(2),
+                 (d.commission_rate.round(4) unless d.unestimable?), d.affiliation_rate&.round(4), d.affiliation_rate("Santé")&.round(4),
+                 d.affiliation_rate("Prévoyance")&.round(4),
                  d.source_info[:label], d.source_details.join(" + "), (ArrEtPrimes::CONFIDENCE_LABELS[d.confidence] if d.confidence),
                  d.pricing_sample_size, d.pricing_references.join(" ; "), d.pricing_reference_groups, d.formula_versions.join(" + "),
                  d.calculated_at, d.signature_date, d.bo_url ]
@@ -73,11 +75,26 @@ class ArrEtPrimesController < ApplicationController
     nil
   end
 
+  # effet_mode picks which of effet_du / effet_au count; without it, the dates given say which (both: between). A mode
+  # with a single date takes whichever was given, so switching mode keeps the date already picked.
+  def load_dates
+    from = date_param(:effet_du)
+    to = date_param(:effet_au)
+    @date_mode = DATE_MODES.key?(params[:effet_mode]) ? params[:effet_mode] : (to && !from ? "avant" : (from && !to ? "apres" : "entre"))
+    @date_from, @date_to =
+      case @date_mode
+      when "apres" then [ from || to, nil ]
+      when "avant" then [ nil, to || from ]
+      when "le" then [ from || to, from || to ]
+      else [ from, to ]
+      end
+  end
+
   def load_deals
     @years = ArrEtPrimes.years
     @year = year_param
-    @date_from = date_param(:effet_du)
-    @date_to = date_param(:effet_au)
+    load_dates
+    @ams = Array(params[:am]).map(&:to_s).compact_blank
     @q = params[:q].to_s.strip
     @ranges = ArrEtPrimes::METRICS.to_h { |key, _| [ key, [ numeric_param(params["#{key}_min"]), numeric_param(params["#{key}_max"]) ] ] }
     unless AnalyticsClient.configured?
@@ -96,7 +113,9 @@ class ArrEtPrimesController < ApplicationController
     @arr = ArrEtPrimes.new(payload, year: @year, basis: params[:base], team: params[:equipe], date_from: @date_from,
                            date_to: @date_to, health_tsa_rate: (client.health_tsa_rate rescue nil), context: context)
     @all_rows = @arr.deals
-    @rows = ArrEtPrimes.filter_metrics(ArrEtPrimes.search(@all_rows, @q), @ranges)
+    @am_options = ArrEtPrimes.am_options(@all_rows)
+    @rows = ArrEtPrimes.filter_metrics(ArrEtPrimes.search(ArrEtPrimes.filter_ams(@all_rows, @ams), @q), @ranges)
+    @key_figures = ArrEtPrimes.key_figures(@rows)
     @reliability = ArrEtPrimes.reliability_breakdown(@rows)
   rescue AnalyticsClient::Error => error
     @error = error.message

@@ -81,14 +81,57 @@ class ArrEtPrimesTest < ActiveSupport::TestCase
     assert_equal [ "Groupe Alpha" ], ArrEtPrimes.filter_metrics(deals, arr: [ 1_000.0, nil ]).map(&:name)
     assert_equal [ "Groupe Alpha", "Jean TNS" ], ArrEtPrimes.filter_metrics(deals, commission_rate: [ 9.99, 10.01 ]).map(&:name)
 
-    totals = ArrEtPrimes.totals(deals)
     tns = 120 / 1.1532 # a TNS health contract is net of TSA too on the HT basis, as in Analytics
-    assert_equal 3, totals[:count]
-    assert_in_delta 1_500 + tns, totals[:arr], 0.01
-    assert_equal 1, totals[:mixed]
+    assert_in_delta 1_500 + tns, deals.sum(&:arr), 0.01
     breakdown = ArrEtPrimes.reliability_breakdown(deals).to_h
     assert_in_delta (1_500 * 0.4 + tns) / (1_500 + tns), breakdown["very_high"], 1e-9
     assert_in_delta 1_500 * 0.6 / (1_500 + tns), breakdown["high"], 1e-9
+  end
+
+  test "the taux d'affiliation is affiliés / visibles, per risk and in all; none for a TNS deal or without visibles" do
+    arr = build
+    alpha = deal(arr, "Groupe Alpha")
+    assert_in_delta 56.0 / 70, alpha.affiliation_rate("Santé"), 1e-9
+    assert_in_delta 5.0 / 10, alpha.affiliation_rate("Prévoyance"), 1e-9
+    assert_in_delta 61.0 / 80, alpha.affiliation_rate, 1e-9
+    assert_in_delta 76.25, alpha.metric(:affiliation_rate), 1e-9
+    assert_nil deal(arr, "Sans Prix").affiliation_rate, "no visible employee"
+    assert_nil deal(arr, "Jean TNS").affiliation_rate
+    assert_equal [ "Groupe Alpha" ], ArrEtPrimes.filter_metrics(arr.deals, affiliation_rate: [ 70.0, 80.0 ]).map(&:name)
+
+    without_context = ArrEtPrimes.new(ArrEtPrimesFixture.payload, year: 2026, health_tsa_rate: 0.1532)
+    assert_nil deal(without_context, "Groupe Alpha").affiliation_rate, "unknown when the BI could not be read"
+  end
+
+  test "filters by Responsable AM, Sans AM for the deals without one" do
+    deals = build.deals
+    assert_equal [ ArrEtPrimes::NO_AM, "Claire AM", "Paul AM" ], ArrEtPrimes.am_options(deals)
+    assert_equal [ "Groupe Alpha" ], ArrEtPrimes.filter_ams(deals, [ "Claire AM" ]).map(&:name)
+    assert_equal [ "Jean TNS" ], ArrEtPrimes.filter_ams(deals, [ ArrEtPrimes::NO_AM ]).map(&:name)
+    assert_equal [ "Sans Prix", "Jean TNS" ], ArrEtPrimes.filter_ams(deals, [ "Paul AM", ArrEtPrimes::NO_AM ]).map(&:name)
+    assert_equal 3, ArrEtPrimes.filter_ams(deals, []).size
+  end
+
+  test "key figures: big accounts without AM, accounts with one, average taux d'affiliation" do
+    make = ->(name, arr, ams, affiliation, type: "CompanyHealthMutualInternalContract", details: [ "fee" ]) do
+      ArrEtPrimes::Deal.new(group_name: name, arr: arr, am_names: ams, affiliation: affiliation, contract_type: type,
+                            source: "estimation", source_details: details)
+    end
+    deals = [
+      make.call("Gros sans AM", 8_000, [], { "Santé" => [ 9, 10 ] }),
+      make.call("Gros avec AM", 9_000, [ "Claire AM" ], { "Santé" => [ 1, 10 ], "Prévoyance" => [ 15, 20 ] }),
+      make.call("Petit sans AM", 4_000, [], {}),
+      make.call("Seuil", 5_000, [], {}),
+      make.call("Sans prix", 0, [], {}, details: [ "none" ]),
+      make.call("TNS", 6_000, [], {}, type: "CompanyTnsHealthMutualIndividualContract")
+    ]
+    figures = ArrEtPrimes.key_figures(deals)
+    assert_equal 1, figures[:big_without_am], "over 5 000€ only, TNS aside"
+    assert_equal 1, figures[:with_am]
+    assert_in_delta 10.0 / 20, figures[:affiliation]["Santé"], 1e-9
+    assert_in_delta 15.0 / 20, figures[:affiliation]["Prévoyance"], 1e-9
+    assert_in_delta 25.0 / 40, figures[:affiliation]["Total"], 1e-9
+    assert_nil ArrEtPrimes.key_figures([])[:affiliation]["Total"]
   end
 
   test "lists the collective contracts and their user pros for the BI context" do

@@ -3,10 +3,13 @@ require "digest"
 # What Analytics' "ARR et primes" rollup does not carry and "ARR et primes" here adds to it, read from the BI:
 #   - the date d'effet (start_date) of each collective contract;
 #   - the "Responsable AM" of each user pro's account, resolved as BiPortfolioSync does (bi_portfolio_query.sql): the
-#     company set's own responsable AM when the user pro sits in a set, otherwise the user pro's AM.
+#     company set's own responsable AM when the user pro sits in a set, otherwise the user pro's AM;
+#   - the employees affiliated today to each collective contract (health: validated affiliations, as BiArrEstimateSql
+#     counts them; provident: affiliation_status 5), for the "Taux d'affiliation" (affiliés / visibles).
 # TNS contracts are individual: their date d'effet is already the deal's date in Analytics, and they have no AM.
 class ArrDealContext
-  Result = Struct.new(:start_dates, :am_names, keyword_init: true)
+  Result = Struct.new(:start_dates, :am_names, :affiliates, keyword_init: true)
+  TODAY = "CURRENT_DATE('Europe/Paris')".freeze
   CACHE_TTL = 1.hour
 
   def initialize(client: nil, dataset: ENV.fetch("BI_BIGQUERY_DATASET", "BI_EU"), cache: Rails.cache)
@@ -19,20 +22,22 @@ class ArrDealContext
   def read(contract_ids:, user_pro_ids:)
     contract_ids = ids(contract_ids)
     user_pro_ids = ids(user_pro_ids)
-    return Result.new(start_dates: {}, am_names: {}) if contract_ids.empty? && user_pro_ids.empty?
+    return Result.new(start_dates: {}, am_names: {}, affiliates: {}) if contract_ids.empty? && user_pro_ids.empty?
 
-    key = [ "arr-deal-context-v1", Digest::SHA256.hexdigest([ contract_ids, user_pro_ids ].to_json) ]
+    key = [ "arr-deal-context-v2", Digest::SHA256.hexdigest([ contract_ids, user_pro_ids ].to_json) ]
     rows = @cache.fetch(key, expires_in: CACHE_TTL) { client.query(sql(contract_ids, user_pro_ids)) }
     start_dates = {}
     am_names = {}
+    affiliates = {}
     rows.each do |row|
       if row["kind"] == "contract"
         start_dates[row["id"].to_i] = row["start_date"].presence
+        affiliates[row["id"].to_i] = row["affiliates"].to_i
       else
         am_names[row["id"].to_i] = row["am_name"].presence
       end
     end
-    Result.new(start_dates: start_dates, am_names: am_names)
+    Result.new(start_dates: start_dates, am_names: am_names, affiliates: affiliates)
   end
 
   def sql(contract_ids, user_pro_ids)
@@ -73,15 +78,35 @@ class ArrDealContext
         FROM #{dataset}.internal_contracts ic
         WHERE ic.id IN UNNEST(#{list(contract_ids)})
         QUALIFY ROW_NUMBER() OVER (PARTITION BY ic.id ORDER BY ic.updated_at DESC) = 1
+      ),
+      affiliates AS (
+        SELECT h.internal_contract_id AS contract_id, COUNT(DISTINCT h.employee_id) AS affiliates
+        FROM #{dataset}.health_mutual_affiliations h
+        WHERE h.internal_contract_id IN UNNEST(#{list(contract_ids)})
+          AND h.ins_first_validated_date IS NOT NULL AND h.employee_id IS NOT NULL
+          AND COALESCE(h.start_date, h.affil_start_date, h.ins_first_validated_date) <= #{TODAY}
+          AND (COALESCE(h.end_date, h.affil_end_date) IS NULL OR COALESCE(h.end_date, h.affil_end_date) >= #{TODAY})
+        GROUP BY 1
+        UNION ALL
+        SELECT p.internal_contract_id AS contract_id, COUNT(DISTINCT p.employee_id) AS affiliates
+        FROM #{dataset}.provident_insurance_affiliations p
+        WHERE p.internal_contract_id IN UNNEST(#{list(contract_ids)})
+          AND p.affiliation_status = 5 AND p.employee_id IS NOT NULL
+          AND COALESCE(p.calc_start_date, p.start_date, p.entry_date) <= #{TODAY}
+          AND (COALESCE(p.calc_end_date, p.end_date) IS NULL OR COALESCE(p.calc_end_date, p.end_date) >= #{TODAY})
+        GROUP BY 1
       )
-      SELECT 'user_pro' AS kind, mb.user_pro_id AS id, a.name AS am_name, CAST(NULL AS STRING) AS start_date
+      SELECT 'user_pro' AS kind, mb.user_pro_id AS id, a.name AS am_name, CAST(NULL AS STRING) AS start_date,
+             CAST(NULL AS INT64) AS affiliates
       FROM members mb
       LEFT JOIN set_am s ON mb.kind = 'set' AND s.account_id = mb.account_id
       LEFT JOIN administrators a ON a.id = IF(mb.kind = 'set', s.am_id, mb.am_id)
       WHERE mb.user_pro_id IN UNNEST(#{list(user_pro_ids)})
       UNION ALL
-      SELECT 'contract' AS kind, c.id, CAST(NULL AS STRING) AS am_name, CAST(c.start_date AS STRING) AS start_date
+      SELECT 'contract' AS kind, c.id, CAST(NULL AS STRING) AS am_name, CAST(c.start_date AS STRING) AS start_date,
+             IFNULL(af.affiliates, 0) AS affiliates
       FROM contracts c
+      LEFT JOIN (SELECT contract_id, SUM(affiliates) AS affiliates FROM affiliates GROUP BY 1) af ON af.contract_id = c.id
     SQL
   end
 

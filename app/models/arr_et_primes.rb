@@ -21,9 +21,14 @@ class ArrEtPrimes
   # As Analytics' ArrDetailFilters: inclusive bounds in displayed units, the commission rate in percent.
   METRICS = [
     [ :salaries_count, "Salariés" ], [ :visible_employees, "Visibles" ], [ :primes, "Primes %{basis} retenues" ],
-    [ :commission_rate, "Taux de commission" ], [ :arr, "ARR %{basis} retenu" ], [ :factured_primes, "Primes %{basis} facturées" ],
-    [ :factured_arr, "ARR %{basis} facturé" ]
+    [ :commission_rate, "Taux de commission" ], [ :arr, "ARR %{basis} retenu" ], [ :affiliation_rate, "Taux d'affiliation" ]
   ].freeze
+  PERCENT_METRICS = %i[commission_rate affiliation_rate].freeze
+  # The AM filter's value for the deals nobody is Responsable AM of.
+  NO_AM = "Sans AM".freeze
+  RISKS = [ "Santé", "Prévoyance" ].freeze
+  # "Comptes > 5 000€ ARR sans AM" on the key figures.
+  BIG_ACCOUNT_ARR = 5_000
   RELIABILITY_NOTE = "Ce niveau qualifie la source du prix, pas l’effectif : tant que le recensement n’est pas complet, les affiliés " \
                      "restent projetés depuis les salariés visibles ou signés. Très élevée : prix observé sur le contrat (factures " \
                      "complètes, affiliations ou DSN propres). Élevée : tarifs du contrat, avec mix familial estimé si nécessaire ; " \
@@ -37,9 +42,17 @@ class ArrEtPrimes
                     :salaries_count, :visible_employees, :primes, :commission_rate, :arr, :factured_primes, :factured_arr,
                     :source, :source_details, :confidence, :confidence_shares, :pricing_references, :population_projections,
                     :pricing_sample_size, :pricing_reference_groups, :formula_versions, :calculated_at, :signature_date,
-                    :date_effet, :am_names, keyword_init: true) do
+                    :date_effet, :am_names, :affiliation, keyword_init: true) do
     def name
       group_name.presence || social_name
+    end
+
+    # Affiliés / visibles, of one risk ("Santé", "Prévoyance") or of all; nil without a visible employee to divide by.
+    # affiliation: { risk => [affiliates, visibles] }, summed over the deal's collective contracts.
+    def affiliation_rate(risk = nil)
+      pairs = risk ? [ affiliation.to_h[risk] ].compact : affiliation.to_h.values
+      visibles = pairs.sum(&:last)
+      visibles.positive? ? pairs.sum(&:first).to_f / visibles : nil
     end
 
     def am
@@ -70,6 +83,7 @@ class ArrEtPrimes
     # A metric as the numeric filters and the sort read it: nil when the deal has no price.
     def metric(key)
       return nil if %i[primes arr commission_rate].include?(key) && unestimable?
+      return affiliation_rate&.*(100) if key == :affiliation_rate
 
       key == :commission_rate ? commission_rate * 100 : public_send(key)
     end
@@ -128,6 +142,7 @@ class ArrEtPrimes
     rollup = payload["rollup"] || {}
     @start_dates = context&.start_dates || {}
     @am_names = context&.am_names || {}
+    @affiliates = context&.affiliates || {}
     contracts = Array(rollup["byContract"]).select { |c| names.include?(c["salesName"]) }
     @deals = build(Array(rollup["bySales"]).select { |s| names.include?(s["salesName"]) }, contracts)
   end
@@ -143,15 +158,33 @@ class ArrEtPrimes
     { contract_ids: collective.map { |c| c["contractId"] }, user_pro_ids: collective.map { |c| c["userProId"] || c["groupId"] } }
   end
 
-  # ---------- Totals (ArrByDealTable) ----------
+  # ---------- Key figures ----------
 
-  def self.totals(deals)
-    primes = deals.sum(&:primes)
-    arr = deals.sum(&:arr)
-    { count: deals.size, salaries: deals.sum(&:salaries_count), visibles: deals.sum(&:visible_employees), primes: primes, arr: arr,
-      factured_primes: deals.sum(&:factured_primes), factured_arr: deals.sum(&:factured_arr),
-      rate: primes.positive? ? arr / primes : 0.0, invoice: deals.count { |d| d.source == "invoice" },
-      estimation: deals.count { |d| d.source == "estimation" }, mixed: deals.count { |d| d.source == "mixed" } }
+  # The key figures above the table, for the deals shown: the accounts over BIG_ACCOUNT_ARR of retained ARR with no
+  # Responsable AM (TNS contracts, individual, never have one), the accounts with one, and the affiliation rate
+  # (affiliés / visibles, all deals pooled) per risk and in all.
+  def self.key_figures(deals)
+    collective = deals.reject(&:tns?)
+    pooled = ->(risk) do
+      pairs = deals.flat_map { |d| risk ? [ d.affiliation.to_h[risk] ].compact : d.affiliation.to_h.values }
+      visibles = pairs.sum(&:last)
+      visibles.positive? ? pairs.sum(&:first).to_f / visibles : nil
+    end
+    { big_without_am: collective.count { |d| d.am.nil? && !d.unestimable? && d.arr > BIG_ACCOUNT_ARR },
+      with_am: collective.count { |d| d.am.present? },
+      affiliation: RISKS.index_with { |risk| pooled.call(risk) }.merge("Total" => pooled.call(nil)) }
+  end
+
+  # The AM filter's choices: NO_AM, then every Responsable AM of the deals.
+  def self.am_options(deals)
+    [ NO_AM ] + deals.flat_map(&:am_names).uniq.sort_by { |name| search_key(name) }
+  end
+
+  # ams: names from am_options; a deal matches one of its AMs, or NO_AM when it has none.
+  def self.filter_ams(deals, ams)
+    return deals if ams.blank?
+
+    deals.select { |d| d.am_names.empty? ? ams.include?(NO_AM) : d.am_names.intersect?(ams) }
   end
 
   # Share of the retained ARR at each reliability level, most reliable first, like the pipe landing.
@@ -214,7 +247,7 @@ class ArrEtPrimes
       key = deal_key(contract["salesName"], contract)
       t = totals[key] ||= { primes: 0.0, arr: 0.0, factured_primes: 0.0, factured_arr: 0.0, contract_type: contract["contractType"].to_s,
                             types: Set.new, actors: Set.new, sources: Set.new, details: Set.new, salaries: {}, visibles: {},
-                            dates: [], ams: Set.new }
+                            dates: [], ams: Set.new, affiliation: {} }
       t[:primes] += c[:primes]
       t[:arr] += c[:arr]
       t[:factured_primes] += c[:factured_primes]
@@ -229,6 +262,7 @@ class ArrEtPrimes
       t[:dates] << date if date
       am = @am_names[user_pro.to_i] unless contract["contractType"].to_s.include?("Tns")
       t[:ams] << am if am
+      add_affiliation(t[:affiliation], contract)
     end
 
     sales.flat_map do |s|
@@ -251,10 +285,27 @@ class ArrEtPrimes
           pricing_reference_groups: deal["pricingReferenceGroups"].to_i, formula_versions: Array(deal["formulaVersions"]),
           calculated_at: deal["calculatedAt"],
           population_projections: Array(deal["populationProjections"]).map { |p| p.is_a?(Hash) ? p.deep_transform_keys { |k| k.to_s.underscore } : p },
-          signature_date: deal["proSignatureDate"], date_effet: t[:dates].min, am_names: t[:ams].to_a.sort
+          signature_date: deal["proSignatureDate"], date_effet: t[:dates].min, am_names: t[:ams].to_a.sort,
+          affiliation: t[:affiliation]
         )
       end
     end
+  end
+
+  # A collective contract's affiliates today (ArrDealContext) against its visible employees, under its risk. TNS
+  # contracts are individual, and a contract the BI was not read for, or without a visible employee, has no rate.
+  def add_affiliation(affiliation, contract)
+    type = contract["contractType"].to_s
+    return if type.include?("Tns")
+
+    visibles = contract["visibleEmployees"].to_i
+    affiliates = @affiliates[contract["contractId"].to_i]
+    return unless visibles.positive? && affiliates
+
+    risk = type.include?("HealthMutual") ? "Santé" : "Prévoyance"
+    pair = affiliation[risk] ||= [ 0, 0 ]
+    pair[0] += affiliates
+    pair[1] += visibles
   end
 
   # A collective contract's start_date from the BI; a TNS contract's is the date Analytics keeps for it.

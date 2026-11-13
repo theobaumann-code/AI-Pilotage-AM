@@ -49,6 +49,8 @@ module ArrEtPrimesFixture
 
   CONTEXT = ArrDealContext::Result.new(
     start_dates: { 1 => "2026-03-01", 2 => "2026-07-01", 3 => "2026-06-01", 5 => "2026-01-01" },
-    am_names: { 11 => "Claire AM", 12 => "Claire AM", 30 => "Paul AM", 99 => "Zoé AM" }
+    am_names: { 11 => "Claire AM", 12 => "Claire AM", 30 => "Paul AM", 99 => "Zoé AM" },
+    # Groupe Alpha: 56 of its 70 visibles affiliated in health (80%), 5 of its 10 in provident (50%).
+    affiliates: { 1 => 56, 2 => 5, 3 => 0, 5 => 1 }
   )
 end

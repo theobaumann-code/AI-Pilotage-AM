@@ -48,9 +48,55 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "01/03/2026"
     assert_select "a[href=?]", "https://www.sidecare.com/administration/company_sets/10", text: "Groupe Alpha"
     assert_select "a[href=?]", "https://www.sidecare.com/administration/contrats-individuels/77"
-    assert_select ".metric-card", 0, "no totals cards above the table"
     assert_no_match "Sources :", @response.body
+    assert_select "th", text: /Taux d'affiliation/
+    assert_select "th", { text: /factur/, count: 0 }, "no invoiced premiums or ARR columns"
+    assert_select "td", text: /76,3%/ # Groupe Alpha: 61 affiliés / 80 visibles
     assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
+  end
+
+  test "shows the key figures of the deals shown" do
+    sign_in @admin
+    get arr_et_primes_path(annee: 2026)
+    assert_select "#chiffres-cles .metric-card", 3
+    assert_select "#chiffres-cles .metric-card-title", text: /Comptes > 5 000€ ARR sans AM/
+    assert_select "#chiffres-cles .metric-card-title", text: "Comptes accompagnés"
+    figures = @controller.instance_variable_get(:@key_figures)
+    assert_equal 0, figures[:big_without_am]
+    assert_equal 2, figures[:with_am], "Groupe Alpha and Sans Prix"
+    assert_in_delta 0.8, figures[:affiliation]["Santé"], 1e-9
+    assert_select "#chiffres-cles .metric-col-value", text: "80%"
+
+    get arr_et_primes_path(annee: 2026, am: [ "Paul AM" ])
+    assert_equal 1, @controller.instance_variable_get(:@key_figures)[:with_am], "they follow the filters"
+  end
+
+  test "filters by Responsable AM, Sans AM included" do
+    sign_in @admin
+    get arr_et_primes_path(annee: 2026, am: [ "Sans AM" ])
+    assert_equal [ "Jean TNS" ], listed
+    assert_select "input[type=checkbox][name='am[]'][value='Sans AM'][checked]"
+    get arr_et_primes_path(annee: 2026, am: [ "Claire AM", "Sans AM" ])
+    assert_equal [ "Groupe Alpha", "Jean TNS" ], listed
+  end
+
+  test "the date d'effet can be after, before or on a date" do
+    sign_in @admin
+    get arr_et_primes_path(annee: 2026, effet_mode: "apres", effet_du: "2026-06-01")
+    assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
+    assert_select "select[name=effet_mode] option[selected][value=apres]"
+    assert_select "input[name=effet_au]", 0
+
+    get arr_et_primes_path(annee: 2026, effet_mode: "avant", effet_au: "2026-04-30")
+    assert_equal [ "Groupe Alpha", "Jean TNS" ], listed
+    assert_select "input[name=effet_du]", 0
+
+    get arr_et_primes_path(annee: 2026, effet_mode: "avant", effet_du: "2026-04-30")
+    assert_equal [ "Groupe Alpha", "Jean TNS" ], listed, "switching mode keeps the date picked"
+
+    get arr_et_primes_path(annee: 2026, effet_mode: "le", effet_du: "2026-06-01")
+    assert_equal [ "Sans Prix" ], listed
+    assert_match "Contrats prenant effet du 01/06/2026 au 01/06/2026", @response.body
   end
 
   test "filters by date d'effet, team, search and numeric bounds" do

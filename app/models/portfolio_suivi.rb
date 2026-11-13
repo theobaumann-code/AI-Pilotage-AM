@@ -26,6 +26,11 @@ class PortfolioSuivi
     key == "csm"
   end
 
+  # The other side: the CSMs beside the AMs, and the other way round.
+  def other
+    PortfolioSuivi.new(am? ? "csm" : "am")
+  end
+
   # "AM" / "CSM", as the page words the holder of a portfolio.
   def label
     key.upcase

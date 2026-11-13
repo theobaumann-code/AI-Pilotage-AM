@@ -46,9 +46,10 @@ class PortfolioProjection
 
   class Error < StandardError; end
 
-  attr_reader :entries, :holders, :orphan_moves, :suivi
+  attr_reader :entries, :holders, :orphan_moves, :suivi, :active_accounts
 
-  def initialize(suivi: PortfolioSuivi.new("am"))
+  # active_accounts: BiAccount.active, already loaded by another projection (the other suivi's), to read it once.
+  def initialize(suivi: PortfolioSuivi.new("am"), active_accounts: nil)
     @suivi = suivi
     @place_labels = PLACE_LABELS.merge(NONE => "Sans #{suivi.label}")
     @departing_ids = Projection::Departure.for_suivi(suivi).pluck(:user_id).to_set
@@ -59,7 +60,8 @@ class PortfolioProjection
     moves = Projection::Move.for_suivi(suivi).includes(:user).index_by(&:key)
 
     sans_am_ids = BiAccount.sans_holder(suivi).pluck(:id).to_set
-    accounts = BiAccount.active.to_a.select { |a| holder_email(a).present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) }
+    @active_accounts = active_accounts || BiAccount.active.to_a
+    accounts = @active_accounts.select { |a| holder_email(a).present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) }
     @entries = accounts.map { |account| build_entry(account, moves.delete(key_of(account))) }
     @orphan_moves = moves.values
     @holders = build_holders
@@ -81,6 +83,14 @@ class PortfolioProjection
   # The name a holder key or place shows under.
   def label(key)
     @place_labels[key] || holder(key)&.name || key.to_s.delete_prefix("hors:")
+  end
+
+  # Where an account stands in this projection, by its key ("kind:bi_id"): { bo:, projected: } labels, "Sans AM" (or
+  # "Sans CSM") for an account it doesn't track. What the other suivi's projection shows beside each account.
+  def labels_of(account_key)
+    @entries_by_account_key ||= @entries.index_by(&:account_key)
+    entry = @entries_by_account_key[account_key]
+    { bo: label(entry ? entry.bo_key : NONE), projected: label(entry ? entry.key : NONE) }
   end
 
   # Accounts in someone's portfolio, the reserve, dropped or terminated - everything but the still-unassigned ones.

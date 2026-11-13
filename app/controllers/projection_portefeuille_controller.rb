@@ -11,9 +11,9 @@ class ProjectionPortefeuilleController < ApplicationController
   before_action :set_suivi
 
   # Query params kept across a bulk action, so the page comes back with the same filters / sort / page.
-  KEPT_PARAMS = %w[suivi pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_modified pc_sm pc_sort pc_dir pc_page
-                   pc_size ps_q ps_risques_open ps_sm ps_sort ps_dir ps_page ps_size].freeze
-  KEPT_ARRAY_PARAMS = %i[pc_concerned pc_movements pc_owners pc_bo pc_risques ps_risques].freeze
+  KEPT_PARAMS = %w[suivi pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_others_open pc_modified pc_sm pc_sort pc_dir pc_page
+                   pc_size ps_q ps_risques_open ps_others_open ps_sm ps_sort ps_dir ps_page ps_size].freeze
+  KEPT_ARRAY_PARAMS = %i[pc_concerned pc_movements pc_owners pc_bo pc_risques pc_others ps_risques ps_others].freeze
 
   # The movements an account can show in "Comptes en projection" (see #movements for the whole list).
   NO_MOVEMENT = "Aucun mouvement".freeze
@@ -30,7 +30,7 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   def bulk
-    projection = PortfolioProjection.new(suivi: @suivi)
+    projection = @projection = PortfolioProjection.new(suivi: @suivi)
     keys = if params[:all_filtered] == "1"
       (params[:table] == "sans_am" ? filtered_sans_am(projection) : filtered_comptes(projection)).map(&:account_key)
     else
@@ -99,19 +99,31 @@ class ProjectionPortefeuilleController < ApplicationController
   # The "plan de mouvements": every account whose projected holder differs from the BO - what to enter in the BO
   # once the projection is decided.
   def export
-    projection = PortfolioProjection.new(suivi: @suivi)
+    projection = @projection = PortfolioProjection.new(suivi: @suivi)
     csv = CSV.generate(col_sep: ";") do |out|
-      out << [ "Compte", "Type", "SIREN", "#{who} dans le BO", "#{who} projeté", "Mouvement", "Statut", "ARR (€)", "Risque couvert" ]
+      out << [ "Compte", "Type", "SIREN", "#{who} dans le BO", "#{who} projeté", "Mouvement", "Statut", "ARR (€)", "Risque couvert",
+               "#{other_who} projeté" ]
       projection.tracked_entries.select(&:moved?).sort_by { |e| [ projection.label(e.bo_key), e.account.name.to_s ] }.each do |e|
         out << [ e.account.name, e.account.kind_label, e.account.siren, projection.label(e.bo_key), projection.label(e.key),
-                 movement_label(e), status_label(e), e.account.arr.to_f.round(2), e.account.risque ]
+                 movement_label(e), status_label(e), e.account.arr.to_f.round(2), e.account.risque, other_labels(e)[:projected] ]
       end
     end
     filename = "plan-mouvements-projection-#{"csm-" if @suivi.csm?}#{Date.current.iso8601}.csv"
     send_data "\xEF\xBB\xBF" + csv, filename: filename, type: "text/csv; charset=utf-8"
   end
 
-  helper_method :movement_label, :status_label, :who
+  helper_method :movement_label, :status_label, :who, :other_who, :other_labels
+
+  # The other side: "CSM" on the AM projection, "AM" on the CSM one.
+  def other_who
+    @suivi.other.label
+  end
+
+  # Who follows the account on the other side, in the BO and in that side's projection: { bo:, projected: } - so
+  # that an account can be given to someone knowing who already is its AM (or CSM).
+  def other_labels(entry)
+    other_projection.labels_of(entry.account_key)
+  end
 
   # "AM" or "CSM": who the projection's portfolios belong to, as the page words it.
   def who
@@ -154,6 +166,11 @@ class ProjectionPortefeuilleController < ApplicationController
   end
 
   private
+
+  # The other suivi's projection, built on the accounts this one already loaded.
+  def other_projection
+    @other_projection ||= PortfolioProjection.new(suivi: @suivi.other, active_accounts: @projection.active_accounts)
+  end
 
   def set_suivi
     @suivi = PortfolioSuivi.from_param(params[:suivi])
@@ -206,6 +223,7 @@ class ProjectionPortefeuilleController < ApplicationController
     @pc_modified = params[:pc_modified].present?
     @pc_sm = params[:pc_sm].present?
     @pc_risques = Array(params[:pc_risques]).reject(&:blank?)
+    @pc_others = Array(params[:pc_others]).reject(&:blank?)
   end
 
   def filtered_comptes(projection)
@@ -226,6 +244,7 @@ class ProjectionPortefeuilleController < ApplicationController
     rows = rows.select(&:moved?) if @pc_modified
     rows = rows.select { |e| e.account.has_sur_mesure_sante } if @pc_sm
     rows = rows.select { |e| @pc_risques.include?(e.account.risque) } if @pc_risques.present?
+    rows = rows.select { |e| @pc_others.include?(other_labels(e)[:projected]) } if @pc_others.present?
     rows
   end
 
@@ -237,6 +256,7 @@ class ProjectionPortefeuilleController < ApplicationController
     @pc_concerned_options = all.flat_map { |e| [ e.bo_key, e.key ] }.uniq
       .reject { |key| PortfolioProjection::PLACE_KEYS.include?(key) }.map { |key| @projection.label(key) }.uniq.sort
     @pc_movement_options = movements
+    @pc_other_options = all.map { |e| other_labels(e)[:projected] }.uniq.sort
     rows = filtered_comptes(@projection)
     @pc_total = { count: rows.size, arr: rows.sum { |e| e.account.arr.to_f } }
     @pc_pager = TablePager.new(rows, params: params.reverse_merge("pc_size" => 50), prefix: "pc",
@@ -244,6 +264,7 @@ class ProjectionPortefeuilleController < ApplicationController
         nom: ->(e) { TablePager.key(e.account.name) },
         am: ->(e) { TablePager.key(@projection.label(e.key)) },
         bo: ->(e) { TablePager.key(@projection.label(e.bo_key)) },
+        autre: ->(e) { TablePager.key(other_labels(e)[:projected]) },
         arr: ->(e) { TablePager.key(e.account.arr.to_f) }
       }, default_sort: :arr, default_dir: "desc")
     @targets = @projection.assignable_holders
@@ -253,19 +274,23 @@ class ProjectionPortefeuilleController < ApplicationController
     @ps_q = params[:ps_q].to_s.strip
     @ps_sm = params[:ps_sm].present?
     @ps_risques = Array(params[:ps_risques]).reject(&:blank?)
+    @ps_others = Array(params[:ps_others]).reject(&:blank?)
     rows = projection.sans_am_entries
     rows = rows.select { |e| e.account.name.to_s.downcase.include?(@ps_q.downcase) } if @ps_q.present?
     rows = rows.select { |e| e.account.has_sur_mesure_sante } if @ps_sm
     rows = rows.select { |e| @ps_risques.include?(e.account.risque) } if @ps_risques.present?
+    rows = rows.select { |e| @ps_others.include?(other_labels(e)[:projected]) } if @ps_others.present?
     rows
   end
 
   def load_sans_am
+    @ps_other_options = @projection.sans_am_entries.map { |e| other_labels(e)[:projected] }.uniq.sort
     rows = filtered_sans_am(@projection)
     @ps_total = { count: rows.size, arr: rows.sum { |e| e.account.arr.to_f } }
     @ps_pager = TablePager.new(rows, params: params.reverse_merge("ps_size" => 50), prefix: "ps",
       sort_procs: {
         nom: ->(e) { TablePager.key(e.account.name) },
+        autre: ->(e) { TablePager.key(other_labels(e)[:projected]) },
         arr: ->(e) { TablePager.key(e.account.arr.to_f) }
       }, default_sort: :arr, default_dir: "desc")
     @sans_am_targets = @projection.assignable_holders(recruits: false)

@@ -1,0 +1,7 @@
+<%# Who follows the account on the other side (its CSM on the AM projection, its AM on the CSM one): as that side's
+    projection has it, with the BO's when the projection changed it. %>
+<% labels = other_labels(entry) %>
+<td>
+  <%= labels[:projected] %>
+  <% if labels[:bo] != labels[:projected] %><br><small style="color:var(--text-muted);">BO : <%= labels[:bo] %></small><% end %>
+</td>

@@ -138,6 +138,29 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal "Claire", owner_of(@c1, "csm")
   end
 
+  test "each projection shows who follows the account on the other side, and filters on it" do
+    post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "assign", keys: [ key(@c2) ], target: "user:#{@david.id}", table: "comptes" }
+
+    get projection_portefeuille_path(suivi: "am")
+    rows = @controller.instance_variable_get(:@pc_pager).records.to_h { |e| [ e.account.id, @controller.other_labels(e) ] }
+    assert_equal({ bo: "Claire", projected: "Claire" }, rows[@c1.id])
+    assert_equal({ bo: "Claire", projected: "David" }, rows[@c2.id], "the CSM projection's move shows, BO beside it")
+    assert_match "BO : Claire", @response.body
+    assert_equal [ "Claire", "David", "Sans CSM" ], @controller.instance_variable_get(:@pc_other_options)
+
+    get projection_portefeuille_path(suivi: "am", pc_others: [ "David" ])
+    assert_equal [ @c2.id ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.id }
+
+    get projection_portefeuille_path(suivi: "csm", ps_others: [ "AM Csm" ])
+    assert_equal [ @free.id ], @controller.instance_variable_get(:@ps_pager).records.map { |e| e.account.id },
+                 "the account without CSM shows its AM, to give it to them"
+    assert_match "AM projeté", @response.body
+
+    get export_projection_portefeuille_path(suivi: "csm")
+    assert_match "AM projeté", @response.body.lines.first
+    assert_match(/;AM Csm\r?$/, @response.body.lines.second)
+  end
+
   test "the CSM plan de mouvements names CSMs" do
     post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "assign", keys: [ key(@free) ], target: "user:#{@claire.id}", table: "sans_am" }
     get export_projection_portefeuille_path(suivi: "csm")

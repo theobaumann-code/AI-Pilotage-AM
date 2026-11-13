@@ -23,8 +23,8 @@
   <% if @suivi.csm? %>
     <p class="section-sub">
       Portefeuilles des CSM : chaque compte avec son CSM dans le BO (le « CSM » du company set, celui de l'entreprise hors set),
-      compté à part des portefeuilles AM. Les AM et les managers sont aussi CSM de quelques comptes.
-      Plafond de comptes CSM par personne : <strong><%= User::CSM_ACCOUNT_LIMITS[:csm] %> pour un CSM, <%= User::CSM_DEFAULT_ACCOUNT_LIMIT %> pour un AM ou un KAM,
+      compté à part des portefeuilles AM. Les AM et les managers sont aussi CSM de quelques comptes, jamais les KAM.
+      Plafond de comptes CSM par personne : <strong><%= User::CSM_ACCOUNT_LIMITS[:csm] %> pour un CSM, <%= User::CSM_DEFAULT_ACCOUNT_LIMIT %> pour un AM,
       <%= User::CSM_ACCOUNT_LIMITS[:tl_am] %> pour un TL (AM ou Customer Care), <%= User::CSM_ACCOUNT_LIMITS[:head_csm] %> pour un Head of CSM</strong>.
       Un CSM est reconnu par son e-mail : créez-le dans Gestion des droits avec le rôle « CSM » (lecteur, hors campagne de renouvellement), sinon il apparaît « Hors outil ».
     </p>

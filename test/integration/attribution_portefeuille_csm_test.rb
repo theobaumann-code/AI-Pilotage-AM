@@ -73,18 +73,23 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_not am.key?("Claire"), "a CSM is not in the AM portfolios"
   end
 
-  test "CSM ceilings: 50 for a CSM, 20 for an AM or a KAM, 8 for a team lead, 4 for the Head of CSM" do
+  test "CSM ceilings: 50 for a CSM, 20 for an AM, 8 for a team lead, 4 for the Head of CSM; a KAM is never CSM" do
     csm = PortfolioSuivi.new("csm")
     tl_am = User.create!(email: "tlam-csm@sidecare.com", name: "TL AM Csm", active: true, role: "TL AM")
     tl_cc = User.create!(email: "tlcc-csm@sidecare.com", name: "TL CC Csm", active: true, role: "TL Customer Care")
     head = User.create!(email: "head-csm@sidecare.com", name: "Head Csm", active: true, role: "Head of CSM")
     kam = User.create!(email: "kam-csm@sidecare.com", name: "KAM Csm", active: true, role: "KAM")
-    assert_equal [ 50, 20, 20, 8, 8, 4 ], [ @claire, @am, kam, tl_am, tl_cc, head ].map { |u| csm.account_limit(u.role) }
+    assert_equal [ 50, 20, 0, 8, 8, 4 ], [ @claire, @am, kam, tl_am, tl_cc, head ].map { |u| csm.account_limit(u.role) }
     assert_equal [ 54, 35, 9, 24, 4 ], [ @am, kam, tl_am, tl_cc, head ].map(&:account_limit), "the AM side keeps its ceilings"
 
     rows = attribution_rows("csm")
     assert_equal [ 8, 4 ], [ rows["TL AM Csm"][:limit], rows["Head Csm"][:limit] ]
     assert_not rows.key?("Admin Csm"), "a plain admin is no CSM"
+    assert_not rows.key?("KAM Csm"), "a KAM is never CSM"
+
+    account(csm_email: "kam-csm@sidecare.com", arr: 1_000)
+    kam_row = attribution_rows("csm")["KAM Csm"]
+    assert_equal [ 1, 0, true ], kam_row.values_at(:comptes, :limit, :over), "a KAM the BO names as CSM shows up, over their ceiling"
     assert_equal({ "CSM" => 50, "AM" => 20, "TL AM" => 8 }, %w[CSM AM TL\ AM].to_h { |r| [ r, Projection::Recruit.new(suivi: "csm", role: r).account_limit ] })
   end
 

@@ -321,8 +321,9 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
   test "the new contracts' set-up is followed on a Kanban, step by step" do
     sign_in @am
     get resiliations_en_attente_path
-    assert_select ".kanban-column", count: 4
+    assert_select ".kanban-column", count: 5
     assert_select ".kanban-column[aria-label='Fichier Sales à créer'] .kanban-card", count: 1, text: /ACME/
+    assert_select ".kanban-column[aria-label='Fichier Sales créé'] .kanban-empty"
     assert_select ".kanban-card", { count: 1 }, "only the new contracts, not the produits to terminate"
 
     back = "http://www.example.com#{resiliations_en_attente_path(risques: [ "Mutuelle" ])}"

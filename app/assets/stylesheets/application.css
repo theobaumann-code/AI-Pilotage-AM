@@ -728,7 +728,7 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 .bi-sync-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--text-muted);margin:0 0 16px;}
 
 /* "Suivi des résiliations": the new contracts' set-up, one column per step. */
-.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;}
 .kanban-column{background:var(--cream-light);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-height:120px;}
 .kanban-column-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;font-weight:700;}
 .kanban-card{background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;font-size:13px;box-shadow:var(--shadow-sm);}
@@ -742,5 +742,6 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 .kanban-card[draggable="true"]{cursor:grab;}
 .kanban-card.is-dragging{opacity:.45;}
 .kanban-column.is-drop-target{border-color:var(--primary);background:var(--surface);}
+@media (max-width:1300px){.kanban{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media (max-width:1000px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:560px){.kanban{grid-template-columns:1fr;}}

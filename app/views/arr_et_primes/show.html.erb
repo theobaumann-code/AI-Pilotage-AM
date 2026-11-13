@@ -6,30 +6,65 @@
 <% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
 
 <h1 class="section-title">Suivi de l'onboarding</h1>
+<p class="section-sub">
+  Deals signés dans l'année, chiffres de SideCare Analytics (Performance › ARR et primes), relus toutes les 30 minutes au plus<%
+  if @closing.is_a?(Hash) && @closing.dig("current", "calculatedAt") %> - calcul du <%= l(Time.iso8601(@closing.dig("current", "calculatedAt")).in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %><% end %>.
+  Dates d'effet, Responsables AM et affiliés : BI SideCare.
+</p>
 
-<div class="bi-sync-bar">
-  <span>
-    <strong>Chiffres de SideCare Analytics</strong> - Performance › ARR et primes, détail par deal : les contrats signés dans l'année,
-    rattachés à leur commercial. Relus toutes les 30 minutes au plus.
-    <% if @closing.is_a?(Hash) && @closing.dig("current", "calculatedAt") %>
-      Calcul Analytics du <strong><%= l(Time.iso8601(@closing.dig("current", "calculatedAt")).in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %></strong>.
-    <% end %>
-    <br>Dates d'effet, Responsables AM et affiliés : BI SideCare (le Responsable AM du groupe, sinon celui de l'entreprise ;
-    taux d'affiliation = salariés affiliés à ce jour / salariés visibles).
-  </span>
-  <% if current_user.privileged? && @arr %>
-    <%= button_to "Relire Analytics", refresh_arr_et_primes_path(request.query_parameters), class: "button", form: { style: "display:inline;" },
+<% if current_user.privileged? && @arr %>
+  <div class="toolbar">
+    <div class="spacer"></div>
+    <%= button_to "Relire Analytics", refresh_arr_et_primes_path(request.query_parameters), class: "button",
           data: { turbo_submits_with: "Lecture…" } %>
+  </div>
+<% end %>
+
+<div class="toolbar onboarding-filters" style="margin-bottom:14px;">
+  <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" } do %>
+    <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "ap_page") %>
+    <label>Année
+      <%= select_tag :annee, options_for_select(@years, @year), onchange: "this.form.requestSubmit()", "aria-label": "Année de signature" %>
+    </label>
+    <% if @arr %>
+      <label>Équipe
+        <%= select_tag :equipe, options_for_select([ [ "Toutes", "" ] ] + @arr.teams, @arr.team), onchange: "this.form.requestSubmit()" %>
+      </label>
+      <%= render "shared/checklist_filter", param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM" %>
+    <% end %>
+    <div class="range-filter <%= "active" if @date_from || @date_to %>">
+      <span class="range-filter-label">Date d'effet</span>
+      <%= select_tag :effet_mode, options_for_select(ArrEtPrimesController::DATE_MODES.invert, @date_mode), id: nil,
+            "aria-label": "Comparaison de la date d'effet", onchange: "this.form.requestSubmit()" %>
+      <% unless @date_mode == "avant" %>
+        <%= date_field_tag :effet_du, @date_from, id: nil, "aria-label": @date_mode == "le" ? "Date d'effet le" : "Date d'effet à partir du",
+              onchange: "this.form.requestSubmit()" %>
+      <% end %>
+      <% if @date_mode == "entre" %><span aria-hidden="true">et le</span><% end %>
+      <% if @date_mode.in?(%w[entre avant]) %>
+        <%= date_field_tag :effet_au, @date_to, id: nil, "aria-label": "Date d'effet jusqu'au", onchange: "this.form.requestSubmit()" %>
+      <% end %>
+    </div>
   <% end %>
 </div>
 
 <% if @key_figures %>
-  <% rate = ->(v) { v.nil? ? "-" : pct.call(v) } %>
-  <div class="metrics-grid onboarding-key-figures" id="chiffres-cles" style="grid-template-columns:repeat(3, minmax(0, 1fr));margin-bottom:16px;">
+  <% money = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
+  <% rate = ->(v) { v.nil? ? "-" : "#{number_with_precision(v * 100, precision: 1)}%" } %>
+  <% kf = @key_figures %>
+  <div class="summary-cards metrics-grid summary-cards--three" id="chiffres-cles">
     <div class="metric-card">
-      <div class="metric-card-title">Comptes &gt; <%= eur.call(ArrEtPrimes::BIG_ACCOUNT_ARR) %> ARR sans AM</div>
-      <div class="metric-col-value" style="<%= "color:var(--red);" if @key_figures[:big_without_am].positive? %>"><%= number_with_delimiter(@key_figures[:big_without_am], delimiter: " ") %></div>
-      <small class="muted-count">ARR <%= @arr.basis %> retenu, hors contrats TNS</small>
+      <div class="metric-card-title">Comptes sans AM</div>
+      <div class="metric-pair">
+        <div class="metric-col">
+          <div class="metric-col-label">ARR &gt; <%= money.call(ArrEtPrimes::BIG_ACCOUNT_ARR) %></div>
+          <div class="metric-col-value"><%= kf[:big_without_am] %></div>
+        </div>
+        <div class="metric-col">
+          <div class="metric-col-label">ARR <%= @arr.basis %> concerné</div>
+          <div class="metric-col-value"><%= money.call(kf[:big_without_am_arr]) %></div>
+        </div>
+      </div>
     </div>
     <div class="metric-card">
       <div class="metric-card-title">Taux d'affiliation moyen</div>
@@ -37,16 +72,25 @@
         <% (ArrEtPrimes::RISKS + [ "Total" ]).each do |risk| %>
           <div class="metric-col">
             <div class="metric-col-label"><%= risk %></div>
-            <div class="metric-col-value"><%= rate.call(@key_figures[:affiliation][risk]) %></div>
+            <div class="metric-col-value"><%= rate.call(kf[:affiliation][risk]) %></div>
           </div>
         <% end %>
       </div>
-      <small class="muted-count">Affiliés / visibles, tous deals confondus</small>
     </div>
     <div class="metric-card">
       <div class="metric-card-title">Comptes accompagnés</div>
-      <div class="metric-col-value"><%= number_with_delimiter(@key_figures[:with_am], delimiter: " ") %></div>
-      <small class="muted-count">Deals avec un Responsable AM</small>
+      <div class="metric-pair">
+        <div class="metric-col">
+          <div class="metric-col-label">Avec un AM</div>
+          <div class="metric-col-value"><%= kf[:with_am] %></div>
+        </div>
+        <div class="metric-col">
+          <div class="metric-col-label">Part des comptes</div>
+          <div class="metric-col-value"><%= rate.call(kf[:accounts].positive? ? kf[:with_am].to_f / kf[:accounts] : nil) %>
+            <span class="metric-value-detail">(sur <%= kf[:accounts] %>)</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 <% end %>
@@ -56,33 +100,11 @@
     <h2>Détail par deal</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "q", "ap_page") %>
-        <label class="page-size-label">Année
-          <%= select_tag :annee, options_for_select(@years, @year), onchange: "this.form.requestSubmit()", "aria-label": "Année de signature" %>
-        </label>
+        <%= preserved_query_fields("base", "q", "ap_page") %>
         <% if @arr %>
-          <label class="page-size-label">Équipe
-            <%= select_tag :equipe, options_for_select([ [ "Toutes les équipes", "" ] ] + @arr.teams, @arr.team), onchange: "this.form.requestSubmit()" %>
-          </label>
           <label class="page-size-label" title="HT : hors TSA. TTC : TSA incluse.">Base
             <%= select_tag :base, options_for_select(ArrEtPrimes::BASES, @arr.basis), onchange: "this.form.requestSubmit()" %>
           </label>
-        <% end %>
-        <div class="range-filter <%= "active" if @date_from || @date_to %>">
-          <span class="range-filter-label">Date d'effet</span>
-          <%= select_tag :effet_mode, options_for_select(ArrEtPrimesController::DATE_MODES.invert, @date_mode), id: nil,
-                "aria-label": "Comparaison de la date d'effet", onchange: "this.form.requestSubmit()" %>
-          <% unless @date_mode == "avant" %>
-            <%= date_field_tag :effet_du, @date_from, id: nil, "aria-label": @date_mode == "le" ? "Date d'effet le" : "Date d'effet à partir du",
-                  onchange: "this.form.requestSubmit()" %>
-          <% end %>
-          <% if @date_mode == "entre" %><span aria-hidden="true">et le</span><% end %>
-          <% if @date_mode.in?(%w[entre avant]) %>
-            <%= date_field_tag :effet_au, @date_to, id: nil, "aria-label": "Date d'effet jusqu'au", onchange: "this.form.requestSubmit()" %>
-          <% end %>
-        </div>
-        <% if @arr %>
-          <%= render "shared/checklist_filter", param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM" %>
         <% end %>
         <%= live_search_field :q, @q, placeholder: "Filtrer (groupe, commercial, AM, risque, assureur, identifiant BO)…" %>
       <% end %>

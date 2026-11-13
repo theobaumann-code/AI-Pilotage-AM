@@ -58,14 +58,17 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
   test "shows the key figures of the deals shown" do
     sign_in @admin
     get arr_et_primes_path(annee: 2026)
-    assert_select "#chiffres-cles .metric-card", 3
-    assert_select "#chiffres-cles .metric-card-title", text: /Comptes > 5 000€ ARR sans AM/
+    assert_select ".summary-cards#chiffres-cles .metric-card", 3, "the Vue globale cards"
+    assert_select "#chiffres-cles .metric-card-title", text: "Comptes sans AM"
+    assert_select "#chiffres-cles .metric-col-label", text: /ARR > 5,000 €/
     assert_select "#chiffres-cles .metric-card-title", text: "Comptes accompagnés"
     figures = @controller.instance_variable_get(:@key_figures)
     assert_equal 0, figures[:big_without_am]
     assert_equal 2, figures[:with_am], "Groupe Alpha and Sans Prix"
+    assert_equal 2, figures[:accounts], "TNS aside"
     assert_in_delta 0.8, figures[:affiliation]["Santé"], 1e-9
-    assert_select "#chiffres-cles .metric-col-value", text: "80%"
+    assert_select "#chiffres-cles .metric-col-value", text: "80.0%"
+    assert_operator @response.body.index("onboarding-filters"), :<, @response.body.index("chiffres-cles"), "the filters come first"
 
     get arr_et_primes_path(annee: 2026, am: [ "Paul AM" ])
     assert_equal 1, @controller.instance_variable_get(:@key_figures)[:with_am], "they follow the filters"

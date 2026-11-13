@@ -475,6 +475,8 @@ input[type=checkbox]{accent-color:var(--primary);}
 .summary-block{margin:25px 0 28px;}
 .summary-cards{gap:14px;margin-bottom:28px;}
 .summary-cards:has(.metric-card){grid-template-columns:repeat(5,minmax(0,1fr));}
+/* Suivi de l'onboarding: three key-figure cards, one row on a wide screen (narrower ones keep the rules below). */
+@media (min-width:1200px){.summary-cards--three:has(.metric-card){grid-template-columns:repeat(3,minmax(0,1fr));}}
 .metric-card,.card{border:1px solid var(--border);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow-card);}
 .metric-card{position:relative;overflow:hidden;padding:20px 20px 16px;min-height:225px;}
 .metric-card-title{min-height:31px;font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--text-muted);}

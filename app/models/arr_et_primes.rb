@@ -170,7 +170,8 @@ class ArrEtPrimes
       visibles = pairs.sum(&:last)
       visibles.positive? ? pairs.sum(&:first).to_f / visibles : nil
     end
-    { big_without_am: collective.count { |d| d.am.nil? && !d.unestimable? && d.arr > BIG_ACCOUNT_ARR },
+    big = collective.select { |d| d.am.nil? && !d.unestimable? && d.arr > BIG_ACCOUNT_ARR }
+    { big_without_am: big.size, big_without_am_arr: big.sum(&:arr), accounts: collective.size,
       with_am: collective.count { |d| d.am.present? },
       affiliation: RISKS.index_with { |risk| pooled.call(risk) }.merge("Total" => pooled.call(nil)) }
   end

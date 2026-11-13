@@ -50,11 +50,12 @@ module BiArrEstimateSql
         FROM UNNEST([#{PMSS_MONTHLY.map { |year, monthly| "STRUCT(#{year} AS year, #{monthly} AS monthly)" }.join(", ")}])
       ),
       est_all_contracts AS (
+        -- Unlike Analytics, external affiliations are kept: they are part of the account (HelloWork, Nibelis...) and,
+        -- with no exploitable invoice, are estimated from their tariffs or DSN like any other contract.
         SELECT ic.*
         FROM #{dataset}.internal_contracts ic
         WHERE ic.contract_status = 'Actif'
           AND ic.type IN ('#{HEALTH}', '#{PROVIDENT}')
-          AND (ic.is_external_affiliation = false OR ic.is_external_affiliation IS NULL)
         QUALIFY ROW_NUMBER() OVER (PARTITION BY ic.id ORDER BY ic.updated_at DESC) = 1
       ),
       est_avg_commission_rates AS (

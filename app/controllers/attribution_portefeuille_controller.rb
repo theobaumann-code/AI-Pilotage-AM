@@ -31,11 +31,10 @@ class AttributionPortefeuilleController < ApplicationController
   end
 
   # Re-reads the BI right away instead of waiting for the scheduled sync - after a batch of reassignments in the BO.
+  # In the background: a sync takes minutes and hundreds of MB, far beyond what a web request can afford.
   def sync_bi
-    count = BiPortfolioSync.sync!
-    redirect_to attribution_portefeuille_path, notice: "Données BI synchronisées : #{count} comptes."
-  rescue BigQueryClient::QueryError => error
-    redirect_to attribution_portefeuille_path, alert: "Synchronisation BI impossible : #{error.message}"
+    BiPortfolioSyncJob.perform_later
+    redirect_to attribution_portefeuille_path, notice: "Synchronisation BI lancée : les données seront à jour d'ici quelques minutes."
   end
 
   # An account whose estimate departs legitimately from what is really invoiced: its ARR becomes the real invoicing

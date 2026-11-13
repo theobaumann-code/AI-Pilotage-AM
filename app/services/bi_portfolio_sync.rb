@@ -161,7 +161,7 @@ class BiPortfolioSync
                  pricing_sample_size: c[:invoice_affiliates], pricing_reference_groups: 0, population_projections: [])
   end
 
-  # An account contract the engine doesn't see (an external affiliation): nothing to value it with.
+  # An account contract the engine doesn't see: nothing to value it with.
   def unknown_contract(row)
     { contract_id: row["account_contract_id"], arr: nil, source: "estimation", source_detail: "none", confidence: "very_low",
       pricing_reference: nil, pricing_sample_size: 0, pricing_reference_groups: 0, months_invoiced: 0, population_projections: [] }

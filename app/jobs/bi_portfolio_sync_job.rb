@@ -3,6 +3,8 @@
 # from the page.
 class BiPortfolioSyncJob < ApplicationJob
   queue_as :default
+  # One at a time, whatever the schedule and the "Synchroniser maintenant" clicks: two at once would exhaust the memory.
+  limits_concurrency to: 1, key: "bi_portfolio_sync", duration: 15.minutes
 
   def perform
     count = BiPortfolioSync.sync!

@@ -106,11 +106,11 @@ class AttributionPortefeuilleBiTest < ActionDispatch::IntegrationTest
     assert_match "Client Brut", @response.body
   end
 
-  test "a manual sync reports BigQuery being unreachable instead of failing" do
+  test "a manual sync runs in the background and answers right away" do
     sign_in @admin
-    post sync_bi_attribution_portefeuille_path
+    assert_enqueued_with(job: BiPortfolioSyncJob) { post sync_bi_attribution_portefeuille_path }
     assert_redirected_to attribution_portefeuille_path
-    assert_match "Synchronisation BI impossible", flash[:alert]
+    assert_match "Synchronisation BI lancée", flash[:notice]
   end
 
   test "an admin forces an estimated account to its real invoicing, then restores the estimate" do

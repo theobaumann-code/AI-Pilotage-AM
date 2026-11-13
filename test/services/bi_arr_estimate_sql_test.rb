@@ -26,6 +26,12 @@ class BiArrEstimateSqlTest < ActiveSupport::TestCase
     assert_match "ic.operation_status IN (2, 3, 4, 7)", contracts
   end
 
+  test "external affiliations are valued like any other contract" do
+    contracts = @sql[/est_all_contracts AS \(.*?\n\s*\),/m]
+    assert_match "ic.contract_status = 'Actif'", contracts
+    assert_no_match(/is_external_affiliation/, contracts)
+  end
+
   test "invoices are read from January 1st of the ARR year, as in Analytics" do
     sql = BiArrEstimateSql.ctes("`p.d`", year: 2026)
     assert_match "i.end_date >= DATE '2026-01-01'", sql

@@ -14,26 +14,25 @@
   Dates d'effet, Responsables AM et affiliés : BI SideCare.
 </p>
 
-<% if current_user.privileged? && @arr %>
-  <div class="toolbar">
-    <div class="spacer"></div>
-    <%= button_to "Relire Analytics", refresh_arr_et_primes_path(request.query_parameters), class: "button",
-          data: { turbo_submits_with: "Lecture…" } %>
-  </div>
-<% end %>
-
-<div class="toolbar onboarding-filters" style="margin-bottom:14px;">
-  <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" } do %>
+<%# One panel: each filter has its caption above its control, every control the same height, and
+    "Relire Analytics" closes the panel instead of sitting alone on a row. %>
+<div class="filter-panel onboarding-filters">
+  <%= form_with url: arr_et_primes_path, method: :get, class: "filter-panel-form", data: { turbo_action: "replace" } do %>
     <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "ap_page",
           *ArrEtPrimes::PERCENT_METRICS.flat_map { |key| [ "#{key}_min", "#{key}_max" ] }) %>
-    <label>Année
+    <label class="filter-field">
+      <span class="filter-field-label">Année</span>
       <%= select_tag :annee, options_for_select(@years, @year), onchange: "this.form.requestSubmit()", "aria-label": "Année de signature" %>
     </label>
     <% if @arr %>
-      <label>Équipe
+      <label class="filter-field">
+        <span class="filter-field-label">Équipe</span>
         <%= select_tag :equipe, options_for_select([ [ "Toutes", "" ] ] + @arr.teams, @arr.team), onchange: "this.form.requestSubmit()" %>
       </label>
-      <%= render "shared/checklist_filter", param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM" %>
+      <div class="filter-field">
+        <span class="filter-field-label" aria-hidden="true">Responsable AM</span>
+        <%= render "shared/checklist_filter", param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM", empty_label: "Tous" %>
+      </div>
     <% end %>
     <div class="range-filter <%= "active" if @date_from || @date_to %>">
       <span class="range-filter-label">Date d'effet</span>
@@ -43,7 +42,7 @@
         <%= date_field_tag :effet_du, @date_from, id: nil, "aria-label": @date_mode == "le" ? "Date d'effet le" : "Date d'effet à partir du",
               onchange: "this.form.requestSubmit()" %>
       <% end %>
-      <% if @date_mode == "entre" %><span aria-hidden="true">et le</span><% end %>
+      <% if @date_mode == "entre" %><span class="range-filter-sep" aria-hidden="true">et le</span><% end %>
       <% if @date_mode.in?(%w[entre avant]) %>
         <%= date_field_tag :effet_au, @date_to, id: nil, "aria-label": "Date d'effet jusqu'au", onchange: "this.form.requestSubmit()" %>
       <% end %>
@@ -52,6 +51,12 @@
     <% ArrEtPrimes::METRICS.select { |key, _| key.in?(ArrEtPrimes::PERCENT_METRICS) }.each do |key, label| %>
       <% min, max = @ranges[key] %>
       <%= render "shared/range_filter", min_name: "#{key}_min", max_name: "#{key}_max", min: min, max: max, legend: "#{label} (%)" %>
+    <% end %>
+  <% end %>
+  <% if current_user.privileged? && @arr %>
+    <%= button_to refresh_arr_et_primes_path(request.query_parameters), class: "button filter-panel-action",
+          form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
+      <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Relire Analytics
     <% end %>
   <% end %>
 </div>

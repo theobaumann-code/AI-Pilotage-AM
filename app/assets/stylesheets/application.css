@@ -477,6 +477,37 @@ input[type=checkbox]{accent-color:var(--primary);}
 .summary-cards:has(.metric-card){grid-template-columns:repeat(5,minmax(0,1fr));}
 /* Suivi de l'onboarding: three key-figure cards, one row on a wide screen (narrower ones keep the rules below). */
 @media (min-width:1200px){.summary-cards--three:has(.metric-card){grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+/* Filter panel (Suivi de l'onboarding): one white card, each filter a small caption above its control, every
+   control the same height and radius so the row reads as one line. The shared range and checklist filters
+   lose their pill look inside it; a set filter shows by its caption turning orange and its fields tinted. */
+.filter-panel{--filter-caption:17.5px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px 24px;
+  padding:16px 20px 18px;margin-bottom:24px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);}
+.filter-panel-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 22px;min-width:0;}
+.filter-panel .filter-field{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin:0;}
+.filter-panel .filter-field-label,.filter-panel .range-filter-label{display:block;font-size:10.5px;font-weight:800;line-height:1;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted);white-space:nowrap;}
+.filter-panel select{min-width:104px;padding:8px 10px;}
+.filter-panel input[type=date]{min-height:var(--control-height);padding:7px 10px;border:1px solid var(--border-strong);border-radius:9px;
+  background:#fff;color:var(--text);font:inherit;font-size:13px;}
+.filter-panel input[type=date]:hover{border-color:#cfcfcf;}
+.filter-panel input[type=date]:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--hover-tint);}
+.filter-panel .checklist-filter{display:flex;}
+.filter-panel .checklist-filter-toggle{width:100%;min-width:170px;max-width:240px;justify-content:space-between;gap:10px;
+  padding:8px 12px;border-radius:9px;color:var(--text);font-size:13px;font-weight:500;}
+.filter-panel .checklist-filter-toggle.active{font-weight:700;}
+/* The caption sits above the fields without widening the group: a long caption overhangs, the fields set the width. */
+.filter-panel .range-filter{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-height:0;margin-top:var(--filter-caption);
+  padding:0;border:0;border-radius:0;background:none;color:var(--text-muted);font-size:12px;font-weight:600;}
+.filter-panel .range-filter .range-filter-label{position:absolute;left:0;bottom:calc(100% + 7px);}
+.filter-panel .range-filter input[type=number]{width:78px;height:auto;min-height:var(--control-height);padding:8px 10px;font-size:13px;}
+.filter-panel .range-filter select{min-width:0;}
+.filter-panel .range-filter.active .range-filter-label,.filter-panel .filter-field:has(.checklist-filter-toggle.active) .filter-field-label{color:var(--primary-dark);}
+.filter-panel .range-filter.active input,.filter-panel .range-filter.active select{border-color:#ffd3c1;background:var(--cream-light);}
+.filter-panel-action-form{margin:var(--filter-caption) 0 0;}
+@media (max-width:760px){.filter-panel{grid-template-columns:1fr;}}
+.filter-panel-action{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
+.filter-panel-action i{font-size:12px;color:var(--primary-dark);}
 .metric-card,.card{border:1px solid var(--border);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow-card);}
 .metric-card{position:relative;overflow:hidden;padding:20px 20px 16px;min-height:225px;}
 .metric-card-title{min-height:31px;font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--text-muted);}

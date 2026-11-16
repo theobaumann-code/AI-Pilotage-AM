@@ -7,11 +7,19 @@
     falls back to "open when something's selected" so the very first checkbox click doesn't require an
     extra click to see the panel open. %>
 <%# open_param: a second copy of the same filter elsewhere on the page keeps its own open state. %>
+<%# empty_label: when the legend is already written above the filter, the toggle names the choice instead -
+    the empty_label ("Tous"), the one value checked, or "3 sélectionnés". %>
 <% open_param = local_assigns[:open_param] || "#{param_name}_open" %>
+<% empty_label = local_assigns[:empty_label] %>
+<% toggle_label = if empty_label
+     selected.empty? ? empty_label : (selected.size == 1 ? selected.first : "#{selected.size} sélectionnés")
+   else
+     selected.any? ? "#{legend} (#{selected.size})" : legend
+   end %>
 <% is_open = params.key?(open_param) ? params[open_param] == "1" : selected.any? %>
 <details class="checklist-filter" <%= "open" if is_open %>>
-  <summary class="checklist-filter-toggle <%= "active" if selected.any? %>">
-    <span class="checklist-filter-label"><%= selected.any? ? "#{legend} (#{selected.size})" : legend %></span>
+  <summary class="checklist-filter-toggle <%= "active" if selected.any? %>" <%= tag.attributes("aria-label": "#{legend} : #{toggle_label}") if empty_label %>>
+    <span class="checklist-filter-label"><%= toggle_label %></span>
     <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
   </summary>
   <div class="checklist-filter-panel">

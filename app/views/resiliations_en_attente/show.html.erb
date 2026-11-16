@@ -60,7 +60,8 @@
     <% end %>
   </div>
   <p class="section-sub">
-    Produits au statut « Nouveau contrat », de la création du fichier Sales à l'onboarding du contrat. Les filtres
+    Une carte par entreprise ayant au moins un produit au statut « Nouveau contrat », de la création du fichier Sales
+    à l'onboarding du contrat ; la carte liste ces produits et change d'étape d'un bloc. Les filtres
     Équipe et AM s'appliquent au Kanban et au tableau ci-dessous ; la recherche et le filtre Risque du tableau
     s'appliquent aussi ici.
     <% unless current_user.read_only? %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
@@ -71,25 +72,31 @@
       <section class="kanban-column" aria-label="<%= step %>" data-kanban-target="column" data-step="<%= step %>">
         <h3 class="kanban-column-title"><span><%= step %></span><span class="badge reader" data-kanban-count><%= cards.size %></span></h3>
         <div class="kanban-cards">
-          <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun contrat</div>
-          <% cards.each do |r| %>
-            <% d = r[:deal]; o = r[:onboarding] %>
-            <div class="kanban-card" <% unless current_user.read_only? %>draggable="true" data-deal-id="<%= d.id %>"<% end %>>
+          <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucune entreprise</div>
+          <% cards.each do |c| %>
+            <% company = c[:company]; o = c[:onboarding] %>
+            <div class="kanban-card" <% unless current_user.read_only? %>draggable="true" data-company-id="<%= company.id %>"<% end %>>
               <% if @every_am %>
-                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= d.effective_user.name %></div>
+                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= company.user.name %></div>
               <% end %>
-              <strong><%= d.company.name %></strong>
-              <%# The produit being renewed comes first, its collège and insurer below. %>
-              <div class="kanban-card-produit"><%= d.produit %></div>
-              <small><%= [ d.college, d.assureur ].compact_blank.join(" · ") %></small>
+              <strong><%= company.name %></strong>
+              <%# Each produit renewed as a new contract, its collège and insurer beside it. %>
+              <ul class="kanban-card-produits">
+                <% c[:produits].sort_by { |d| [ TablePager.key(d.produit), TablePager.key(d.college) ] }.each do |d| %>
+                  <li>
+                    <span class="kanban-card-produit"><%= d.produit %></span>
+                    <small><%= [ d.college, d.assureur ].compact_blank.join(" · ") %></small>
+                  </li>
+                <% end %>
+              </ul>
               <% if o %>
                 <small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
               <% end %>
               <% unless current_user.read_only? %>
                 <%= form_with url: onboarding_step_resiliations_en_attente_path do %>
-                  <%= hidden_field_tag :deal_id, d.id, id: nil %>
+                  <%= hidden_field_tag :company_id, company.id, id: nil %>
                   <%= select_tag :step, options_for_select(NewContractOnboarding::STEPS, step), id: nil,
-                        aria: { label: "Étape de #{d.company.name} - #{d.produit} #{d.college}" }, onchange: "this.form.requestSubmit()" %>
+                        aria: { label: "Étape de #{company.name}" }, onchange: "this.form.requestSubmit()" %>
                 <% end %>
               <% end %>
             </div>

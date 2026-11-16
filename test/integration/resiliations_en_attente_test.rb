@@ -299,9 +299,9 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_select ".checklist-filter-label", text: /Équipe/, count: 0
     assert_select ".kanban-card", text: /Autre Client/, count: 0
 
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: theirs.id, step: "Contrat onboardé" }
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: theirs.company_id, step: "Contrat onboardé" }
     assert_equal "Élément introuvable.", flash[:alert]
-    assert_not NewContractOnboarding.exists?(deal_id: theirs.id)
+    assert_not NewContractOnboarding.exists?(company_id: theirs.company_id)
     post exclude_resiliations_en_attente_path, params: { deal_id: theirs.id }
     assert_not TerminationExclusion.exists?(deal_id: theirs.id)
 
@@ -318,46 +318,60 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the new contracts' set-up is followed on a Kanban, step by step" do
+  test "the new contracts' set-up is followed on a Kanban, one card per company" do
+    acme = @nouveau.company
+    second = deal(acme, "Prévoyance", "Non cadre", statut_renouvellement: "Nouveau contrat")
     sign_in @am
     get resiliations_en_attente_path
     assert_select ".kanban-column", count: 5
     assert_select ".kanban-column[aria-label='Fichier Sales à créer'] .kanban-card", count: 1, text: /ACME/
     assert_select ".kanban-column[aria-label='Fichier Sales créé'] .kanban-empty"
-    assert_select ".kanban-card", { count: 1 }, "only the new contracts, not the produits to terminate"
+    assert_select ".kanban-card", { count: 1 }, "one card for the company's two new contracts, none for its produit to terminate"
+    assert_select ".kanban-card .kanban-card-produit", count: 2
+    assert_select ".kanban-card li", text: /Mutuelle\s+Non cadre · AXA/
+    assert_select ".kanban-card li", text: /Prévoyance\s+Non cadre · AXA/
 
     back = "http://www.example.com#{resiliations_en_attente_path(risques: [ "Mutuelle" ])}"
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Signature en attente" },
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Signature en attente" },
       headers: { "HTTP_REFERER" => back }
     assert_redirected_to back
-    assert_equal [ "Signature en attente", @am ], NewContractOnboarding.find_by!(deal: @nouveau).then { |o| [ o.step, o.user ] }
+    assert_equal [ "Signature en attente", @am ], NewContractOnboarding.find_by!(company: acme).then { |o| [ o.step, o.user ] }
     get resiliations_en_attente_path
     assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card", count: 1
     assert_select ".kanban-column[aria-label='Fichier Sales à créer'] .kanban-empty"
 
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Perdu" }
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Perdu" }
     assert flash[:alert].present?
-    assert_equal "Signature en attente", NewContractOnboarding.find_by!(deal: @nouveau).step
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @flagged.id, step: "Contrat onboardé" }
-    assert_equal "Ce produit n'est pas un nouveau contrat.", flash[:alert]
+    assert_equal "Signature en attente", NewContractOnboarding.find_by!(company: acme).step
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: @without.company_id, step: "Contrat onboardé" }
+    assert_equal "Cette entreprise n'a aucun nouveau contrat.", flash[:alert]
+    assert_not NewContractOnboarding.exists?(company_id: @without.company_id)
 
+    # The risk filter applies to the Kanban: the card stays while one of its new contracts does, with that one only.
     get resiliations_en_attente_path, params: { risques: [ "Prévoyance" ] }
-    assert_select ".kanban-card", { count: 0 }, "the risk filter applies to the Kanban"
+    assert_select ".kanban-card", count: 1
+    assert_select ".kanban-card .kanban-card-produit", count: 1, text: "Prévoyance"
+
+    # A company with no new contract left drops off the Kanban.
+    [ @nouveau, second ].each { |d| d.update!(statut_renouvellement: "En cours") }
+    get resiliations_en_attente_path
+    assert_select ".kanban-card", count: 0
+    [ @nouveau, second ].each { |d| d.update!(statut_renouvellement: "Nouveau contrat") }
 
     sign_in @admin
     get resiliations_en_attente_path
     assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card .kanban-card-am", text: /Am Suivi/
-    assert_select ".kanban-card .kanban-card-produit", text: "Mutuelle"
     assert_select ".kanban", { text: /Envoyée par l'assuré/, count: 0 }, "no termination status on the cards"
-    assert_select ".kanban[data-controller='kanban'] .kanban-card[draggable='true'][data-deal-id='#{@nouveau.id}']"
+    assert_select ".kanban[data-controller='kanban'] .kanban-card[draggable='true'][data-company-id='#{acme.id}']"
 
     # A card dropped on another column is saved in JSON, the page staying where it is.
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Nouveau contrat signé" }, as: :json
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Nouveau contrat signé" }, as: :json
     assert_response :no_content
-    assert_equal [ "Nouveau contrat signé", @admin ], NewContractOnboarding.find_by!(deal: @nouveau).then { |o| [ o.step, o.user ] }
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Perdu" }, as: :json
+    assert_equal [ "Nouveau contrat signé", @admin ], NewContractOnboarding.find_by!(company: acme).then { |o| [ o.step, o.user ] }
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Perdu" }, as: :json
     assert_response :unprocessable_entity
-    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(deal: @nouveau).step
+    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(company: acme).step
+    assert_equal 1, NewContractOnboarding.count, "one step for the whole company"
 
     # The Kanban has the table's Équipe and AM filters at hand, each copy with its own open state.
     other_am = User.create!(email: "am-kanban@example.com", name: "Am Kanban", active: true)
@@ -381,8 +395,8 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_select ".kanban-card select", count: 0
     assert_select ".kanban-card[draggable]", count: 0
     assert_select "[data-controller='kanban']", count: 0
-    post onboarding_step_resiliations_en_attente_path, params: { deal_id: @nouveau.id, step: "Contrat onboardé" }
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Contrat onboardé" }
     assert_match "lecture seule", flash[:alert]
-    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(deal: @nouveau).step
+    assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(company: acme).step
   end
 end

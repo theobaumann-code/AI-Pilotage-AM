@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// "Suivi des résiliations": a new contract's card dropped on another column moves to that step. The card moves at
+// "Démarches de renouvellement": a company's new-contracts card dropped on another column moves to that step. The card moves at
 // once and the step is saved in JSON (the page keeps its place); if the server refuses, it goes back where it was.
 export default class extends Controller {
   static targets = ["column"]
@@ -31,7 +31,7 @@ export default class extends Controller {
     this.dragged = card
     card.classList.add("is-dragging")
     event.dataTransfer.effectAllowed = "move"
-    event.dataTransfer.setData("text/plain", card.dataset.dealId)
+    event.dataTransfer.setData("text/plain", card.dataset.companyId)
   }
 
   dragEnd = () => {

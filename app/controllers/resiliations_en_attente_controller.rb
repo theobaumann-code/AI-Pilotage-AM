@@ -9,8 +9,8 @@
 # SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh and exclusions.
 # A produit set aside by hand (TerminationExclusion: its letter sits on another BO company, say) stays listed as
 # excluded, out of the letter counts, until it is reinstated.
-# Each "Nouveau contrat" also has its set-up followed on a Kanban (NewContractOnboarding), from the sales file to the
-# onboarding, moved by its AM or a manager.
+# Each company with a "Nouveau contrat" also has its set-up followed on a Kanban (NewContractOnboarding), one card per
+# company from the sales file to the onboarding, moved by its AM or a manager.
 class ResiliationsEnAttenteController < ApplicationController
   NONE = "Aucune résiliation 2026 en cours".freeze
   LETTER_MISSING = "Lettre attendue manquante".freeze
@@ -24,7 +24,7 @@ class ResiliationsEnAttenteController < ApplicationController
   TYPE_UPSELL = "Upsell".freeze
 
   before_action :require_strict_admin!, only: :sync
-  before_action :set_followed_deal, only: [ :exclude, :reinstate, :onboarding_step ]
+  before_action :set_followed_deal, only: [ :exclude, :reinstate ]
 
   def show
     @last_synced_at = AppSetting.instance.pending_terminations_synced_at || BiPendingTermination.last_synced_at
@@ -71,12 +71,14 @@ class ResiliationsEnAttenteController < ApplicationController
     rows = rows.select { |r| @ams.include?(r[:deal].effective_user.name) } if @ams.present?
     rows = rows.select { |r| @types.include?(type(r)) } if @types.present?
     rows = rows.select { |r| @risques.include?(r[:deal].produit) } if @risques.present?
-    # The Kanban keeps the search, team, AM and risk filters; the others are about the letter.
-    steps = NewContractOnboarding.where(deal_id: deals.map(&:id)).index_by(&:deal_id)
-    @onboarding = rows.select { |r| new_contract?(r[:deal]) }
-      .map { |r| r.merge(onboarding: steps[r[:deal].id]) }
-      .sort_by { |r| TablePager.key(r[:deal].company.name) }
-      .group_by { |r| r[:onboarding]&.step || NewContractOnboarding::STEPS.first }
+    # The Kanban keeps the search, team, AM and risk filters; the others are about the letter. One card per company
+    # with at least one "Nouveau contrat" left by those filters, listing them.
+    new_contracts = rows.map { |r| r[:deal] }.select { |d| new_contract?(d) }.group_by(&:company)
+    steps = NewContractOnboarding.includes(:user).where(company_id: new_contracts.keys.map(&:id)).index_by(&:company_id)
+    @onboarding = new_contracts
+      .map { |company, produits| { company: company, produits: produits, onboarding: steps[company.id] } }
+      .sort_by { |c| TablePager.key(c[:company].name) }
+      .group_by { |c| c[:onboarding]&.step || NewContractOnboarding::STEPS.first }
     rows = rows.select { |r| @statuts.include?(statut(r)) } if @statuts.present?
     rows = rows.select { |r| @lettres.include?(lettre(r)) } if @lettres.present?
     @total = totals(rows)
@@ -130,20 +132,24 @@ class ResiliationsEnAttenteController < ApplicationController
     redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} réintégré au suivi."
   end
 
-  # Moves a new contract to another step of its set-up.
+  # Moves a company's new contracts to another step of their set-up.
   def onboarding_step
-    unless new_contract?(@deal)
-      return redirect_back_or_to(resiliations_en_attente_path, alert: "Ce produit n'est pas un nouveau contrat.")
+    company = Company.find_by(id: params[:company_id])
+    # A produit's AM is always its company's: an AM only moves their own companies.
+    unless company && (sees_every_am? || company.user == current_user)
+      return redirect_back_or_to(resiliations_en_attente_path, alert: "Élément introuvable.")
+    end
+    unless company.produit_deals.exists?(statut_renouvellement: "Nouveau contrat")
+      return redirect_back_or_to(resiliations_en_attente_path, alert: "Cette entreprise n'a aucun nouveau contrat.")
     end
 
     # A card dropped on another column is moved in JSON, the page staying as it is; its select reloads the page.
-    onboarding = NewContractOnboarding.find_or_initialize_by(deal: @deal)
+    onboarding = NewContractOnboarding.find_or_initialize_by(company: company)
     if onboarding.update(step: params[:step].to_s, user: current_user)
       respond_to do |format|
         format.json { head :no_content }
         format.any do
-          redirect_back_or_to resiliations_en_attente_path,
-            notice: "#{[ @deal.company.name, @deal.produit, @deal.college ].compact.join(" - ")} : #{onboarding.step}."
+          redirect_back_or_to resiliations_en_attente_path, notice: "#{company.name} : #{onboarding.step}."
         end
       end
     else

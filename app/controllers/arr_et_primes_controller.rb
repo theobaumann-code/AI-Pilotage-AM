@@ -5,7 +5,7 @@ require "csv"
 # the date d'effet of the contracts and showing each deal's "Responsable AM" (ArrDealContext). Administrators only,
 # not the KAMs.
 class ArrEtPrimesController < ApplicationController
-  before_action :require_strict_admin!
+  before_action :require_admin!
 
   SORTS = {
     deal: ->(d) { d.name }, sales_name: ->(d) { d.sales_name }, am: ->(d) { d.am }, types: ->(d) { d.types.join(" + ") },

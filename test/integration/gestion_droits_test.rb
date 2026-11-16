@@ -6,7 +6,7 @@ require "test_helper"
 class GestionDroitsTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-droits@example.com", name: "Admin Droits", admin: true, active: true)
-    @kam = User.create!(email: "kam-droits@example.com", name: "Kam Droits", kam: true, active: true)
+    @kam = User.create!(email: "kam-droits@example.com", name: "Kam Droits", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-droits@example.com", name: "AM Droits", admin: false, active: true)
   end
 
@@ -18,7 +18,8 @@ class GestionDroitsTest < ActionDispatch::IntegrationTest
     assert_match "+ Nouvel AM", @response.body
     assert_no_match "Rendre admin", @response.body
     assert_no_match "Rendre KAM", @response.body
-    assert_select "#edit-am-role option", text: "Admin"
+    assert_select "#edit-am-role option", text: "KAM"
+    assert_select "#edit-am-access option", text: "Admin"
   end
 
   test "a KAM can also access it" do

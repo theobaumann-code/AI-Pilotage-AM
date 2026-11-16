@@ -41,10 +41,20 @@ module ApplicationHelper
     SIGNATURE_STATUT_CLASS[statut]
   end
 
-  ROLE_BADGE_CLASS = { admin: "ok", kam: "kam", reader: "reader", am: "warn", tl_am: "tl", tl_csm: "tl", head_csm: "tl", csm: "tl" }.freeze
+  ROLE_BADGE_CLASS = { kam: "kam", am: "warn", tl_am: "tl", tl_csm: "tl", head_csm: "tl", csm: "tl" }.freeze
+  ACCESS_BADGE_CLASS = { User::ACCESS_ADMIN => "ok", User::ACCESS_USER => "", User::ACCESS_READER => "reader" }.freeze
 
   def role_badge_class(user)
-    ROLE_BADGE_CLASS[user.role]
+    ROLE_BADGE_CLASS.fetch(user.role, "reader")
+  end
+
+  def access_badge_class(user)
+    ACCESS_BADGE_CLASS[user.access]
+  end
+
+  # The "Rôle" selector of Gestion des droits: every organisation role, plus "Sans rôle" (blank).
+  def role_options
+    User::POSTES + [ [ User::NO_ROLE_LABEL, "" ] ]
   end
 
   # Builds a query string for a sort/pagination link that preserves every other param currently on the

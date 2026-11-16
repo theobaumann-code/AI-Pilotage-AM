@@ -107,7 +107,7 @@ class GoogleSsoTest < ActionDispatch::IntegrationTest
     assert_difference "User.count", 1 do
       post users_path, params: { user: { name: "New AM", email: "new-am@sidecare.com" } }
     end
-    assert_redirected_to pilotage_path
+    assert_redirected_to gestion_droits_path
     assert_equal "", User.find_by!(email: "new-am@sidecare.com").encrypted_password
   end
 

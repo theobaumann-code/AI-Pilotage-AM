@@ -1,7 +1,7 @@
 require "digest"
 
 class SidecareMcpConnectionsController < ApplicationController
-  before_action :require_strict_admin!
+  before_action :require_admin!
 
   def create
     callback = callback_sidecare_mcp_connection_url

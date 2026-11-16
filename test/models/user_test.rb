@@ -1,51 +1,95 @@
 require "test_helper"
 
+# A user's role in the organisation (poste) and their access to the site (Admin / Utilisateur / Lecteur) are two
+# independent settings: the role never grants or removes rights, the access never changes the role.
 class UserTest < ActiveSupport::TestCase
-  test "role and role_label reflect admin/kam/plain AM, admin taking priority" do
-    admin = User.new(name: "Admin", email: "role-admin@example.com", admin: true, kam: true)
-    kam = User.new(name: "Kam", email: "role-kam@example.com", admin: false, kam: true)
-    am = User.new(name: "Am", email: "role-am@example.com", admin: false, kam: false)
-
-    assert_equal :admin, admin.role
-    assert_equal "Admin", admin.role_label
-    assert_equal :kam, kam.role
-    assert_equal "KAM", kam.role_label
-    assert_equal :am, am.role
-    assert_equal "AM", am.role_label
+  def user(attrs = {})
+    @i = (@i || 0) + 1
+    User.create!({ email: "user#{@i}@example.com", name: "User #{@i}", active: true }.merge(attrs))
   end
 
-  test "privileged? is true for admin and kam, false for a plain AM" do
-    assert User.new(admin: true).privileged?
-    assert User.new(kam: true).privileged?
-    assert_not User.new(admin: false, kam: false).privileged?
+  test "role and access are read separately" do
+    kam_admin = user(role: "KAM", access: "Admin")
+    kam = user(role: "KAM", access: "Utilisateur")
+    am_reader = user(role: "AM", access: "Lecteur")
+
+    assert_equal [ :kam, "KAM", "Admin" ], [ kam_admin.role, kam_admin.role_label, kam_admin.access ]
+    assert_equal [ :kam, "KAM", "Utilisateur" ], [ kam.role, kam.role_label, kam.access ]
+    assert_equal [ :am, "AM", "Lecteur" ], [ am_reader.role, am_reader.role_label, am_reader.access ]
   end
 
-  test "role= sets admin/kam from the Équipe selector's three labels" do
-    user = User.new
-    user.role = "Admin"
-    assert user.admin?
-    assert_not user.kam?
-
-    user.role = "KAM"
-    assert_not user.admin?
-    assert user.kam?
-
-    user.role = "AM"
-    assert_not user.admin?
-    assert_not user.kam?
+  test "only the Admin access is privileged, whatever the role" do
+    assert user(role: "AM", access: "Admin").privileged?
+    assert_not user(role: "KAM").privileged?, "a KAM is no longer an admin by being a KAM"
+    assert_not user(role: "TL AM", access: "Utilisateur").privileged?
+    assert_not user(access: "Lecteur").privileged?
   end
 
-  test "role= treats any unrecognized value as AM" do
-    user = User.new(admin: true, kam: false)
-    user.role = "n'importe quoi"
-    assert_not user.admin?
-    assert_not user.kam?
+  test "managers (référents) are the admins and the KAMs, whatever the KAM's access" do
+    kam = user(role: "KAM")
+    admin = user(access: "Admin")
+    am = user(role: "AM")
+    assert kam.manager?
+    assert admin.manager?
+    assert_not am.manager?
+    assert_includes User.managers, kam
+    assert_includes User.managers, admin
+    assert_not_includes User.managers, am
+  end
+
+  test "changing the role leaves the access alone, and the other way round" do
+    tl = user(role: "TL AM")
+    assert_equal "Admin", tl.access
+
+    tl.update!(role: "AM")
+    assert_equal [ :am, "Admin" ], [ tl.role, tl.access ]
+
+    tl.update!(access: "Utilisateur")
+    assert_equal [ :am, "Utilisateur" ], [ tl.reload.role, tl.access ]
+  end
+
+  test "at creation the access defaults from the role, unless one is given" do
+    assert_equal "Admin", user(role: "TL AM").access
+    assert_equal "Admin", user(role: "Head of CSM").access
+    assert_equal "Lecteur", user(role: "CSM").access
+    assert_equal "Utilisateur", user(role: "KAM").access
+    assert_equal "Utilisateur", user(role: "TL AM", access: "Utilisateur").access
+    assert_equal "Admin", user(role: "CSM", access: "Admin").access
+  end
+
+  test "someone created without a role is an AM, unless they come in as admin or lecteur" do
+    assert_equal :am, user.role
+    assert_nil user(admin: true).role
+    assert_nil user(access: "Lecteur").role
+    assert_nil user(role: "").role, "an explicitly blank role stays blank"
+  end
+
+  test "an unknown role means no role, an unknown access means Utilisateur" do
+    u = user(role: "n'importe quoi", access: "Super-héros")
+    assert_nil u.role
+    assert_equal [ "Sans rôle", "Utilisateur" ], [ u.role_label, u.access ]
+
+    u.poste = "Chef de tribu"
+    assert_not u.valid?, "a poste written directly must still be a known role"
+  end
+
+  test "the profile label combines the role and any non-ordinary access" do
+    assert_equal "AM", user(role: "AM").profile_label
+    assert_equal "TL AM · Admin", user(role: "TL AM").profile_label
+    assert_equal "CSM · Lecteur", user(role: "CSM").profile_label
+    assert_equal "Admin", user(access: "Admin").profile_label
+  end
+
+  test "the Équipe a user sits in follows the role only" do
+    assert_equal [ "AM", "KAM", "AM", "AM", "Sans rôle" ],
+      [ user(role: "AM"), user(role: "KAM", access: "Admin"), user(role: "TL AM"), user(role: "TL Customer Care"),
+        user(access: "Admin") ].map(&:team_label)
   end
 
   test "renaming an AM enqueues a Google Sheets sync, an unrelated save does not" do
-    user = User.create!(email: "sync-name@example.com", name: "Nom Initial", active: true)
+    u = user(name: "Nom Initial")
 
-    assert_enqueued_with(job: GoogleSheetsSyncJob) { user.update!(name: "Nom Modifié") }
-    assert_no_enqueued_jobs(only: GoogleSheetsSyncJob) { user.touch }
+    assert_enqueued_with(job: GoogleSheetsSyncJob) { u.update!(name: "Nom Modifié") }
+    assert_no_enqueued_jobs(only: GoogleSheetsSyncJob) { u.touch }
   end
 end

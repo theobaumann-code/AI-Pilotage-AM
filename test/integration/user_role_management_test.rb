@@ -1,49 +1,66 @@
 require "test_helper"
 
-# Both the "+ Nouvel AM" creation form and the "Modifier les identifiants" edit panel offer a single
-# "Équipe" selector (AM/KAM/Admin) instead of separate admin/kam checkboxes.
+# The "+ Nouvel AM" form and the ✎ panel of Gestion des droits offer two separate selectors: the "Rôle" in the
+# organisation and the "Accès" to the site.
 class UserRoleManagementTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-role@example.com", name: "Admin Role", admin: true, active: true)
   end
 
-  test "creating an AM with role KAM sets kam true and admin false" do
+  test "creating a KAM leaves them a plain user unless admin access is picked too" do
     sign_in @admin
-    post users_path, params: { user: { name: "New Kam", email: "new-kam@example.com", role: "KAM" } }
+    post users_path, params: { user: { name: "New Kam", email: "new-kam@example.com", role: "KAM", access: "Utilisateur" } }
+    kam = User.find_by!(email: "new-kam@example.com")
+    assert_equal [ :kam, false ], [ kam.role, kam.admin? ]
 
-    user = User.find_by!(email: "new-kam@example.com")
-    assert user.kam?
-    assert_not user.admin?
+    post users_path, params: { user: { name: "Kam Admin", email: "kam-admin@example.com", role: "KAM", access: "Admin" } }
+    assert_equal [ :kam, true ], User.find_by!(email: "kam-admin@example.com").then { |u| [ u.role, u.admin? ] }
   end
 
-  test "editing an AM's role through the credentials panel changes their team" do
+  test "a blank access takes the one the role suggests" do
+    sign_in @admin
+    post users_path, params: { user: { name: "New CSM", email: "new-csm@example.com", role: "CSM", access: "" } }
+    assert_equal "Lecteur", User.find_by!(email: "new-csm@example.com").access
+  end
+
+  test "the edit panel changes the role and the access independently" do
     am = User.create!(email: "role-edit@example.com", name: "Role Edit", active: true)
     sign_in @admin
 
-    patch user_path(am), params: { user: { name: am.name, email: am.email, role: "Admin" } }
-    am.reload
-    assert am.admin?
+    patch user_path(am), params: { user: { name: am.name, email: am.email, role: "TL AM", access: "Utilisateur" } }
+    assert_equal [ :tl_am, "Utilisateur" ], am.reload.then { |u| [ u.role, u.access ] }
+
+    patch user_path(am), params: { user: { name: am.name, email: am.email, role: "AM", access: "Admin" } }
+    assert_equal [ :am, "Admin" ], am.reload.then { |u| [ u.role, u.access ] }
+
+    patch user_path(am), params: { user: { name: am.name, email: am.email, role: "", access: "Admin" } }
+    assert_equal [ nil, "Sans rôle" ], am.reload.then { |u| [ u.role, u.role_label ] }
   end
 
-  test "the last active admin cannot be demoted away from Admin through the credentials panel" do
+  test "the last active admin keeps admin access, whatever role they move to" do
     sign_in @admin
 
-    patch user_path(@admin), params: { user: { name: @admin.name, email: @admin.email, role: "AM" } }
-    @admin.reload
-    assert @admin.admin?, "the last admin must stay admin even via the role selector"
+    patch user_path(@admin), params: { user: { name: @admin.name, email: @admin.email, role: "AM", access: "Utilisateur" } }
+    assert @admin.reload.admin?, "the last admin must stay admin"
+    assert_match "au moins un administrateur", flash[:alert].to_s
+
+    patch user_path(@admin), params: { user: { name: @admin.name, email: @admin.email, role: "Head of CSM", access: "Admin" } }
+    assert_equal [ :head_csm, true ], @admin.reload.then { |u| [ u.role, u.admin? ] }
   end
 
-  test "Head of CSM can be picked in the Équipe selector and keeps admin rights, so the last admin may take it" do
+  test "Gestion des droits shows a role column and an access column" do
+    User.create!(email: "kam-cols@example.com", name: "Kam Cols", role: "KAM", active: true)
     sign_in @admin
     get gestion_droits_path
-    assert_match "Head of CSM", @response.body
+    assert_response :success
+    assert_select "th", text: /Rôle/
+    assert_select "th", text: /Accès/
+    assert_match(/badge kam">KAM</, @response.body)
+    assert_match(/badge ok">Admin</, @response.body)
+    assert_equal User::ACCESS_LEVELS, css_select("#edit-am-access option").map(&:text)
+    assert_includes css_select("#edit-am-role option").map(&:text), "Sans rôle"
 
-    post users_path, params: { user: { name: "New Head", email: "new-head@example.com", role: "Head of CSM" } }
-    head = User.find_by!(email: "new-head@example.com")
-    assert_equal [ true, :head_csm, 4 ], [ head.admin?, head.role, head.account_limit ]
-
-    head.destroy!
-    patch user_path(@admin), params: { user: { name: @admin.name, email: @admin.email, role: "Head of CSM" } }
-    assert_equal :head_csm, @admin.reload.role, "becoming Head of CSM keeps the last admin an admin"
+    get gestion_droits_path, params: { am_sort: "access", am_dir: "asc" }
+    assert_response :success
   end
 end

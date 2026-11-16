@@ -4,7 +4,7 @@ require "test_helper"
 class CompanyRenameTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-rename@example.com", name: "Admin Rename", admin: true, active: true)
-    @kam = User.create!(email: "kam-rename@example.com", name: "KAM Rename", kam: true, active: true)
+    @kam = User.create!(email: "kam-rename@example.com", name: "KAM Rename", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-rename@example.com", name: "AM Rename", active: true)
     @company = Company.create!(name: "Ancien Nom", user: @am)
     @other = Company.create!(name: "Autre Client", user: @am)

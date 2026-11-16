@@ -416,13 +416,13 @@ class AutresStatistiquesStatsTest < ActionDispatch::IntegrationTest
       "the non-accompagné figure belongs to no AM, so it drops out once filtered"
     assert_no_match "Client Filtre Admin", @response.body
 
-    get autres_statistiques_path, params: { roles: [ "Admin" ] }
+    get autres_statistiques_path, params: { roles: [ User::NO_ROLE_LABEL ] }
     assert_equal [ theirs.id ], @controller.instance_variable_get(:@company_ids)
     assert_equal [ "Admin Filtre" ], @controller.instance_variable_get(:@am_performance).map { |r| r[:am] }
   end
 
   test "the filter bar offers Équipe and AM, never lecteurs, and keeps the selection" do
-    User.create!(email: "reader-filter-stats@example.com", name: "Lecteur Masqué", role: "Lecteur", active: true)
+    User.create!(email: "reader-filter-stats@example.com", name: "Lecteur Masqué", access: "Lecteur", active: true)
     get autres_statistiques_path, params: { ams: [ "AM Stats" ] }
     assert_match 'name="roles[]"', @response.body
     assert_match 'name="ams[]"', @response.body

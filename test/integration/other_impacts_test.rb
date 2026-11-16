@@ -5,9 +5,9 @@ require "test_helper"
 class OtherImpactsTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-impact@example.com", name: "Admin Impact", admin: true, active: true)
-    @kam = User.create!(email: "kam-impact@example.com", name: "KAM Impact", kam: true, active: true)
+    @kam = User.create!(email: "kam-impact@example.com", name: "KAM Impact", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-impact@example.com", name: "AM Impact", active: true)
-    @reader = User.create!(email: "reader-impact@example.com", name: "Lecteur Impact", role: "Lecteur", active: true)
+    @reader = User.create!(email: "reader-impact@example.com", name: "Lecteur Impact", access: "Lecteur", active: true)
     @alpha = Company.create!(name: "Alpha Impact", user: @am)
     @churned = Company.create!(name: "Zeta Churné", user: @am)
     ProduitDeal.create!(company: @alpha, produit: "Mutuelle", identifiant: "oi-1", college: "Cadre", assureur: "AXA",

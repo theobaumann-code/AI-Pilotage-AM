@@ -149,8 +149,8 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
                  rows.drop(1).map { |r| r.values_at(0, 1, 2, 7) }
   end
 
-  test "the page, its export and re-reading Analytics are for administrators only, not the KAMs" do
-    kam = User.create!(email: "kam-arr@sidecare.com", name: "Kam Arr", kam: true, active: true)
+  test "the page, its export and re-reading Analytics are for administrators only, not a KAM without admin access" do
+    kam = User.create!(email: "kam-arr@sidecare.com", name: "Kam Arr", role: "KAM", active: true)
     [ @am, kam ].each do |user|
       sign_in user
       get arr_et_primes_path(annee: 2026)

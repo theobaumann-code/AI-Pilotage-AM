@@ -7,15 +7,15 @@ class ReaderRoleTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-reader@example.com", name: "Admin Lecture", admin: true, active: true)
     @am = User.create!(email: "am-reader@example.com", name: "AM Lecture", active: true)
-    @reader = User.create!(email: "reader@example.com", name: "Zoé Lectrice", role: "Lecteur", active: true)
+    @reader = User.create!(email: "reader@example.com", name: "Zoé Lectrice", access: "Lecteur", active: true)
     @company = Company.create!(name: "Client Lecture", user: @am)
     @deal = ProduitDeal.create!(company: @company, produit: "Mutuelle", identifiant: "rd-1", college: "Cadre",
       assureur: "AXA", arr: 10_000, taux: 2, statut_renouvellement: "En cours", risque_churn: 20)
   end
 
-  test "the role is labelled Lecteur, read-only, and neither admin nor privileged" do
-    assert_equal :reader, @reader.role
-    assert_equal "Lecteur", @reader.role_label
+  test "the access is Lecteur, read-only, and neither admin nor privileged" do
+    assert_nil @reader.role
+    assert_equal "Lecteur", @reader.access
     assert @reader.read_only?
     assert_not @reader.privileged?
     assert_not @am.read_only?
@@ -62,7 +62,7 @@ class ReaderRoleTest < ActionDispatch::IntegrationTest
     end
 
     assert_no_difference "User.count" do
-      post users_path, params: { user: { name: "X", email: "x@example.com", role: "Admin" } }
+      post users_path, params: { user: { name: "X", email: "x@example.com", access: "Admin" } }
     end
     assert_no_difference "Company.count" do
       delete company_path(@company)
@@ -98,34 +98,30 @@ class ReaderRoleTest < ActionDispatch::IntegrationTest
     get gestion_droits_path
     assert_match "Zoé Lectrice", @response.body
     assert_match(/badge reader">Lecteur/, @response.body)
-    assert_match "Lecteur", @response.body[/id="edit-am-role".*?<\/select>/m]
+    assert_match "Lecteur", @response.body[/id="edit-am-access".*?<\/select>/m]
   end
 
-  test "an admin can create a lecteur, and switch someone to or from that role" do
+  test "an admin can create a lecteur, and switch someone to or from that access" do
     sign_in @admin
-    post users_path, params: { user: { name: "Nouveau Lecteur", email: "nouveau-lecteur@example.com", role: "Lecteur" } }
+    post users_path, params: { user: { name: "Nouveau Lecteur", email: "nouveau-lecteur@example.com", access: "Lecteur" } }
     created = User.find_by!(email: "nouveau-lecteur@example.com")
     assert created.read_only?
 
     patch user_path(created), params: { user: { name: created.name, email: created.email, role: "KAM" } }
     assert created.reload.kam?
-    assert_not created.reader?
+    assert created.read_only?, "giving a lecteur a role doesn't change their access"
 
-    patch user_path(created), params: { user: { name: created.name, email: created.email, role: "Lecteur" } }
+    patch user_path(created), params: { user: { name: created.name, email: created.email, access: "Admin" } }
+    assert created.reload.admin?
+    assert_not created.read_only?
+
+    patch user_path(created), params: { user: { name: created.name, email: created.email, access: "Lecteur" } }
     assert created.reload.read_only?
-  end
-
-  test "promoting a lecteur with the admin/KAM toggle makes them a real admin/KAM, no longer read-only" do
-    sign_in @admin
-    patch user_path(@reader), params: { admin: "1" }
-    assert @reader.reload.admin?
-    assert_not @reader.reader?
-    assert_not @reader.read_only?
   end
 
   test "someone who owns clients can't be made a lecteur, and no client can be assigned to one" do
     sign_in @admin
-    patch user_path(@am), params: { user: { name: @am.name, email: @am.email, role: "Lecteur" } }
+    patch user_path(@am), params: { user: { name: @am.name, email: @am.email, access: "Lecteur" } }
     assert_not @am.reload.read_only?
     assert_match "réassignez", flash[:alert].to_s
 

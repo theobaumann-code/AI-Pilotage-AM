@@ -1,7 +1,7 @@
 require "test_helper"
 
-# "TL AM" (team lead, admin rights) and "TL Customer Care" (team lead, plain user rights): a poste carried on
-# top of the rights, with its own ceiling of accounts.
+# The poste is the role a user holds in the organisation (AM, KAM, TL AM, TL Customer Care, Head of CSM, CSM). It
+# drives account ceilings and portfolios, never the access to the site.
 class UserPosteTest < ActiveSupport::TestCase
   def after_teardown
     super
@@ -13,93 +13,68 @@ class UserPosteTest < ActiveSupport::TestCase
     User.create!({ email: "poste#{@i}@example.com", name: "Poste #{@i}", active: true }.merge(attrs))
   end
 
-  test "TL AM = admin rights plus the poste" do
+  test "TL AM comes with admin access by default, TL Customer Care with user access" do
     tl = user(role: "TL AM")
-    assert tl.admin?
-    assert tl.privileged?
-    assert_not tl.kam?
-    assert_equal "TL AM", tl.poste
-    assert_equal [ :tl_am, "TL AM" ], [ tl.role, tl.role_label ]
-  end
-
-  test "TL Customer Care = plain user rights plus the poste" do
-    tl = user(role: "TL Customer Care")
-    assert_not tl.admin?
-    assert_not tl.privileged?
-    assert_equal "TL Customer Care", tl.poste
-    assert_equal [ :tl_csm, "TL Customer Care" ], [ tl.role, tl.role_label ]
-    assert_not tl.read_only?
-  end
-
-  test "any other role clears the poste, so a team lead can be moved back" do
-    tl = user(role: "TL AM")
-    tl.update!(role: "AM")
-    assert_nil tl.poste
-    assert_equal :am, tl.role
+    assert_equal [ :tl_am, "TL AM", true ], [ tl.role, tl.role_label, tl.admin? ]
 
     cc = user(role: "TL Customer Care")
-    cc.update!(role: "KAM")
-    assert_nil cc.poste
-    assert_equal :kam, cc.role
+    assert_equal [ :tl_csm, "TL Customer Care", false, false ], [ cc.role, cc.role_label, cc.admin?, cc.read_only? ]
   end
 
-  test "the poste follows the rights: taking admin away from a TL AM, or promoting a TL Customer Care, drops it" do
+  test "taking admin away from a TL AM keeps them TL AM, giving it to a TL Customer Care keeps them TL Customer Care" do
     tl_am = user(role: "TL AM")
     tl_am.update!(admin: false)
-    assert_nil tl_am.reload.poste
-    assert_equal :am, tl_am.role
+    assert_equal [ "TL AM", false ], [ tl_am.reload.poste, tl_am.admin? ]
 
     cc = user(role: "TL Customer Care")
-    cc.update!(admin: true)
-    assert_nil cc.reload.poste
-    assert_equal :admin, cc.role
-
-    cc2 = user(role: "TL Customer Care")
-    cc2.update!(kam: true)
-    assert_nil cc2.reload.poste
-  end
-
-  test "an unknown poste is ignored" do
-    assert_nil user(poste: "Chef de tribu").poste
+    cc.update!(access: "Admin")
+    assert_equal [ "TL Customer Care", true ], [ cc.reload.poste, cc.admin? ]
   end
 
   test "ceilings of accounts by role" do
     assert_equal 54, user.account_limit
     assert_equal 35, user(role: "KAM").account_limit
+    assert_equal 35, user(role: "KAM", access: "Admin").account_limit, "the access doesn't change the ceiling"
     assert_equal 9, user(role: "TL AM").account_limit
     assert_equal 24, user(role: "TL Customer Care").account_limit
-    assert_equal 54, user(role: "Admin").account_limit, "an admin without a poste has the default"
+    assert_equal 54, user(access: "Admin").account_limit, "an admin without a role has the default"
   end
 
-  test "a lecteur is never a team lead" do
-    reader = user(role: "Lecteur")
+  test "a lecteur may hold any role" do
+    reader = user(role: "TL AM", access: "Lecteur")
     assert reader.read_only?
-    assert_nil reader.poste
+    assert_equal :tl_am, reader.role
   end
 
-  test "the migration gave the poste to the three known people" do
+  test "the migration gives today's users a role without changing anyone's rights" do
     @changed_users_schema = true
-    require Rails.root.join("db/migrate/20261021100000_add_poste_to_users")
-    sarra = user(email: "sarra.bachar@sidecare.com", name: "Sarra Bachar", admin: true)
-    zak = user(name: "Zakariaa Jirrari")
-    louis = user(name: "Louis Billard")
-    other = user(name: "Antoine Reby")
-    boss = user(name: "Louis Billard Admin", admin: true) # an admin with a similar name is not a TL Customer Care
-
-    ActiveRecord::Migration.suppress_messages do
-      migration = AddPosteToUsers.new
-      migration.remove_column :users, :poste if User.column_names.include?("poste")
-      migration.up
-    end
+    require Rails.root.join("db/migrate/20261116100000_split_role_from_access_on_users")
+    migration = SplitRoleFromAccessOnUsers.new
+    ActiveRecord::Migration.suppress_messages { migration.down }
     clear_user_schema_caches
 
-    assert_equal "TL AM", sarra.reload.poste
-    assert_equal "TL Customer Care", zak.reload.poste
-    assert_equal "TL Customer Care", louis.reload.poste
-    assert_nil other.reload.poste
-    assert_nil boss.reload.poste
-    assert sarra.admin?, "Sarra keeps her admin rights"
-    assert_not zak.privileged?
+    insert = ->(email, admin:, kam:, reader:, poste: nil) do
+      User.connection.execute(User.sanitize_sql([ <<~SQL, email, email, admin, kam, reader, poste ]))
+        INSERT INTO users (email, name, admin, kam, reader, poste, active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, TRUE, NOW(), NOW())
+      SQL
+    end
+    insert.("kam@ex.com", admin: false, kam: true, reader: false)
+    insert.("am@ex.com", admin: false, kam: false, reader: false)
+    insert.("admin@ex.com", admin: true, kam: false, reader: false)
+    insert.("reader@ex.com", admin: false, kam: false, reader: true)
+    insert.("tlam@ex.com", admin: true, kam: false, reader: false, poste: "TL AM")
+    insert.("tlcc@ex.com", admin: false, kam: false, reader: false, poste: "TL Customer Care")
+
+    ActiveRecord::Migration.suppress_messages { migration.up }
+    clear_user_schema_caches
+
+    got = User.where(email: %w[kam@ex.com am@ex.com admin@ex.com reader@ex.com tlam@ex.com tlcc@ex.com])
+              .to_h { |u| [ u.email, [ u.poste, u.access ] ] }
+    assert_equal({ "kam@ex.com" => [ "KAM", "Admin" ], "am@ex.com" => [ "AM", "Utilisateur" ],
+                   "admin@ex.com" => [ nil, "Admin" ], "reader@ex.com" => [ nil, "Lecteur" ],
+                   "tlam@ex.com" => [ "TL AM", "Admin" ], "tlcc@ex.com" => [ "TL Customer Care", "Utilisateur" ] }, got)
+    assert_not User.column_names.include?("kam")
   end
 
   private

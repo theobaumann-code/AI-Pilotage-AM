@@ -13,7 +13,7 @@ class AttributionPortefeuilleController < ApplicationController
   VUES = %w[bi brut].freeze
   RISQUES = [ "Santé", "Prévoyance", "Double risque" ].freeze
   OPEN_UPSELL_STATUTS = [ "Non démarré", "En cours" ].freeze
-  ROLES_ORDER = [ "KAM", "AM", "TL AM", "CSM", "TL Customer Care", "Head of CSM", "Admin", "Lecteur", "Hors outil" ].freeze
+  ROLES_ORDER = [ "KAM", "AM", "TL AM", "CSM", "TL Customer Care", "Head of CSM", User::NO_ROLE_LABEL, "Hors outil" ].freeze
 
   def show
     @vue = VUES.include?(params[:vue]) ? params[:vue] : "bi"

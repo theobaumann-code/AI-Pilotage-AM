@@ -1,7 +1,7 @@
 <% content_for :title, "Gestion des droits — Pilotage NRR" %>
 
 <h1 class="section-title">Gestion des droits</h1>
-<p class="section-sub">Liste des AM et gestion de leurs droits d'accès.</p>
+<p class="section-sub">Le <strong>rôle</strong> est la fonction de la personne dans l'organisation (AM, KAM, TL AM…) ; l'<strong>accès</strong> décide de ce qu'elle peut faire sur le site (Admin, Utilisateur, Lecteur). Les deux se règlent séparément.</p>
 
 <div class="toolbar">
   <div class="spacer"></div>
@@ -19,8 +19,12 @@
             </label>
           </div>
           <div class="modal-row">
-            <label>Équipe
-              <%= f.select :role, ["AM", "KAM", "Admin", "TL AM", "TL Customer Care", "Head of CSM", "CSM", "Lecteur"], selected: "AM" %>
+            <label>Rôle
+              <%= f.select :role, role_options, { selected: User::POSTE_AM }, data: { access_target: "new-user-access" },
+                    onchange: "prefillAccess(this)" %>
+            </label>
+            <label>Accès
+              <%= f.select :access, User::ACCESS_LEVELS, { selected: User::ACCESS_USER }, id: "new-user-access" %>
             </label>
           </div>
         </div>
@@ -50,6 +54,7 @@
           <tr>
             <%= sortable_th(@am_pager, :nom, "AM") %>
             <%= sortable_th(@am_pager, :role, "Rôle") %>
+            <%= sortable_th(@am_pager, :access, "Accès") %>
             <%= sortable_th(@am_pager, :count, "Nb deals") %>
             <%= sortable_th(@am_pager, :arr_initial, "ARR initial") %>
             <%= sortable_th(@am_pager, :churned, "ARR churné") %>
@@ -63,7 +68,7 @@
         </thead>
         <tbody>
           <% if @am_pager.records.empty? %>
-            <tr><td colspan="11" class="empty-state">Aucun AM configuré.</td></tr>
+            <tr><td colspan="12" class="empty-state">Aucun utilisateur configuré.</td></tr>
           <% else %>
             <% @am_pager.records.each do |row| %>
               <% am = row[:am]; s = row[:summary]; ok = s.target_met? %>
@@ -71,6 +76,9 @@
                 <td><strong><%= am.name %></strong></td>
                 <td>
                   <span class="badge <%= role_badge_class(am) %>"><%= am.role_label %></span>
+                </td>
+                <td>
+                  <span class="badge <%= access_badge_class(am) %>"><%= am.access %></span>
                 </td>
                 <td class="numeric"><%= s.count %></td>
                 <td class="numeric"><%= number_to_currency(s.arr_initial, unit: "€", format: "%n %u", precision: 0) %></td>
@@ -81,8 +89,8 @@
                 <td class="nrr-cell numeric"><%= number_with_precision(s.nrr, precision: 1) %>%</td>
                 <td><span class="badge <%= ok ? "ok" : "ko" %>"><%= ok ? "✓ Atteint" : "✗ Non atteint" %></span></td>
                 <td class="rowaction" style="white-space:nowrap;">
-                  <button type="button" class="icon-btn" title="Modifier le nom, l'adresse ou le rôle"
-                    onclick="editAmCredentials('<%= j user_path(am) %>', '<%= j am.email %>', '<%= j am.name %>', '<%= j am.role_label %>')">✎</button>
+                  <button type="button" class="icon-btn" title="Modifier le nom, l'adresse, le rôle ou l'accès"
+                    onclick="editAmCredentials('<%= j user_path(am) %>', '<%= j am.email %>', '<%= j am.name %>', '<%= j am.poste.to_s %>', '<%= j am.access %>')">✎</button>
                   <%= button_to "✕", user_path(am), method: :delete, class: "icon-btn",
                         form: { data: { turbo_confirm: "Désactiver #{am.name} ?" }, style: "display:inline-block;" } %>
                 </td>
@@ -116,9 +124,14 @@
           </div>
           <div class="modal-row">
             <label>Rôle
-              <%= select_tag "user[role]", options_for_select(["AM", "KAM", "Admin", "TL AM", "TL Customer Care", "Head of CSM", "CSM", "Lecteur"]), id: "edit-am-role" %>
+              <%= select_tag "user[role]", options_for_select(role_options), id: "edit-am-role",
+                    data: { access_target: "edit-am-access" }, onchange: "prefillAccess(this)" %>
+            </label>
+            <label>Accès
+              <%= select_tag "user[access]", options_for_select(User::ACCESS_LEVELS), id: "edit-am-access" %>
             </label>
           </div>
+          <p class="section-sub" style="margin:0;">Changer le rôle propose l'accès habituel de ce rôle ; il reste modifiable.</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="button ghost-burgundy" onclick="document.getElementById('edit-am-panel').style.display='none';">Annuler</button>
@@ -127,11 +140,18 @@
       <% end %>
     </div>
     <script>
-      function editAmCredentials(url, email, name, role) {
+      // The access a role usually comes with (User::DEFAULT_ACCESS_BY_ROLE) - only pre-filled, never forced.
+      var defaultAccessByRole = <%= raw User::POSTES.index_with { |p| User::DEFAULT_ACCESS_BY_ROLE.fetch(p, User::ACCESS_USER) }.to_json %>;
+      function prefillAccess(roleSelect) {
+        var access = defaultAccessByRole[roleSelect.value];
+        if (access) document.getElementById(roleSelect.dataset.accessTarget).value = access;
+      }
+      function editAmCredentials(url, email, name, role, access) {
         document.getElementById('edit-am-form').action = url;
         document.getElementById('edit-am-name-input').value = name;
         document.getElementById('edit-am-email').value = email;
         document.getElementById('edit-am-role').value = role;
+        document.getElementById('edit-am-access').value = access;
         document.getElementById('edit-am-name').textContent = name;
         var panel = document.getElementById('edit-am-panel');
         panel.style.display = 'block';

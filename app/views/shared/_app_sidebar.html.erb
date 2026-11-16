@@ -34,7 +34,7 @@
         <%= link_to attribution_portefeuille_path, class: "app-nav-link #{'active' if attribution_active}", aria: { current: ("page" if attribution_active) } do %>
           <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>Attribution portefeuille</span>
         <% end %>
-        <%# Administrators only, not the KAMs. %>
+        <%# Administrators only. %>
         <% if current_user.admin? %>
           <%= link_to arr_et_primes_path, class: "app-nav-link #{'active' if current_page?(arr_et_primes_path)}", aria: { current: ("page" if current_page?(arr_et_primes_path)) } do %>
             <i class="fa-solid fa-euro-sign" aria-hidden="true"></i><span>Suivi de l'onboarding</span>
@@ -46,7 +46,7 @@
 
   <div class="app-sidebar-account">
     <span class="app-user-avatar" aria-hidden="true"><%= current_user.name.to_s.first&.upcase %></span>
-    <span class="app-user-details"><strong><%= current_user.name %></strong><small><%= current_user.role_label %></small></span>
+    <span class="app-user-details"><strong><%= current_user.name %></strong><small><%= current_user.profile_label %></small></span>
     <%= button_to destroy_user_session_path, method: :delete, class: "app-signout", title: "Se déconnecter", aria: { label: "Se déconnecter" } do %>
       <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
     <% end %>

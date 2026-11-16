@@ -4,9 +4,9 @@ require "test_helper"
 class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-attr@example.com", name: "Admin Attr", admin: true, active: true)
-    @kam = User.create!(email: "kam-attr@example.com", name: "KAM Attr", kam: true, active: true)
+    @kam = User.create!(email: "kam-attr@example.com", name: "KAM Attr", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-attr@example.com", name: "AM Attr", active: true)
-    @reader = User.create!(email: "reader-attr@example.com", name: "Lecteur Attr", role: "Lecteur", active: true)
+    @reader = User.create!(email: "reader-attr@example.com", name: "Lecteur Attr", access: "Lecteur", active: true)
     @n = 0
   end
 

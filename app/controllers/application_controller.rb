@@ -23,19 +23,11 @@ class ApplicationController < ActionController::Base
   end
   # Shared gate for the ~15 admin-only actions from the original app (add/delete AM, add/delete produit
   # deal, identifiant/arr fields, CSV import, year close, trash restore/purge, archived-row editing...).
-  # KAM has the exact same rights as admin (User#privileged?) — only the NRR/portfolio math stays identical
-  # between AM and KAM, everything else that's admin-gated is equally open to both.
+  # Decided by the user's access (Admin) alone, never by their role in the organisation (User#privileged?).
   def require_admin!
     return if current_user.privileged?
 
-    redirect_back fallback_location: root_path, alert: "Réservé aux administrateurs et aux KAM."
-  end
-
-  # For what only a real administrator may see — stricter than require_admin!, which KAMs pass too.
-  def require_strict_admin!
-    return if current_user.admin?
-
-    redirect_to root_path, alert: "Réservé aux administrateurs."
+    redirect_back fallback_location: root_path, alert: "Réservé aux administrateurs."
   end
 
   # The AM whose portfolio is being viewed: always current_user for a regular AM (real per-user isolation,

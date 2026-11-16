@@ -59,7 +59,7 @@ class SidecareMcpConnectionsControllerTest < ActionController::TestCase
 
   test "only real administrators may connect, receive callbacks or disconnect" do
     sign_out @admin
-    sign_in User.create!(email: "mcp-kam@example.com", name: "KAM MCP", active: true, kam: true)
+    sign_in User.create!(email: "mcp-kam@example.com", name: "KAM MCP", active: true, role: "KAM")
     post :create
     assert_redirected_to root_path
     get :callback, params: { code: "code", state: "state" }

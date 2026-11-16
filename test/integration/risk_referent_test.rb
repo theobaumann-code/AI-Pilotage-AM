@@ -5,7 +5,7 @@ require "test_helper"
 class RiskReferentTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-ref@example.com", name: "Admin Ref", admin: true, active: true)
-    @kam = User.create!(email: "kam-ref@example.com", name: "KAM Ref", kam: true, active: true)
+    @kam = User.create!(email: "kam-ref@example.com", name: "KAM Ref", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-ref@example.com", name: "AM Ref", active: true)
     @company = Company.create!(name: "Client Référent", user: @am)
     @other = Company.create!(name: "Client Sans Référent", user: @am)

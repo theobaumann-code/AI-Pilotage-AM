@@ -24,41 +24,35 @@ class User < ApplicationRecord
   # dependent: :restrict_with_error - mirrors the "one company = one AM" invariant: an AM with an active
   # portfolio can't simply be deleted (unlike the original's blind wipe); reassign or deactivate instead.
 
-  scope :active, -> { where(active: true) }
-  # Admins and KAMs - the managers who can be named "référent" on an at-risk company.
-  scope :managers, -> { where(admin: true).or(where(kam: true)) }
-  # Everyone who can own a portfolio or be picked in a table filter/select: active users minus "lecteurs",
-  # who only sign in to consult and would just make those lists longer.
-  scope :assignable, -> { active.where(reader: false) }
-
-  # Admin/KAM always win over a stale reader flag (e.g. promoting a lecteur through the admin/KAM toggle
-  # buttons, which only set their own flag) - a lecteur is by definition neither.
-  before_save { self.reader = false if admin? || kam? }
-  validate :reader_owns_no_company, if: :read_only?
-
-  # A lead's "poste" rides on rights that must match it: TL AM and Head of CSM = admin rights, TL Customer Care =
-  # plain user rights (neither admin, KAM nor lecteur), CSM = lecteur rights (a CSM only signs in to consult, and is
-  # never anyone's AM: they are matched to the BO by e-mail for the CSM portfolios of "Attribution portefeuille").
-  # If the rights are changed so they no longer match (admin
-  # taken away from a TL AM, a TL Customer Care promoted...), the poste is dropped rather than left lying.
-  before_validation :align_poste_with_rights
-
+  # Two independent things describe a user:
+  # - their RÔLE in the organisation ("poste": AM, KAM, TL AM...), which drives the business side - account ceilings,
+  #   who carries a portfolio in "Attribution portefeuille", the "Équipe" filters, who can be "référent";
+  # - their ACCÈS to this site (Admin / Utilisateur / Lecteur, stored as the `admin` / `reader` flags), which alone
+  #   decides what they may see and change.
+  # A role only suggests an access when someone is created (DEFAULT_ACCESS_BY_ROLE); it never changes it afterwards.
+  POSTE_AM = "AM".freeze
+  POSTE_KAM = "KAM".freeze
   POSTE_TL_AM = "TL AM".freeze
   POSTE_TL_CSM = "TL Customer Care".freeze
   POSTE_HEAD_CSM = "Head of CSM".freeze
   POSTE_CSM = "CSM".freeze
-  POSTES = [ POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
-  ADMIN_POSTES = [ POSTE_TL_AM, POSTE_HEAD_CSM ].freeze
+  POSTES = [ POSTE_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
+  ROLE_KEYS = { POSTE_AM => :am, POSTE_KAM => :kam, POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm,
+                POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm }.freeze
+  NO_ROLE_LABEL = "Sans rôle".freeze
 
-  # Maximum number of client accounts one person can carry, by role - an unlisted role (AM, admin...) gets the
+  ACCESS_ADMIN = "Admin".freeze
+  ACCESS_USER = "Utilisateur".freeze
+  ACCESS_READER = "Lecteur".freeze
+  ACCESS_LEVELS = [ ACCESS_ADMIN, ACCESS_USER, ACCESS_READER ].freeze
+  # The access pre-filled for a newcomer of that role - only a suggestion: an explicit access always wins.
+  DEFAULT_ACCESS_BY_ROLE = { POSTE_TL_AM => ACCESS_ADMIN, POSTE_HEAD_CSM => ACCESS_ADMIN, POSTE_CSM => ACCESS_READER }.freeze
+
+  # Maximum number of client accounts one person can carry, by role - an unlisted role (AM, no role...) gets the
   # default. Used by "Attribution portefeuille".
   DEFAULT_ACCOUNT_LIMIT = 54
   ACCOUNT_LIMITS = { kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4 }.freeze
 
-  ROLE_LABELS = { admin: "Admin", kam: "KAM", reader: "Lecteur", am: "AM", tl_am: "TL AM", tl_csm: "TL Customer Care",
-                  head_csm: "Head of CSM", csm: "CSM" }.freeze
-  # Roles that carry admin rights, as the "Équipe" selector labels them.
-  ADMIN_ROLE_LABELS = [ "Admin", ROLE_LABELS[:tl_am], ROLE_LABELS[:head_csm] ].freeze
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
   PORTFOLIO_ROLES = [ :am, :kam, :tl_am, :tl_csm, :head_csm ].freeze
   # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille"): the CSMs, and every AM and
@@ -69,6 +63,20 @@ class User < ApplicationRecord
   CSM_DEFAULT_ACCOUNT_LIMIT = 20
   CSM_ACCOUNT_LIMITS = { csm: 50, kam: 0, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
 
+  scope :active, -> { where(active: true) }
+  # Admins and KAMs - the managers who can be named "référent" on an at-risk company.
+  scope :managers, -> { where(admin: true).or(where(poste: POSTE_KAM)) }
+  # Everyone who can own a portfolio or be picked in a table filter/select: active users minus "lecteurs", who only
+  # sign in to consult, and minus CSMs, who are never anyone's AM (they are matched to the BO by e-mail for the CSM
+  # portfolios of "Attribution portefeuille") - both would just make those lists longer.
+  scope :assignable, -> { active.where(reader: false).where("users.poste IS NULL OR users.poste <> ?", POSTE_CSM) }
+
+  validates :poste, inclusion: { in: POSTES }, allow_nil: true
+  validate :reader_owns_no_company, if: :read_only?
+  before_validation :apply_creation_defaults, on: :create
+  # The access is a single level: never admin and lecteur at once.
+  before_save { self.reader = false if admin? }
+
   def active_for_authentication?
     super && active?
   end
@@ -77,67 +85,84 @@ class User < ApplicationRecord
     active? ? super : :deactivated
   end
 
-  # Admin always wins if somehow both flags are set (shouldn't normally happen via the UI, which treats
-  # them as separate toggles, but this keeps role/role_label well-defined regardless).
+  # The organisation role, as a symbol (:am, :kam, :tl_am, :tl_csm, :head_csm, :csm), or nil for someone with none
+  # (an admin from outside the teams, a lecteur from management...).
   def role
-    return :tl_am if poste == POSTE_TL_AM && admin?
-    return :head_csm if poste == POSTE_HEAD_CSM && admin?
-    return :admin if admin?
-    return :kam if kam?
-    return :csm if poste == POSTE_CSM && reader?
-    return :reader if reader?
-    return :tl_csm if poste == POSTE_TL_CSM
-    :am
+    ROLE_KEYS[poste]
   end
 
   def role_label
-    ROLE_LABELS.fetch(role)
+    poste.presence || NO_ROLE_LABEL
   end
 
-  # The "Équipe" a user belongs to in the Équipe filters (Admin / KAM / AM): the team leads sit with the AMs, so
-  # nobody has to pick their role separately - only role_label (badges, Gestion des droits) tells them apart.
+  # Assignable like any other attribute (user.update(role: "KAM")): one of POSTES, anything else meaning "no role".
+  # Leaves the access untouched - see access=.
+  def role=(label)
+    @role_assigned = true
+    label = label.to_s
+    self.poste = POSTES.include?(label) ? label : nil
+  end
+
+  def kam?
+    role == :kam
+  end
+
+  def access
+    return ACCESS_ADMIN if admin?
+    return ACCESS_READER if reader?
+    ACCESS_USER
+  end
+
+  # One of ACCESS_LEVELS; anything else means "Utilisateur", the safe default.
+  def access=(label)
+    @access_assigned = true
+    label = label.to_s
+    self.admin = (label == ACCESS_ADMIN)
+    self.reader = (label == ACCESS_READER)
+  end
+
+  # What the sidebar shows under a name: the role, plus the access when it isn't the ordinary one
+  # ("TL AM · Admin", "CSM · Lecteur", "AM"); the access alone for someone without a role.
+  def profile_label
+    return access if poste.blank?
+    access == ACCESS_USER ? poste : "#{poste} · #{access}"
+  end
+
+  # The "Équipe" a user belongs to in the Équipe filters (AM / KAM / Sans rôle): the team leads sit with the AMs.
   def team_label
-    [ :tl_am, :tl_csm, :head_csm ].include?(role) ? ROLE_LABELS[:am] : role_label
+    return NO_ROLE_LABEL if role.nil?
+    kam? ? POSTE_KAM : POSTE_AM
   end
 
   def account_limit
     ACCOUNT_LIMITS.fetch(role, DEFAULT_ACCOUNT_LIMIT)
   end
 
-  # Virtual attribute so the create/edit forms can offer one "Équipe" selector (AM/KAM/Admin/TL AM/
-  # TL Customer Care/Lecteur) instead of independent checkboxes - assignable like any other attribute
-  # (user.update(role: "KAM")). "TL AM" and "Head of CSM" mean admin rights plus the poste; "TL Customer Care"
-  # plain user rights plus the poste, "CSM" lecteur rights plus the poste. Any value other than the known labels is treated as "AM", the safe default.
-  def role=(label)
-    label = label.to_s
-    self.admin = ADMIN_ROLE_LABELS.include?(label)
-    self.kam = (label == "KAM")
-    self.reader = [ "Lecteur", ROLE_LABELS[:csm] ].include?(label)
-    self.poste = { ROLE_LABELS[:tl_am] => POSTE_TL_AM, ROLE_LABELS[:tl_csm] => POSTE_TL_CSM,
-                   ROLE_LABELS[:head_csm] => POSTE_HEAD_CSM, ROLE_LABELS[:csm] => POSTE_CSM }[label]
-  end
-
   # A "lecteur" can sign in and look at everything but change nothing - enforced server-side for every
   # non-GET request (see ApplicationController#block_read_only_users!), not just by hiding buttons.
   def read_only?
-    [ :reader, :csm ].include?(role)
+    reader?
   end
 
-  # KAM has the same rights as admin everywhere in the app (see ApplicationController#require_admin! and
-  # every current_user.privileged? check) - only the NRR/portfolio calculations themselves stay identical
-  # for AM and KAM. Deliberately not folded into `admin?` itself: that column still needs to mean exactly
-  # "is a real administrator" for the last-admin safeguard and the role badge.
+  # The gate for everything admin-only (ApplicationController#require_admin! and every current_user.privileged?
+  # check): the access alone decides it, whatever the role.
   def privileged?
+    admin?
+  end
+
+  # Who can be named "référent" on an at-risk company: admins, and KAMs whatever their access.
+  def manager?
     admin? || kam?
   end
 
   private
 
-  def align_poste_with_rights
-    self.poste = nil if ADMIN_POSTES.include?(poste) && !admin?
-    self.poste = nil if poste == POSTE_TL_CSM && (admin? || kam? || reader?)
-    self.poste = nil if poste == POSTE_CSM && !reader?
-    self.poste = nil unless POSTES.include?(poste)
+  # A newcomer created without an explicit access gets the one their role suggests; one created without a role is an
+  # AM unless they come in as admin or lecteur - the usual case.
+  def apply_creation_defaults
+    explicit_access = @access_assigned || will_save_change_to_admin? || will_save_change_to_reader?
+    self.poste = POSTE_AM if poste.nil? && !@role_assigned && !admin? && !reader?
+    self.access = DEFAULT_ACCESS_BY_ROLE.fetch(poste, ACCESS_USER) unless explicit_access
   end
 
   def reader_owns_no_company

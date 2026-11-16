@@ -1,49 +1,46 @@
 require "test_helper"
 
-# KAM has the exact same rights as admin everywhere (User#privileged?) — only the NRR/portfolio
-# calculations stay identical for AM and KAM. This exercises a few representative admin-gated actions to
-# confirm KAM passes require_admin! just like a real admin, while a plain AM is still blocked.
+# Being a KAM is a role in the organisation, not a right on the site: a KAM with "Utilisateur" access is held to the
+# same limits as an AM, and only the "Admin" access opens the admin-only actions - for a KAM as for anyone.
 class KamPrivilegesTest < ActionDispatch::IntegrationTest
   setup do
-    @kam = User.create!(email: "kam-priv@example.com", name: "Kam Priv", kam: true, active: true)
+    @kam = User.create!(email: "kam-priv@example.com", name: "Kam Priv", role: "KAM", active: true)
+    @kam_admin = User.create!(email: "kam-admin-priv@example.com", name: "Kam Admin Priv", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-priv@example.com", name: "Am Priv", active: true)
   end
 
-  test "a KAM can reach an admin-only page (import)" do
+  test "a KAM without admin access cannot reach an admin-only page, a KAM with it can" do
     sign_in @kam
+    get new_import_path
+    assert_redirected_to root_path
+
+    sign_in @kam_admin
     get new_import_path
     assert_response :success
   end
 
-  test "a plain AM cannot reach an admin-only page (import)" do
-    sign_in @am
-    get new_import_path
-    assert_redirected_to root_path
-  end
-
-  test "a KAM can create a new AM, same as an admin" do
+  test "a KAM without admin access cannot create a user" do
     sign_in @kam
-    assert_difference "User.count", 1 do
+    assert_no_difference "User.count" do
       post users_path, params: { user: { name: "New Hire", email: "new-hire@example.com" } }
     end
   end
 
-  test "a KAM can edit another AM's contract-of-record fields (admin-only for a plain AM)" do
+  test "a KAM with admin access edits another AM's contract-of-record fields" do
     company = Company.create!(name: "Client Kam Priv", user: @am)
     deal = ProduitDeal.create!(company: company, produit: "Mutuelle", identifiant: "kam-priv-1",
       college: "Cadre", assureur: "AXA", arr: 10_000, taux: 0, statut_renouvellement: "En cours")
 
-    sign_in @kam
+    sign_in @kam_admin
     patch deal_path(deal), params: { deal: { arr: 20_000 }, redirect_user_id: @am.id }
-    deal.reload
-    assert_in_delta 20_000, deal.arr, 0.01
+    assert_in_delta 20_000, deal.reload.arr, 0.01
   end
 
-  test "a KAM can toggle another user's KAM status, same as an admin" do
-    sign_in @kam
-    other = User.create!(email: "other-priv@example.com", name: "Other Priv", active: true)
-    patch user_path(other), params: { kam: "1" }
-    other.reload
-    assert other.kam?
+  test "a KAM can be named référent whatever their access" do
+    company = Company.create!(name: "Client Référent Kam", user: @am)
+    company.referent = @kam
+    assert company.valid?
+    company.referent = @am
+    assert_not company.valid?
   end
 end

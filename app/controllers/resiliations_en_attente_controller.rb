@@ -23,7 +23,7 @@ class ResiliationsEnAttenteController < ApplicationController
   TYPE_RENEWAL = "Renouvellement".freeze
   TYPE_UPSELL = "Upsell".freeze
 
-  before_action :require_strict_admin!, only: :sync
+  before_action :require_admin!, only: :sync
   before_action :set_followed_deal, only: [ :exclude, :reinstate ]
 
   def show
@@ -54,7 +54,7 @@ class ResiliationsEnAttenteController < ApplicationController
     @risques = Array(params[:risques]).reject(&:blank?)
     @statuts = Array(params[:statuts]).reject(&:blank?)
     @lettres = Array(params[:lettres]).reject(&:blank?)
-    @role_options = [ "Admin", "KAM", "AM" ]
+    @role_options = [ "AM", "KAM", User::NO_ROLE_LABEL ]
     @am_options = all.map { |r| r[:deal].effective_user.name }.uniq.sort
     @type_options = [ TYPE_RENEWAL, TYPE_UPSELL ]
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort

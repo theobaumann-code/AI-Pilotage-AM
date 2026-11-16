@@ -6,7 +6,7 @@ class GlobalSummaryAfterEditTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-gsum@example.com", name: "Admin Gsum", admin: true, active: true)
     @am = User.create!(email: "am-gsum@example.com", name: "AM Gsum", active: true)
-    @kam = User.create!(email: "kam-gsum@example.com", name: "KAM Gsum", kam: true, active: true)
+    @kam = User.create!(email: "kam-gsum@example.com", name: "KAM Gsum", role: "KAM", access: "Admin", active: true)
     @deal = ProduitDeal.create!(company: Company.create!(name: "Client Gsum", user: @am), produit: "Mutuelle",
       identifiant: "gsum-1", college: "Cadre", assureur: "AXA", arr: 10_000, taux: 4, statut_renouvellement: "En cours", risque_churn: 10)
     ProduitDeal.create!(company: Company.create!(name: "Client Kam Gsum", user: @kam), produit: "Mutuelle",

@@ -43,7 +43,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     p.label(p.entries.find { |e| e.account.id == account.id }.key)
   end
 
-  test "a CSM is a lecteur by rights with a poste, never anyone's AM" do
+  test "a CSM comes in as a lecteur by default, is never anyone's AM, and keeps that access when the role changes" do
     assert_equal [ :csm, "CSM", "CSM" ], [ @claire.role, @claire.role_label, @claire.poste ]
     assert @claire.reader?
     assert @claire.read_only?
@@ -51,7 +51,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal 50, PortfolioSuivi.new("csm").account_limit(@claire.role)
 
     @claire.update!(role: "AM")
-    assert_equal [ :am, nil ], [ @claire.role, @claire.poste ]
+    assert_equal [ :am, "AM", true ], [ @claire.role, @claire.poste, @claire.reader? ], "the role changes, the access does not"
   end
 
   test "the CSM view counts each account under its BO CSM; the AM view is unchanged" do

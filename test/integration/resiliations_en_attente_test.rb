@@ -5,7 +5,7 @@ require "test_helper"
 class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
   setup do
     @admin = User.create!(email: "admin-resil@example.com", name: "Admin Resil", admin: true, active: true)
-    @kam = User.create!(email: "kam-resil@example.com", name: "KAM Resil", kam: true, active: true)
+    @kam = User.create!(email: "kam-resil@example.com", name: "KAM Resil", role: "KAM", access: "Admin", active: true)
     @am = User.create!(email: "am-resil@example.com", name: "Am Suivi", active: true)
     acme = Company.create!(name: "ACME", user: @am)
     groupe = Company.create!(name: "Groupe Suivi", user: @am)
@@ -222,7 +222,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
 
   test "every user sees the page and the sidebar links to it; the BI import stays with the administrators" do
     reader = User.create!(email: "lecteur-resil@example.com", name: "Lecteur Resil", reader: true, active: true)
-    [ @am, @kam, reader ].each do |user|
+    [ @am, reader ].each do |user|
       sign_in user
       get resiliations_en_attente_path
       assert_response :success

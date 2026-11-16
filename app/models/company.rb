@@ -10,7 +10,7 @@ class Company < ApplicationRecord
   # over so a client's history doesn't split into two names.
   after_update_commit :rename_archive_entries, if: :saved_change_to_name?
 
-  validate :referent_must_be_privileged, if: :referent_id_changed?
+  validate :referent_must_be_manager, if: :referent_id_changed?
   validate :owner_must_not_be_reader, if: :user_id_changed?
 
   has_many :deals, dependent: :destroy
@@ -40,8 +40,8 @@ class Company < ApplicationRecord
     errors.add(:user, "ne peut pas être un lecteur") if user&.read_only?
   end
 
-  def referent_must_be_privileged
-    return if referent.nil? || (referent.active? && referent.privileged?)
+  def referent_must_be_manager
+    return if referent.nil? || (referent.active? && referent.manager?)
     errors.add(:referent, "doit être un admin ou un KAM actif")
   end
 

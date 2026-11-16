@@ -1,5 +1,5 @@
 # The AM roster and role-management actions used to live on Vue globale — split out because that page had
-# grown too dense. Gated to whoever can add an AM in the first place (current_user.privileged?, via
+# grown too dense. Gated to whoever can add an AM in the first place (current_user.privileged?, i.e. Admin access, via
 # require_admin! despite its name — see ApplicationController), since everything here is a rights-editing
 # action, not a reporting view.
 class GestionDroitsController < ApplicationController
@@ -20,7 +20,8 @@ class GestionDroitsController < ApplicationController
     @am_pager = TablePager.new(am_rows_filtered, params: params, prefix: "am",
       sort_procs: {
         nom: ->(r) { TablePager.key(r[:am].name) },
-        role: ->(r) { TablePager.key({ admin: 0, head_csm: 1, tl_am: 2, kam: 3, tl_csm: 4, am: 5, csm: 6, reader: 7 }[r[:am].role]) },
+        role: ->(r) { TablePager.key(User::POSTES.index(r[:am].poste) || User::POSTES.size) },
+        access: ->(r) { TablePager.key(User::ACCESS_LEVELS.index(r[:am].access)) },
         count: ->(r) { TablePager.key(r[:summary].count) },
         arr_initial: ->(r) { TablePager.key(r[:summary].arr_initial) },
         churned: ->(r) { TablePager.key(r[:summary].churned) },

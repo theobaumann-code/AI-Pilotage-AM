@@ -30,7 +30,7 @@ class GlobalSummaryFilterTest < ActionDispatch::IntegrationTest
   end
 
   test "filtering by team (role) narrows the summary cards" do
-    kam = User.create!(email: "kam-gsum@example.com", name: "Kam Gsum", kam: true, active: true)
+    kam = User.create!(email: "kam-gsum@example.com", name: "Kam Gsum", role: "KAM", access: "Admin", active: true)
     ProduitDeal.create!(company: Company.create!(name: "Client Kam Gsum", user: kam), produit: "Mutuelle",
       identifiant: "gsum-kam", college: "Cadre", assureur: "AXA", arr: 1_000, taux: 0, statut_renouvellement: "En cours")
 

@@ -122,7 +122,9 @@ class PortfolioProjection
       { holder: h, real_comptes: real_accounts.size, real_arr: arr_of(real_accounts),
         comptes: comptes, arr: arr, basket: comptes > 0 ? arr / comptes : nil,
         upsell: projected_accounts.sum { |e| e.account.upsell_amount }, limit: h.projected_limit,
-        remaining: h.projected_limit && h.projected_limit - comptes, over: !h.projected_limit.nil? && comptes > h.projected_limit }
+        remaining: h.projected_limit && h.projected_limit - comptes, over: !h.projected_limit.nil? && comptes > h.projected_limit,
+        # BO baseline: a recruit has no capacity yet, a leaving AM still has theirs.
+        real_remaining: h.limit && (h.recruit? ? 0 : h.limit) - real_accounts.size }
     end
   end
 

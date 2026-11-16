@@ -194,6 +194,7 @@ class ProjectionPortefeuilleController < ApplicationController
     @totals[:basket] = @totals[:comptes] > 0 ? total_arr / @totals[:comptes] : nil
     # Teams have no ceiling: their accounts don't use up the AMs' capacity.
     @totals[:remaining] = @totals[:capacity] - @rows.reject { |r| r[:limit].nil? }.sum { |r| r[:comptes] }
+    @totals[:real_remaining] = @rows.sum { |r| r[:real_remaining].to_i }
     @reserve = @projection.place_total(PortfolioProjection::RESERVE)
     @dropped = @projection.place_total(PortfolioProjection::DROP)
     @terminated = @projection.place_total(PortfolioProjection::TERMINATED)

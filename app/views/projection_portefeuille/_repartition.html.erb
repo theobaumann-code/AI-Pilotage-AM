@@ -46,7 +46,11 @@
               <td class="numeric">-</td>
             <% else %>
               <td class="numeric"><%= r[:limit] %></td>
-              <td class="numeric" style="color:<%= r[:remaining] < 0 ? "var(--red)" : "inherit" %>;font-weight:<%= r[:remaining] < 0 ? 700 : 400 %>;"><%= r[:remaining] %></td>
+              <td class="numeric" style="color:<%= r[:remaining] < 0 ? "var(--red)" : "inherit" %>;font-weight:<%= r[:remaining] < 0 ? 700 : 400 %>;">
+                <%= r[:remaining] %>
+                <% d = r[:remaining] - r[:real_remaining] %>
+                <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--green)" : "var(--red)" %>;font-weight:400;">(<%= delta.call(d) %>)</span><% end %>
+              </td>
             <% end %>
             <td class="numeric"><%= eur.call(r[:real_arr]) %></td>
             <td class="numeric"><%= eur.call(r[:arr]) %></td>
@@ -62,7 +66,11 @@
           <td class="numeric"><%= @totals[:real_comptes] %></td>
           <td class="numeric"><%= @totals[:comptes] %></td>
           <td class="numeric"><%= @totals[:capacity] %></td>
-          <td class="numeric"><%= @totals[:remaining] %></td>
+          <td class="numeric">
+            <%= @totals[:remaining] %>
+            <% d = @totals[:remaining] - @totals[:real_remaining] %>
+            <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--green)" : "var(--red)" %>">(<%= delta.call(d) %>)</span><% end %>
+          </td>
           <td class="numeric"><%= eur.call(@totals[:real_arr]) %></td>
           <td class="numeric"><%= eur.call(@totals[:arr]) %></td>
           <td class="numeric">100 %</td>

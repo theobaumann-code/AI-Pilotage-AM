@@ -16,6 +16,9 @@ class ArrEtPrimesController < ApplicationController
   }.freeze
   # How the date d'effet narrows the deals: between two dates, from one, up to one, or on one day (bounds included).
   DATE_MODES = { "entre" => "Entre le", "apres" => "À partir du", "avant" => "Jusqu'au", "le" => "Le" }.freeze
+  # Filters applied while the URL doesn't name them: by default, only the groups with at least 20 employees declared
+  # at signature. An emptied field comes back as "salaries_count_min=" and lifts the filter.
+  DEFAULT_RANGE_PARAMS = { "salaries_count_min" => "20" }.freeze
 
   def show
     load_deals
@@ -69,6 +72,10 @@ class ArrEtPrimesController < ApplicationController
     ArrEtPrimes.years.include?(year) ? year : ArrEtPrimes.years.first
   end
 
+  def range_param(name)
+    params.key?(name) ? params[name] : DEFAULT_RANGE_PARAMS[name]
+  end
+
   def date_param(name)
     Date.iso8601(params[name].to_s)
   rescue Date::Error
@@ -96,7 +103,7 @@ class ArrEtPrimesController < ApplicationController
     load_dates
     @ams = Array(params[:am]).map(&:to_s).compact_blank
     @q = params[:q].to_s.strip
-    @ranges = ArrEtPrimes::METRICS.to_h { |key, _| [ key, [ numeric_param(params["#{key}_min"]), numeric_param(params["#{key}_max"]) ] ] }
+    @ranges = ArrEtPrimes::METRICS.to_h { |key, _| [ key, [ numeric_param(range_param("#{key}_min")), numeric_param(range_param("#{key}_max")) ] ] }
     unless AnalyticsClient.configured?
       @error = "Connexion à Analytics non configurée : renseignez ANALYTICS_SERVICE_TOKEN (le jeton de service DEAL_BO_LINK_SERVICE_TOKEN d'Analytics)."
       return

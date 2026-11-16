@@ -1,4 +1,6 @@
 <% content_for :title, "Suivi de l'onboarding - Pilotage NRR" %>
+<%# Filtering, sorting and paging reload the page where it was rather than from the top. %>
+<% keep_scroll_on_table_reloads %>
 <%# Amounts and rates worded as in Analytics' ArrByDealTable: "12 345€", "12,5%". %>
 <% eur = ->(v) { "#{number_with_delimiter(v.to_f.round, delimiter: " ")}€" } %>
 <% pct = ->(v) { "#{number_with_precision(v.to_f * 100, precision: 1, strip_insignificant_zeros: true, separator: ",")}%" } %>
@@ -143,22 +145,17 @@
 
     <%# The rates are filtered at the top of the page; the other amounts here. %>
     <% panel_metrics = ArrEtPrimes::METRICS.reject { |key, _| key.in?(ArrEtPrimes::PERCENT_METRICS) } %>
-    <% active_ranges = panel_metrics.count { |key, _| @ranges[key].any? } %>
-    <details class="checklist-filter" style="margin-bottom:12px;" <%= "open" if active_ranges.positive? %>>
-      <summary class="checklist-filter-toggle <%= "active" if active_ranges.positive? %>">
-        <span class="checklist-filter-label">Filtres numériques<%= active_ranges.positive? ? " · #{active_ranges} actif#{"s" if active_ranges > 1}" : " · salariés, visibles, primes, ARR" %></span>
-        <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
-      </summary>
-      <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" }, style: "display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;" do %>
+    <div class="numeric-filters" style="margin-bottom:12px;">
+      <%= form_with url: arr_et_primes_path, method: :get, data: { turbo_action: "replace" }, style: "display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;" do %>
         <%= preserved_query_fields(*panel_metrics.flat_map { |key, _| [ "#{key}_min", "#{key}_max" ] }, "ap_page") %>
         <% panel_metrics.each do |key, label| %>
           <% min, max = @ranges[key] %>
           <%= render "shared/range_filter", min_name: "#{key}_min", max_name: "#{key}_max", min: min, max: max,
                 legend: format(label, basis: basis) + (key.in?(%i[salaries_count visible_employees]) ? "" : " (€)") %>
         <% end %>
-        <p class="muted-count" style="flex-basis:100%;margin:0;">Bornes incluses, appliquées à chaque deal. Les chiffres clés et l’export suivent les filtres.</p>
+        <p class="muted-count" style="flex-basis:100%;margin:0;">Bornes incluses, appliquées à chaque deal (par défaut, 20 salariés déclarés au moins : videz le champ pour tout voir). Les chiffres clés et l’export suivent les filtres.</p>
       <% end %>
-    </details>
+    </div>
 
     <div class="table-scroll">
       <table class="deals-table">

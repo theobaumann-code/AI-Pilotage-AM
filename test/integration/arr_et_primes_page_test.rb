@@ -39,7 +39,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
 
   test "shows Analytics' deals with their Responsable AM and date d'effet" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026)
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026)
     assert_response :success
     assert_equal [ "Groupe Alpha", "Jean TNS", "Sans Prix" ], listed, "sorted by retained ARR, the unestimable last"
     assert_select "th", text: /Responsable AM/
@@ -60,21 +60,21 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
 
   test "filters by taux d'affiliation and taux de visibles, in percent, from the top of the page" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026)
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026)
     assert_select ".onboarding-filters input[name=affiliation_rate_min]"
     assert_select ".onboarding-filters input[name=visibility_rate_max]"
 
-    get arr_et_primes_path(annee: 2026, affiliation_rate_min: "70", affiliation_rate_max: "80")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, affiliation_rate_min: "70", affiliation_rate_max: "80")
     assert_equal [ "Groupe Alpha" ], listed
-    get arr_et_primes_path(annee: 2026, visibility_rate_min: "100")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, visibility_rate_min: "100")
     assert_equal [ "Jean TNS" ], listed
-    get arr_et_primes_path(annee: 2026, visibility_rate_max: "70")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, visibility_rate_max: "70")
     assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
   end
 
   test "shows the key figures of the deals shown" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026)
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026)
     assert_select ".summary-cards#chiffres-cles .metric-card", 3, "the Vue globale cards"
     assert_select "#chiffres-cles .metric-card-title", text: "Comptes sans AM"
     assert_select "#chiffres-cles .metric-col-label", text: /ARR > 5,000 €/
@@ -87,60 +87,60 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "#chiffres-cles .metric-col-value", text: "80.0%"
     assert_operator @response.body.index("onboarding-filters"), :<, @response.body.index("chiffres-cles"), "the filters come first"
 
-    get arr_et_primes_path(annee: 2026, am: [ "Paul AM" ])
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, am: [ "Paul AM" ])
     assert_equal 1, @controller.instance_variable_get(:@key_figures)[:with_am], "they follow the filters"
   end
 
   test "filters by Responsable AM, Sans AM included" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026, am: [ "Sans AM" ])
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, am: [ "Sans AM" ])
     assert_equal [ "Jean TNS" ], listed
     assert_select "input[type=checkbox][name='am[]'][value='Sans AM'][checked]"
-    get arr_et_primes_path(annee: 2026, am: [ "Claire AM", "Sans AM" ])
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, am: [ "Claire AM", "Sans AM" ])
     assert_equal [ "Groupe Alpha", "Jean TNS" ], listed
   end
 
   test "the date d'effet can be after, before or on a date" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026, effet_mode: "apres", effet_du: "2026-06-01")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, effet_mode: "apres", effet_du: "2026-06-01")
     assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
     assert_select "select[name=effet_mode] option[selected][value=apres]"
     assert_select "input[name=effet_au]", 0
 
-    get arr_et_primes_path(annee: 2026, effet_mode: "avant", effet_au: "2026-04-30")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, effet_mode: "avant", effet_au: "2026-04-30")
     assert_equal [ "Groupe Alpha", "Jean TNS" ], listed
     assert_select "input[name=effet_du]", 0
 
-    get arr_et_primes_path(annee: 2026, effet_mode: "avant", effet_du: "2026-04-30")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, effet_mode: "avant", effet_du: "2026-04-30")
     assert_equal [ "Groupe Alpha", "Jean TNS" ], listed, "switching mode keeps the date picked"
 
-    get arr_et_primes_path(annee: 2026, effet_mode: "le", effet_du: "2026-06-01")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, effet_mode: "le", effet_du: "2026-06-01")
     assert_equal [ "Sans Prix" ], listed
     assert_match "Contrats prenant effet du 01/06/2026 au 01/06/2026", @response.body
   end
 
   test "filters by date d'effet, team, search and numeric bounds" do
     sign_in @admin
-    get arr_et_primes_path(annee: 2026, effet_du: "2026-06-01", effet_au: "2026-12-31")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, effet_du: "2026-06-01", effet_au: "2026-12-31")
     assert_equal [ "Groupe Alpha", "Sans Prix" ], listed
     assert_match "Contrats prenant effet du 01/06/2026 au 31/12/2026", @response.body
 
-    get arr_et_primes_path(annee: 2026, equipe: "Inbound")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, equipe: "Inbound")
     assert_equal [ "Jean TNS" ], listed
 
-    get arr_et_primes_path(annee: 2026, q: "paul")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, q: "paul")
     assert_equal [ "Sans Prix" ], listed
 
-    get arr_et_primes_path(annee: 2026, arr_min: "200")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, arr_min: "200")
     assert_equal [ "Groupe Alpha" ], listed
 
-    get arr_et_primes_path(annee: 2026, ap_sort: "am", ap_dir: "asc")
+    get arr_et_primes_path(salaries_count_min: "", annee: 2026, ap_sort: "am", ap_dir: "asc")
     assert_equal [ "Groupe Alpha", "Sans Prix", "Jean TNS" ], listed, "the deal without AM last"
   end
 
   test "exports the filtered deals with the Analytics columns, the AM and the date d'effet" do
     sign_in @admin
-    get export_arr_et_primes_path(annee: 2026, base: "TTC", effet_au: "2026-04-30")
+    get export_arr_et_primes_path(salaries_count_min: "", annee: 2026, base: "TTC", effet_au: "2026-04-30")
     assert_response :success
     rows = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
     assert_equal [ "Commercial", "Responsable AM", "Deal" ], rows.first.first(3)
@@ -168,6 +168,23 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     post refresh_arr_et_primes_path(annee: 2026)
     assert @analytics.forced
     assert_redirected_to arr_et_primes_path(annee: 2026)
+  end
+
+  test "keeps by default the groups with at least 20 employees declared, with the numeric filters always shown" do
+    sign_in @admin
+    get arr_et_primes_path(annee: 2026)
+    assert_equal [ "Groupe Alpha" ], listed, "Jean TNS (1) and Sans Prix (5) are under 20 employees"
+    assert_select "input[name=salaries_count_min][value='20']"
+    assert_select "summary", { text: /Filtres numériques/, count: 0 }, "no dropdown to open"
+    assert_select "input[name=arr_min]"
+    assert_select "meta[name=turbo-refresh-scroll][content=preserve]"
+    assert_select "th.sortable a[data-turbo-action=replace]"
+
+    get export_arr_et_primes_path(annee: 2026)
+    assert_equal [ "Groupe Alpha" ], CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";").drop(1).map { |r| r[2] }
+
+    get arr_et_primes_path(annee: 2026, salaries_count_min: "")
+    assert_equal [ "Groupe Alpha", "Jean TNS", "Sans Prix" ], listed, "an emptied field lifts the filter"
   end
 
   test "says what is missing when Analytics cannot be read" do

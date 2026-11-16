@@ -16,7 +16,9 @@ class GestionDroitsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "AM Droits", @response.body
     assert_match "+ Nouvel AM", @response.body
-    assert_match "Rendre admin", @response.body
+    assert_no_match "Rendre admin", @response.body
+    assert_no_match "Rendre KAM", @response.body
+    assert_select "#edit-am-role option", text: "Admin"
   end
 
   test "a KAM can also access it" do

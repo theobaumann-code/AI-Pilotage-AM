@@ -75,13 +75,15 @@ class UsersController < ApplicationController
     attrs = params.require(:user).permit(:name, :email, :role)
 
     if attrs[:role].present? && !User::ADMIN_ROLE_LABELS.include?(attrs[:role]) && last_active_admin?(user)
-      return redirect_to pilotage_path, alert: "Impossible : il doit rester au moins un administrateur actif."
+      return redirect_to gestion_droits_path, alert: "Impossible : il doit rester au moins un administrateur actif."
     end
 
+    # Back to Gestion des droits, where this ✎ panel lives - if the editor just demoted themself,
+    # that page's own require_admin! bounces them on to root.
     if user.update(attrs)
-      redirect_to pilotage_path, notice: "Identifiants de #{user.name} mis à jour."
+      redirect_to gestion_droits_path, notice: "#{user.name} mis à jour (#{user.role_label})."
     else
-      redirect_to pilotage_path, alert: user.errors.full_messages.to_sentence
+      redirect_to gestion_droits_path, alert: user.errors.full_messages.to_sentence
     end
   end
 

@@ -779,3 +779,126 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 @media (max-width:1300px){.kanban{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media (max-width:1000px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:560px){.kanban{grid-template-columns:1fr;}}
+
+
+/* ---- Dashboard CSM (Looker Studio "BI - CSM" > "Vue d'ensemble CSM") ----
+   Typography of the SideCare design system (TizyCore > Shared > Typography): titles in Fraunces, bold, line height
+   1.2 - H1 30px, H2 21px; text in Satoshi, line height 1.5 - 16, 15, 14, 12 or 11px, weights 300 to 900; text colors
+   dark, dark-80, dark-60, dark-40. Figures are data, not titles: Satoshi, at the H1 size. */
+.csm-dashboard-page{
+  --ds-dark:#0f0f0f;--ds-dark-80:#3f3f3f;--ds-dark-60:#6f6f6f;--ds-dark-40:#9f9f9f;
+  --ds-success:#086344;--ds-danger:#fb6161;
+  --ds-fraunces:"Fraunces",serif;--ds-satoshi:"Satoshi","Segoe UI",sans-serif;
+  font-family:var(--ds-satoshi);font-size:14px;line-height:21px;font-weight:400;color:var(--ds-dark);
+}
+/* H1 - page title, with its "PILOTAGE AM" eyebrow in Text 11 bolder */
+.app-content main.csm-dashboard-page > .section-title{font-family:var(--ds-fraunces);font-size:30px;line-height:36px;font-weight:700;letter-spacing:normal;color:var(--ds-dark);margin:0 0 8px;}
+.app-content main.csm-dashboard-page > .section-title::before{font-family:var(--ds-satoshi);font-size:11px;line-height:16.5px;font-weight:900;margin-bottom:8px;}
+/* Text 15 - page intro */
+.app-content main.csm-dashboard-page > .section-sub{font-size:15px;line-height:22.5px;font-weight:400;color:var(--ds-dark-60);}
+/* Text 14 - sync bar and buttons */
+.csm-dashboard-page .bi-sync-bar{font-size:14px;line-height:21px;color:var(--ds-dark-60);}
+.csm-dashboard-page .bi-sync-bar strong{font-weight:700;color:var(--ds-dark);}
+.csm-dashboard-page .button,.csm-dashboard-page button{font-size:14px;line-height:21px;font-weight:600;}
+.csm-dashboard-page .empty-state{font-size:14px;line-height:21px;color:var(--ds-dark-60);}
+/* Filters: Text 12 bold labels, Text 14 values */
+.csm-filters form{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.csm-dashboard-page .toolbar label.csm-date-field{font-size:12px;line-height:18px;font-weight:700;color:var(--ds-dark-60);}
+.csm-date-field input{min-height:var(--control-height);padding:6px 12px;border-radius:9px;border:1px solid var(--border-strong);background:#fff;
+  font-family:var(--ds-satoshi);font-size:14px;line-height:21px;font-weight:400;color:var(--ds-dark);}
+.csm-dashboard-page .checklist-filter-toggle{font-size:12px;line-height:18px;font-weight:700;}
+.csm-dashboard-page .checklist-filter-option{font-size:14px;line-height:21px;font-weight:400;color:var(--ds-dark);}
+/* KPI cards */
+.csm-kpis{display:grid;gap:16px;margin-bottom:16px;}
+.csm-kpis--3{grid-template-columns:repeat(3,minmax(0,1fr));}
+.csm-kpis--5{grid-template-columns:repeat(5,minmax(0,1fr));}
+.csm-kpi{background:#ffffff;border:1px solid #e7e7e7;border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;}
+/* Card colors of the SideCare cards: white with a #e7e7e7 border, the highlighted ones (highlight: true in _kpi) in
+   burgundy #6d092a - their text then turns white to stay readable. */
+.csm-dashboard-page .section-card{background:#ffffff;border-color:#e7e7e7;}
+.csm-kpi.csm-kpi--highlight{background:#6d092a;border-color:#6d092a;}
+.csm-kpi.csm-kpi--highlight :is(.csm-kpi-title,.csm-kpi-value,.csm-kpi-note,.csm-kpi-evolution){color:#ffffff;}
+/* Number colors of the SideCare cards: green #167041 and burgundy #6d092a. */
+.csm-kpi-value.csm-kpi-value--green{color:#167041;}
+.csm-kpi-value.csm-kpi-value--burgundy{color:#6d092a;}
+.csm-kpi-title{font-size:14px;line-height:21px;font-weight:600;color:var(--ds-dark-60);}
+.csm-kpi-value{font-family:var(--ds-satoshi);font-size:30px;line-height:36px;font-weight:700;color:var(--ds-dark);font-variant-numeric:tabular-nums;}
+.csm-kpi-evolution{font-size:12px;line-height:18px;font-weight:700;}
+.csm-kpi-evolution.up{color:var(--ds-success);}
+.csm-kpi-evolution.down{color:var(--ds-danger);}
+.csm-kpi-note{font-size:12px;line-height:18px;font-weight:400;color:var(--ds-dark-60);margin-top:auto;padding-top:6px;}
+/* "Comment c'est calculé" under each KPI card: Text 14 bold burgundy link, opening the table, fields and calculation in
+   a panel over the page (Text 14 on #f7f6f6, fields as code on #ede4e6), so no card changes size. On a burgundy card
+   the link turns white. */
+.csm-kpi{position:relative;}
+.csm-kpi-calc{align-self:stretch;margin-top:12px;text-align:center;}
+.csm-kpi-calc summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:14px;line-height:21px;font-weight:700;color:#6d092a;}
+.csm-kpi-calc summary::-webkit-details-marker{display:none;}
+.csm-kpi-calc summary:hover{text-decoration:underline;}
+.csm-kpi-calc summary i{font-size:14px;}
+.csm-kpi.csm-kpi--highlight .csm-kpi-calc summary{color:#ffffff;}
+.csm-kpi-calc-body{position:absolute;z-index:30;left:0;top:calc(100% + 8px);width:max(100%, 300px);text-align:left;padding:12px 14px;
+  border-radius:12px;border:1px solid #e7e7e7;box-shadow:0 12px 28px rgba(48,17,17,.16);background:#f7f6f6;
+  font-size:14px;line-height:21px;font-weight:400;color:var(--ds-dark-80);}
+.csm-kpi-calc-body p{margin:0;}
+.csm-kpi-calc-body code{padding:1px 5px;border-radius:5px;background:#ede4e6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12px;line-height:18px;color:var(--ds-dark);overflow-wrap:anywhere;}
+.csm-kpis > .csm-kpi:last-child .csm-kpi-calc-body{left:auto;right:0;}
+/* H2 - chart title; Text 12 legend, Text 11 axis and bar labels */
+.csm-dashboard-page .section-card h2{font-family:var(--ds-fraunces);font-size:21px;line-height:25.2px;font-weight:700;letter-spacing:normal;color:var(--ds-dark);}
+.csm-legend{display:flex;gap:16px;font-size:12px;line-height:18px;font-weight:500;color:var(--ds-dark-60);}
+.csm-legend span{display:inline-flex;align-items:center;gap:6px;}
+.csm-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;}
+.csm-swatch--recus,.csm-bar--recus{background:#167041;}
+.csm-swatch--resolus,.csm-bar--resolus{background:var(--primary);}
+.csm-swatch.csm-bar--green,.csm-bar.csm-bar--green{background:#167041;}
+.csm-chart{display:grid;grid-template-columns:repeat(var(--csm-months),minmax(44px,1fr));gap:8px;overflow-x:auto;padding-top:22px;}
+.csm-chart-month{display:flex;flex-direction:column;align-items:stretch;min-width:0;}
+.csm-chart-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:240px;border-bottom:1px solid var(--border-strong);}
+.csm-bar{position:relative;width:42%;max-width:28px;min-height:1px;border-radius:4px 4px 0 0;}
+.csm-bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;line-height:16.5px;font-weight:500;color:var(--ds-dark-60);white-space:nowrap;}
+.csm-chart-label{text-align:center;font-size:11px;line-height:16.5px;font-weight:400;color:var(--ds-dark-60);margin-top:6px;white-space:nowrap;}
+/* Sub-pages: tabs (Text 14), card notes (Text 12), tables (Text 12 bold headers, Text 14 cells) */
+.csm-subnav{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--border-strong);}
+.csm-subnav-link{padding:10px 14px;margin-bottom:-1px;border-bottom:3px solid transparent;font-size:14px;line-height:21px;font-weight:600;color:var(--ds-dark-60);text-decoration:none;}
+.csm-subnav-link:hover{color:var(--ds-dark);text-decoration:none;}
+.csm-subnav-link.active{color:var(--burgundy);border-bottom-color:var(--primary);font-weight:700;}
+.csm-client-input{min-width:260px;}
+.csm-kpis--4{grid-template-columns:repeat(4,minmax(0,1fr));}
+.csm-kpi-stack{display:grid;grid-auto-rows:1fr;gap:16px;align-content:center;}
+.csm-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;}
+.csm-grid-2 > .section-card{margin-bottom:0;}
+.csm-grid-2--wide-left{grid-template-columns:minmax(0,2fr) minmax(0,1fr);}
+.csm-dashboard-page .section-card{margin-bottom:16px;}
+.csm-card-note{margin:-6px 0 12px;font-size:12px;line-height:18px;font-weight:400;color:var(--ds-dark-60);}
+.csm-table-scroll{max-height:560px;overflow:auto;border:1px solid var(--border);border-radius:10px;}
+.csm-table{width:100%;min-width:0;border-collapse:collapse;background:transparent;font-size:14px;line-height:21px;font-weight:400;color:var(--ds-dark);font-variant-numeric:tabular-nums;}
+.csm-table thead th{position:sticky;top:0;z-index:1;background:var(--cream);text-align:left;padding:8px 12px;font-family:var(--ds-satoshi);font-size:12px;line-height:18px;font-weight:700;letter-spacing:normal;text-transform:none;color:var(--ds-dark-80);white-space:normal;vertical-align:bottom;border-bottom:0;}
+.csm-table thead th.numeric{text-align:right;}
+.csm-table tbody td{padding:7px 12px;font-size:14px;line-height:21px;border-bottom:1px solid var(--border);}
+.csm-table tbody tr:hover td{background:var(--cream-light);}
+.csm-table .numeric{text-align:right;white-space:nowrap;}
+.csm-table .numeric-id{color:var(--ds-dark-60);}
+.csm-table td.csm-cell-late{background:#fde3e3;color:var(--ds-dark);font-weight:700;}
+.csm-table-count{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--ds-dark-60);}
+.csm-bar--wide{width:60%;max-width:72px;}
+.csm-bar-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.csm-bar-list li{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr) 56px;align-items:center;gap:12px;}
+.csm-bar-list-label{font-size:14px;line-height:21px;color:var(--ds-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.csm-bar-list-track{height:14px;border-radius:4px;background:var(--cream-light);overflow:hidden;}
+.csm-bar-list-fill{display:block;height:100%;border-radius:4px;background:#167041;}
+.csm-bar-list-value{text-align:right;font-size:14px;line-height:21px;font-weight:600;color:var(--ds-dark);font-variant-numeric:tabular-nums;}
+.csm-svg{width:100%;height:auto;display:block;}
+.csm-svg-grid{stroke:var(--border-strong);stroke-width:1;}
+.csm-svg-axis{font-family:var(--ds-satoshi);font-size:11px;fill:var(--ds-dark-60);}
+.csm-svg-line{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;}
+.csm-svg-dot{stroke:#fff;stroke-width:1.5;}
+.csm-line--recus.csm-svg-line{stroke:#167041;}
+.csm-line--recus.csm-svg-dot{fill:#167041;}
+.csm-line--resolus.csm-svg-line{stroke:var(--primary);}
+.csm-line--resolus.csm-svg-dot{fill:var(--primary);}
+.csm-dashboard-page .csm-legend{margin-bottom:8px;}
+@media (max-width:1100px){.csm-kpis--5{grid-template-columns:repeat(3,minmax(0,1fr));}.csm-kpis--4{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:900px){.csm-grid-2,.csm-grid-2--wide-left{grid-template-columns:1fr;}}
+@media (max-width:700px){.csm-kpis--3,.csm-kpis--4,.csm-kpis--5{grid-template-columns:1fr;}.csm-bar-list li{grid-template-columns:minmax(90px,140px) minmax(0,1fr) 48px;}}

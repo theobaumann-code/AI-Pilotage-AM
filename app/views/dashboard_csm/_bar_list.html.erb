@@ -1,0 +1,11 @@
+<%# A horizontal bar chart: rows [{ label:, value: }], biggest first. %>
+<% max = [ rows.map { |r| r[:value] }.max.to_i, 1 ].max %>
+<ol class="csm-bar-list">
+  <% rows.each do |r| %>
+    <li>
+      <span class="csm-bar-list-label"><%= r[:label] %></span>
+      <span class="csm-bar-list-track"><span class="csm-bar-list-fill" style="width: <%= (r[:value] * 100.0 / max).round(1) %>%;"></span></span>
+      <span class="csm-bar-list-value"><%= csm_num(r[:value]) %></span>
+    </li>
+  <% end %>
+</ol>

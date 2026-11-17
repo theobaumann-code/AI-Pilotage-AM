@@ -1,0 +1,48 @@
+<%= render "header", intro: "Activité et charge de chaque agent." %>
+<% d = @dashboard %>
+
+<% if @last_synced_at.nil? %>
+  <%= render "empty" %>
+<% else %>
+  <section class="section-card">
+    <div class="table-toolbar"><h2>Activité par agent</h2></div>
+    <p class="csm-card-note">% du volume : part de cet agent dans l'ensemble des tickets résolus par tous les agents sur la période.</p>
+    <% rows = d.activity_by_agent %>
+    <% if rows.empty? %>
+      <div class="empty-state">Aucun ticket pour ces filtres.</div>
+    <% else %>
+      <div class="csm-table-scroll">
+        <table class="csm-table">
+          <thead>
+            <tr><th>Agent</th><th class="numeric">Tickets reçus</th><th class="numeric">Tickets résolus</th><th class="numeric">% du volume</th>
+                <th class="numeric">CSAT</th><th class="numeric">Avis positifs</th><th class="numeric">Avis négatifs</th></tr>
+          </thead>
+          <tbody>
+            <% rows.each do |r| %>
+              <tr>
+                <td><%= r[:agent] %></td>
+                <td class="numeric"><%= csm_num(r[:recus]) %></td>
+                <td class="numeric"><%= csm_num(r[:resolus]) %></td>
+                <td class="numeric"><%= csm_pct(r[:part]) %></td>
+                <td class="numeric"><%= csm_pct(r[:csat]) %></td>
+                <td class="numeric"><%= csm_num(r[:avis_positifs]) %></td>
+                <td class="numeric"><%= csm_num(r[:avis_negatifs]) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="section-card">
+    <div class="table-toolbar"><h2>Charge en cours par agent</h2></div>
+    <p class="csm-card-note">Tickets en stock affectés à chaque agent.</p>
+    <% stock = d.stock_by_agent %>
+    <% if stock.empty? %>
+      <div class="empty-state">Aucun ticket en stock pour ces filtres.</div>
+    <% else %>
+      <%= render "bar_list", rows: stock.map { |s| { label: s[:agent], value: s[:value] } } %>
+    <% end %>
+  </section>
+<% end %>

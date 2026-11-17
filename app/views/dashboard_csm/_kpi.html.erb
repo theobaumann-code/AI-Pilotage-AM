@@ -1,0 +1,21 @@
+<%# One KPI card: title, value, optional evolution (a CsmDashboard#evolution key), note, highlight (burgundy card), value_color (:green or :burgundy number) and calc (a DashboardCsmHelper::CALCULATIONS key,
+    shown under "Comment c'est calculé"). %>
+<div class="csm-kpi <%= "csm-kpi--highlight" if local_assigns[:highlight] %>">
+  <div class="csm-kpi-title"><%= title %></div>
+  <div class="csm-kpi-value <%= "csm-kpi-value--#{value_color}" if local_assigns[:value_color] %>"><%= value %></div>
+  <% if local_assigns[:evolution] && (e = @dashboard.evolution(evolution)) %>
+    <span class="csm-kpi-evolution <%= e >= 0 ? "up" : "down" %>"
+          title="Par rapport au <%= l(@dashboard.previous_start, format: "%d/%m/%Y") %> - <%= l(@dashboard.previous_end, format: "%d/%m/%Y") %>">
+      <i class="fa-solid <%= e >= 0 ? "fa-arrow-up" : "fa-arrow-down" %>" aria-hidden="true"></i>
+      <%= number_with_precision(e.abs, precision: 1, separator: ",") %> %
+    </span>
+  <% end %>
+  <% if local_assigns[:note] %><div class="csm-kpi-note"><%= note %></div><% end %>
+  <% if local_assigns[:calc] %>
+    <%# One detail open at a time on the page (same name): opening another closes it. %>
+    <details class="csm-kpi-calc" name="csm-kpi-calc">
+      <summary><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Comment c'est calculé</summary>
+      <div class="csm-kpi-calc-body"><%= csm_calculation(calc) %></div>
+    </details>
+  <% end %>
+</div>

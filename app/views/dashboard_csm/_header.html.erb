@@ -1,0 +1,50 @@
+<%# Title, sync bar, sub-navigation and filters of every "Dashboard CSM" page. intro: the page's own sentence. %>
+<% content_for :title, "Dashboard CSM - Pilotage NRR" %>
+<% content_for :page_class, "csm-dashboard-page" %>
+
+<h1 class="section-title">Dashboard CSM</h1>
+<p class="section-sub"><%= intro %> Reprise du rapport Looker Studio « BI - CSM ». Source : Zendesk.</p>
+
+<div class="bi-sync-bar">
+  <span>
+    <% if @last_synced_at %>
+      Dernier import BI des tickets Zendesk : <strong><%= l(@last_synced_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %></strong>.
+      Import chaque jour à 11h05 et 17h05.
+    <% else %>
+      <strong>Aucune donnée BI synchronisée pour l'instant.</strong>
+    <% end %>
+  </span>
+  <% if current_user.admin? %>
+    <%= button_to "Synchroniser maintenant", sync_dashboard_csm_path, class: "button", form: { style: "display:inline;" },
+          data: { turbo_submits_with: "Synchronisation…" } %>
+  <% end %>
+</div>
+
+<nav class="csm-subnav" aria-label="Pages du Dashboard CSM">
+  <% DashboardCsmController::PAGES.each do |action, label| %>
+    <% current = action_name == action.to_s %>
+    <%= link_to label, csm_page_path(action), class: "csm-subnav-link #{"active" if current}", aria: { current: ("page" if current) } %>
+  <% end %>
+</nav>
+
+<div class="toolbar csm-filters">
+  <%= form_with url: csm_page_path(action_name), method: :get, data: { turbo_action: "replace" } do %>
+    <%= preserved_query_fields("du", "au", "equipes", "equipes_open", "agents", "agents_open", "clients", "clients_open") %>
+    <label class="csm-date-field">Du <%= date_field_tag :du, @start_date, onchange: "this.form.requestSubmit()" %></label>
+    <label class="csm-date-field">au <%= date_field_tag :au, @end_date, onchange: "this.form.requestSubmit()" %></label>
+    <%= render "shared/checklist_filter", param_name: "equipes", options: @equipe_options, selected: @equipes, legend: "Équipe" %>
+    <%= render "shared/checklist_filter", param_name: "agents", options: @agent_options, selected: @agents, legend: "Agent" %>
+    <% if local_assigns[:client_filter] %>
+      <label class="csm-date-field">Client
+        <%= text_field_tag "clients[]", @clients.first, list: "csm-clients", placeholder: "Tous les clients",
+              class: "csm-client-input", onchange: "this.form.requestSubmit()" %>
+      </label>
+      <datalist id="csm-clients">
+        <% @client_options.each do |client| %><option value="<%= client %>"></option><% end %>
+      </datalist>
+    <% end %>
+    <% if params[:du].present? || params[:au].present? || @equipes.any? || @agents.any? || @clients.any? %>
+      <%= link_to "Réinitialiser", url_for(action: action_name, only_path: true), class: "button ghost-burgundy" %>
+    <% end %>
+  <% end %>
+</div>

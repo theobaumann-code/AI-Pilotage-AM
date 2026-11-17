@@ -1,0 +1,22 @@
+<%# A vertical bar chart. groups: [{ label:, values: [n, ...] }], series: [{ name:, css: }] in the values' order. %>
+<% max = [ groups.flat_map { |g| g[:values] }.max.to_i, 1 ].max %>
+<% if series.size > 1 %>
+  <div class="csm-legend">
+    <% series.each do |s| %><span><i class="csm-swatch <%= s[:css] %>"></i><%= s[:name] %></span><% end %>
+  </div>
+<% end %>
+<div class="csm-chart" style="--csm-months: <%= groups.size %>;">
+  <% groups.each do |g| %>
+    <div class="csm-chart-month">
+      <div class="csm-chart-bars">
+        <% g[:values].each_with_index do |v, i| %>
+          <div class="csm-bar <%= series[i][:css] %> <%= "csm-bar--wide" if series.size == 1 %>" style="height: <%= (v * 100.0 / max).round(1) %>%;"
+               title="<%= g[:label] %> - <%= series[i][:name] %> : <%= v %>">
+            <span><%= csm_kilo(v) %></span>
+          </div>
+        <% end %>
+      </div>
+      <div class="csm-chart-label"><%= g[:label] %></div>
+    </div>
+  <% end %>
+</div>

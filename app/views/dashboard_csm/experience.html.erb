@@ -1,0 +1,51 @@
+<%= render "header", intro: "Expérience client : délai de première réponse et satisfaction." %>
+<% d = @dashboard %>
+
+<% if @last_synced_at.nil? %>
+  <%= render "empty" %>
+<% else %>
+  <div class="csm-grid-2 csm-grid-2--wide-left">
+    <section class="section-card">
+      <div class="table-toolbar"><h2>Délai de première réponse (heures ouvrées)</h2></div>
+      <%= render "column_chart", series: [ { name: "Tickets reçus", css: "csm-bar--recus" } ],
+            groups: d.first_reply_by_tranche.map { |t| { label: t[:label], values: [ t[:value] ] } } %>
+    </section>
+    <div class="csm-kpi-stack">
+      <%= render "kpi", title: "Médiane première réponse (h)", value: csm_num(d.first_reply_median, 2), note: "En heures ouvrées", highlight: true, calc: :mediane %>
+      <%= render "kpi", title: "% répondu en moins de 4h", value: csm_pct(d.first_reply_under_4h), note: "Part des tickets reçus ayant une première réponse en moins de 4 heures ouvrées", value_color: :green, calc: :moins_4h %>
+    </div>
+  </div>
+
+  <div class="csm-grid-2">
+    <section class="section-card">
+      <div class="table-toolbar"><h2>CSAT au fil du temps</h2></div>
+      <p class="csm-card-note">Par mois, axe à partir de 85 %.</p>
+      <% months = d.monthly_csat %>
+      <% if months.none? { |m| m[:csat] } %>
+        <div class="empty-state">Aucun avis pour ces filtres.</div>
+      <% else %>
+        <%= csm_line_chart(labels: months.map { |m| CsmDashboard::MONTHS[m[:month].month - 1] },
+              series: [ { name: "CSAT", values: months.map { |m| m[:csat] }, css: "csm-line--recus" } ],
+              y_min: 85, y_max: 100, ticks: 3, format: ->(v) { csm_pct(v, 0) }) %>
+      <% end %>
+    </section>
+    <section class="section-card">
+      <div class="table-toolbar"><h2>Première réponse par semaine (heures ouvrées)</h2></div>
+      <p class="csm-card-note">Depuis juin 2026, semaine du lundi.</p>
+      <% weeks = d.weekly_first_reply %>
+      <% if weeks.empty? %>
+        <div class="empty-state">Aucune première réponse mesurée sur cette période.</div>
+      <% else %>
+        <div class="csm-legend">
+          <span><i class="csm-swatch csm-swatch--recus"></i>Médiane première réponse (h)</span>
+          <span><i class="csm-swatch csm-swatch--resolus"></i>Temps de première réponse moyen (h)</span>
+        </div>
+        <% y_max = [ (weeks.map { |w| [ w[:median], w[:mean] ].max }.max / 2.0).ceil * 2, 2 ].max %>
+        <%= csm_line_chart(labels: weeks.map { |w| "#{w[:week].day} #{CsmDashboard::MONTHS[w[:week].month - 1]}" },
+              series: [ { name: "Médiane première réponse (h)", values: weeks.map { |w| w[:median] }, css: "csm-line--recus" },
+                        { name: "Temps de première réponse moyen (h)", values: weeks.map { |w| w[:mean] }, css: "csm-line--resolus" } ],
+              y_min: 0, y_max: y_max, ticks: 4, format: ->(v) { csm_num(v, 0) }, label_every: (weeks.size / 8.0).ceil.clamp(1, 52)) %>
+      <% end %>
+    </section>
+  </div>
+<% end %>

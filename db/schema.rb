@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -125,6 +125,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.index "lower((name)::text)", name: "index_companies_on_lower_name", unique: true
     t.index ["referent_id"], name: "index_companies_on_referent_id"
     t.index ["user_id"], name: "index_companies_on_user_id"
+  end
+
+  create_table "csm_ticket_events", force: :cascade do |t|
+    t.string "evenement", null: false
+    t.date "jour", null: false
+    t.bigint "ticket_id", null: false
+    t.string "status"
+    t.string "equipe", null: false
+    t.string "agent", null: false
+    t.string "organisation"
+    t.string "cause_racine"
+    t.boolean "client_interne", default: false, null: false
+    t.boolean "entrant", default: false, null: false
+    t.boolean "sortant", default: false, null: false
+    t.boolean "en_stock", default: false, null: false
+    t.boolean "avis_positif", default: false, null: false
+    t.boolean "avis_negatif", default: false, null: false
+    t.boolean "avec_metriques", default: false, null: false
+    t.boolean "reouvert", default: false, null: false
+    t.integer "nb_reponses", default: 0, null: false
+    t.boolean "transfert_equipe", default: false, null: false
+    t.boolean "fcr", default: false, null: false
+    t.float "resolution_ouvre_h"
+    t.float "premiere_reponse_ouvre_h"
+    t.date "date_creation_stock"
+    t.integer "j_sans_maj_stock"
+    t.integer "age_ouvres_stock"
+    t.datetime "synced_at", null: false
+    t.index ["evenement", "ticket_id"], name: "index_csm_ticket_events_on_evenement_and_ticket_id", unique: true
+    t.index ["jour"], name: "index_csm_ticket_events_on_jour"
   end
 
   create_table "deals", force: :cascade do |t|

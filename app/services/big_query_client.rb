@@ -21,6 +21,14 @@ class BigQueryClient
 
   # Runs `sql` and returns every row as a Hash keyed by column name, values cast from the result schema.
   def query(sql)
+    rows = []
+    each_page(sql) { |page| rows.concat(page) }
+    rows
+  end
+
+  # Runs `sql` and yields its rows one result page (up to 5 000 rows) at a time, so that a large result never sits in
+  # memory whole.
+  def each_page(sql)
     token = access_token
     response = request(:post, "#{base}/queries", token,
       { query: sql, useLegacySql: false, location: @location, timeoutMs: POLL_TIMEOUT_MS, maxResults: 5_000 })
@@ -34,12 +42,11 @@ class BigQueryClient
     end
 
     fields = response.dig("schema", "fields") || []
-    rows = parse_rows(response, fields)
+    yield parse_rows(response, fields)
     while (page_token = response["pageToken"])
       response = results(job_id, token, page_token: page_token)
-      rows.concat(parse_rows(response, fields))
+      yield parse_rows(response, fields)
     end
-    rows
   end
 
   private

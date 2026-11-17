@@ -40,6 +40,14 @@ Rails.application.routes.draw do
     post :reinstate
     post :onboarding_step
   end
+  resource :dashboard_csm, only: [ :show ], path: "dashboard-csm", controller: "dashboard_csm" do
+    get :pilotage
+    get :productivite
+    get :qualite
+    get :experience, path: "experience-client"
+    get :clients, path: "recap-client"
+    post :sync
+  end
   resource :sidecare_mcp_connection, only: [ :create, :destroy ] do
     get :callback
   end

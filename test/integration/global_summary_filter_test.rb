@@ -92,4 +92,21 @@ class GlobalSummaryFilterTest < ActionDispatch::IntegrationTest
     assert_no_match "10,000", global_cards
     assert_no_match "100,000", global_cards
   end
+
+  test "the AM filters leave out the Sans rôle users with no ARR confié, but keep those who carry some" do
+    roleless_with_arr = User.create!(email: "nr-arr-gsum@example.com", name: "Sans Role Arr Gsum", admin: true, active: true)
+    ProduitDeal.create!(company: Company.create!(name: "Client NR Gsum", user: roleless_with_arr), produit: "Mutuelle",
+      identifiant: "gsum-nr", college: "Cadre", assureur: "AXA", arr: 2_000, taux: 0, statut_renouvellement: "En cours")
+    assert_nil @admin.reload.poste
+
+    sign_in @admin
+    get pilotage_path
+    assert_response :success
+    %w[summary_ams risque_ams produit_ams upsell_ams churn_ams].each do |param|
+      options = @response.body.scan(/name="#{param}\[\]" value="([^"]+)"/).flatten
+      assert_includes options, @am_a.name, param
+      assert_includes options, roleless_with_arr.name, param
+      assert_not_includes options, @admin.name, param
+    end
+  end
 end

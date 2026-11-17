@@ -16,7 +16,14 @@ class PilotageController < ApplicationController
     @available_summary_roles = @available_roles + [ "Non accompagné" ]
     @summary_ams = Array(params[:summary_ams]).reject(&:blank?)
     @summary_roles = Array(params[:summary_roles]).reject(&:blank?)
-    @available_summary_ams = @active_ams.map(&:name)
+    # The AM filters leave out the "Sans rôle" users with no ARR confié (no produit deal carrying ARR in their
+    # portfolio) - admins/managers from outside the teams who would only lengthen the lists. The new-deal and
+    # reassign selects keep @active_ams in full.
+    roleless_without_arr = User.where(poste: nil).where.not(
+      id: Company.joins(:produit_deals).where("deals.arr > 0").select(:user_id)
+    )
+    @filter_ams = @active_ams.where.not(id: roleless_without_arr).map(&:name)
+    @available_summary_ams = @filter_ams
 
     # No filter at all → the non-accompagné book counts toward the total by default (that's the point of
     # this toggle). The moment any Équipe/AM filter narrows the view, it drops out unless "Non accompagné"
@@ -31,7 +38,7 @@ class PilotageController < ApplicationController
     @risque_statuts = Array(params[:risque_statuts]).reject(&:blank?)
     @risque_referents = Array(params[:risque_referents]).reject(&:blank?)
     @risque_manque_offres = params[:risque_manque_offres] == "1"
-    @available_risque_ams = @active_ams.map(&:name)
+    @available_risque_ams = @filter_ams
     @referent_candidates = User.active.managers.order(:name).to_a
     @available_referents = [ NO_REFERENT ] + @referent_candidates.map(&:name)
     @at_risk_companies = filtered_at_risk_companies
@@ -54,7 +61,7 @@ class PilotageController < ApplicationController
     @produit_taux_min = numeric_param(params[:produit_taux_min])
     @produit_taux_max = numeric_param(params[:produit_taux_max])
     @produit_statuts = Array(params[:produit_statuts]).reject(&:blank?)
-    @available_produit_ams = @active_ams.map(&:name)
+    @available_produit_ams = @filter_ams
     @global_produits = filtered_global_produits
     @produit_taux_avg = weighted_avg(@global_produits, :taux, :arr)
     @gprod_pager = TablePager.new(@global_produits, params: params, prefix: "gprod",
@@ -74,7 +81,7 @@ class PilotageController < ApplicationController
       }, default_sort: :nom)
 
     load_churn_filters
-    @available_churn_ams = @active_ams.map(&:name)
+    @available_churn_ams = @filter_ams
     @global_churned = filtered_global_churned
     @churn_arr_total = @global_churned.sum { |d| d.arr.to_f }
     @gchurn_pager = TablePager.new(@global_churned, params: params, prefix: "gchurn",
@@ -94,7 +101,7 @@ class PilotageController < ApplicationController
     @upsell_roles = Array(params[:upsell_roles]).reject(&:blank?)
     @upsell_produits = Array(params[:upsell_produits]).reject(&:blank?)
     @upsell_statuts = Array(params[:upsell_statuts]).reject(&:blank?)
-    @available_upsell_ams = @active_ams.map(&:name)
+    @available_upsell_ams = @filter_ams
     @global_upsells = filtered_global_upsells
     @upsell_montant_total = @global_upsells.sum(&:upsell_amount)
     @upsell_projection_total = @global_upsells.sum(&:projection)

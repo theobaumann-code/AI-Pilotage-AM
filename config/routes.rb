@@ -65,6 +65,11 @@ Rails.application.routes.draw do
     get :export
     post :refresh
   end
+  # "Suivi de l'onboarding", second tab: HubSpot's Sales PRO pipeline.
+  resource :pipeline_sales_pro, only: [ :show ], path: "suivi-onboarding/pipeline-sales-pro", controller: "pipeline_sales_pro" do
+    post :refresh
+    post :assign
+  end
   resources :companies, only: [ :create, :update, :destroy ] do
     member { patch :reassign_am }
   end

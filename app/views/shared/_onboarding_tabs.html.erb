@@ -1,0 +1,9 @@
+<%# "Suivi de l'onboarding": its two tabs, HubSpot's Sales PRO pipeline and Analytics' detail per signed deal. %>
+<nav class="page-tabs" aria-label="Suivi de l'onboarding">
+  <% [ [ "Pipeline Sales PRO", pipeline_sales_pro_path, "fa-solid fa-table-columns" ],
+       [ "Détail par deal", arr_et_primes_path, "fa-solid fa-table-list" ] ].each do |label, path, icon| %>
+    <%= link_to path, class: "page-tab #{"active" if current_page?(path)}", aria: { current: ("page" if current_page?(path)) } do %>
+      <i class="<%= icon %>" aria-hidden="true"></i> <%= label %>
+    <% end %>
+  <% end %>
+</nav>

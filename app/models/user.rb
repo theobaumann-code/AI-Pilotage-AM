@@ -23,6 +23,8 @@ class User < ApplicationRecord
   has_many :companies, dependent: :restrict_with_error
   # dependent: :restrict_with_error - mirrors the "one company = one AM" invariant: an AM with an active
   # portfolio can't simply be deleted (unlike the original's blind wipe); reassign or deactivate instead.
+  # A deleted AM's signed HubSpot deals go back to "à attribuer" on the Sales PRO board.
+  has_many :hubspot_deal_assignments, dependent: :destroy
 
   # Two independent things describe a user:
   # - their RÔLE in the organisation ("poste": AM, KAM, TL AM...), which drives the business side - account ceilings,

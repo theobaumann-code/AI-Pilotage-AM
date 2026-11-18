@@ -902,3 +902,30 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 @media (max-width:1100px){.csm-kpis--5{grid-template-columns:repeat(3,minmax(0,1fr));}.csm-kpis--4{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:900px){.csm-grid-2,.csm-grid-2--wide-left{grid-template-columns:1fr;}}
 @media (max-width:700px){.csm-kpis--3,.csm-kpis--4,.csm-kpis--5{grid-template-columns:1fr;}.csm-bar-list li{grid-template-columns:minmax(90px,140px) minmax(0,1fr) 48px;}}
+
+/* "Suivi de l'onboarding": its tabs, and the Sales PRO pipeline as a Kanban - one column per HubSpot stage, scrolled
+   sideways when the stages don't fit. */
+.page-tabs{display:flex;gap:4px;margin:6px 0 14px;border-bottom:1px solid var(--border-strong);overflow-x:auto;}
+.page-tab{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;font-size:14px;font-weight:600;color:var(--text-muted);
+  text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+.page-tab:hover{color:var(--text);background:var(--cream-light);}
+.page-tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+.sales-pro-kanban{grid-template-columns:repeat(var(--stage-count),minmax(230px,1fr));overflow-x:auto;padding-bottom:6px;}
+.sales-pro-kanban .kanban-cards{max-height:620px;}
+.kanban-column.is-won{background:var(--green-bg);}
+.kanban-column.is-lost{opacity:.75;}
+.sales-pro-column-total{margin:-4px 0 10px;font-size:12px;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;}
+.sales-pro-card{display:flex;flex-direction:column;gap:4px;transition:border-color .2s,box-shadow .2s;}
+.sales-pro-card.is-to-assign{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-bg);}
+.sales-pro-card.is-saved{border-color:var(--green);}
+.sales-pro-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.sales-pro-card-name{font-weight:700;color:var(--text);overflow-wrap:anywhere;}
+a.sales-pro-card-name:hover{color:var(--primary);}
+.sales-pro-card-amount{font-weight:700;color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sales-pro-assign label{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.sales-pro-assign-label{font-size:12px;font-weight:700;color:var(--text-muted);white-space:nowrap;}
+.kanban-card .sales-pro-assign select{margin-top:0;flex:1;min-width:0;}
+.sales-pro-assigned-by{font-size:11px;}
+.sales-pro-alert{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:10px 14px;border-radius:var(--radius-sm);
+  background:var(--amber-bg);color:#93511c;font-size:13px;}
+@media (max-width:560px){.sales-pro-kanban{grid-template-columns:repeat(var(--stage-count),minmax(220px,85vw));}}

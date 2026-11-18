@@ -8,6 +8,7 @@
 <% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
 
 <h1 class="section-title">Suivi de l'onboarding</h1>
+<%= render "shared/onboarding_tabs" %>
 <p class="section-sub">
   Deals signés dans l'année, chiffres de SideCare Analytics (Performance › ARR et primes), relus toutes les 30 minutes au plus<%
   if @closing.is_a?(Hash) && @closing.dig("current", "calculatedAt") %> - calcul du <%= l(Time.iso8601(@closing.dig("current", "calculatedAt")).in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %><% end %>.

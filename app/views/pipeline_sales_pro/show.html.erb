@@ -1,0 +1,113 @@
+<% content_for :title, "Pipeline Sales PRO - Pilotage NRR" %>
+<% keep_scroll_on_table_reloads %>
+<% eur = ->(v) { "#{number_with_delimiter(v.to_f.round, delimiter: " ")}€" } %>
+<% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : nil } %>
+
+<h1 class="section-title">Suivi de l'onboarding</h1>
+<%= render "shared/onboarding_tabs" %>
+<p class="section-sub">
+  Les deals du pipeline HubSpot « Sales PRO », une colonne par étape, relus toutes les 5 minutes au plus<%
+  if @board&.read_at %> - lecture du <%= l(@board.read_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %><% end %>.
+  Les étapes en cours montrent tous leurs deals ; les étapes clôturées (signés, perdus), ceux clôturés sur la période choisie.
+  Une fois le deal signé, attribuez-le à un AM : l'attribution est enregistrée dans Pilotage AM, HubSpot n'est pas modifié.
+</p>
+
+<% if @error %>
+  <div class="section-card"><p class="empty-state" role="alert"><%= @error %></p></div>
+<% else %>
+  <div class="filter-panel onboarding-filters">
+    <%= form_with url: pipeline_sales_pro_path, method: :get, class: "filter-panel-form", data: { turbo_action: "replace" } do %>
+      <%= preserved_query_fields("q", "periode", "etapes", "etapes_open", "sales", "sales_open", "am", "am_open") %>
+      <label class="filter-field">
+        <span class="filter-field-label">Recherche</span>
+        <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales…" %>
+      </label>
+      <label class="filter-field">
+        <span class="filter-field-label">Clôturés depuis</span>
+        <%= select_tag :periode, options_for_select(SalesProBoard::PERIODS.invert, @period), onchange: "this.form.requestSubmit()" %>
+      </label>
+      <div class="filter-field">
+        <span class="filter-field-label" aria-hidden="true">Étapes</span>
+        <%# The empty value keeps "etapes" in the URL once every box is unticked: no stage, rather than the default ones. %>
+        <%= hidden_field_tag "etapes[]", "", id: nil %>
+        <%= render "shared/checklist_filter", param_name: "etapes", options: @board.stages.map(&:label), selected: @stage_labels,
+              legend: "Étapes", empty_label: "Aucune" %>
+      </div>
+      <div class="filter-field">
+        <span class="filter-field-label" aria-hidden="true">Sales</span>
+        <%= render "shared/checklist_filter", param_name: "sales", options: @board.owner_options, selected: @owners, legend: "Sales", empty_label: "Tous" %>
+      </div>
+      <div class="filter-field">
+        <span class="filter-field-label" aria-hidden="true">AM attribué</span>
+        <%= render "shared/checklist_filter", param_name: "am", options: @board.am_options, selected: @ams, legend: "AM attribué", empty_label: "Tous" %>
+      </div>
+    <% end %>
+    <%= button_to refresh_pipeline_sales_pro_path(request.query_parameters), class: "button filter-panel-action",
+          form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
+      <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Relire HubSpot
+    <% end %>
+  </div>
+
+  <% if @to_assign.any? %>
+    <p class="sales-pro-alert">
+      <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+      <strong><%= @to_assign.size %> deal<%= "s" if @to_assign.size > 1 %> signé<%= "s" if @to_assign.size > 1 %> à attribuer</strong><%
+      if (total = @to_assign.sum { |d| d.amount.to_f }).positive? %> - <%= eur.call(total) %><% end %>
+    </p>
+  <% end %>
+
+  <div class="section-card" id="pipeline-sales-pro">
+    <% if @stages.empty? %>
+      <p class="kanban-empty">Aucune étape sélectionnée.</p>
+    <% else %>
+      <div class="kanban sales-pro-kanban" data-controller="deal-assign" style="--stage-count: <%= @stages.size %>">
+        <% @stages.each do |stage| %>
+          <% cards = @columns.fetch(stage.id, []) %>
+          <section class="kanban-column <%= "is-won" if stage.won %> <%= "is-lost" if stage.lost? %>" aria-label="<%= stage.label %>">
+            <h3 class="kanban-column-title">
+              <span><%= stage.label %></span>
+              <span class="badge <%= stage.won ? "ok" : (stage.lost? ? "ko" : "reader") %>"><%= cards.size %></span>
+            </h3>
+            <% if (total = cards.sum { |d| d.amount.to_f }).positive? %>
+              <div class="sales-pro-column-total"><%= eur.call(total) %></div>
+            <% end %>
+            <div class="kanban-cards">
+              <% if cards.empty? %><div class="kanban-empty">Aucun deal</div><% end %>
+              <% cards.each do |deal| %>
+                <% to_assign = stage.won && deal.assignment.nil? %>
+                <div class="kanban-card sales-pro-card <%= "is-to-assign" if to_assign %>" data-won="<%= stage.won %>">
+                  <div class="sales-pro-card-head">
+                    <% if deal.url %>
+                      <%= link_to deal.name, deal.url, target: "_blank", rel: "noopener", class: "sales-pro-card-name" %>
+                    <% else %>
+                      <strong class="sales-pro-card-name"><%= deal.name %></strong>
+                    <% end %>
+                    <% if deal.amount %><span class="sales-pro-card-amount"><%= eur.call(deal.amount) %></span><% end %>
+                  </div>
+                  <% details = [ (deal.owner && "Sales : #{deal.owner}"),
+                                 (stage.closed ? (deal.close_date && "Clôturé le #{day.call(deal.close_date)}") : (deal.created_on && "Créé le #{day.call(deal.created_on)}")) ].compact %>
+                  <% if details.any? %><small><%= details.join(" · ") %></small><% end %>
+                  <%= form_with url: assign_pipeline_sales_pro_path, class: "sales-pro-assign", data: { action: "change->deal-assign#save" } do %>
+                    <%= hidden_field_tag :deal_id, deal.id, id: nil %>
+                    <%= hidden_field_tag :deal_name, deal.name, id: nil %>
+                    <label>
+                      <span class="sales-pro-assign-label"><i class="fa-solid fa-user" aria-hidden="true"></i> AM</span>
+                      <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, deal.am&.id),
+                            include_blank: "À attribuer", id: nil, aria: { label: "AM de #{deal.name}" } %>
+                    </label>
+                    <noscript><%= submit_tag "Enregistrer", class: "button" %></noscript>
+                  <% end %>
+                  <% if deal.assignment&.assigned_by %>
+                    <small class="sales-pro-assigned-by">
+                      Attribué par <%= deal.assignment.assigned_by.name %> le <%= l(deal.assignment.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") %>
+                    </small>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          </section>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

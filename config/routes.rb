@@ -75,6 +75,7 @@ Rails.application.routes.draw do
     post :step
     post :check
     post :reassign
+    patch :settings
   end
   resources :companies, only: [ :create, :update, :destroy ] do
     member { patch :reassign_am }

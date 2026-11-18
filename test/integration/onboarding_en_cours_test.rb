@@ -105,6 +105,46 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [], column("Onboarding à faire"), "no longer theirs"
   end
 
+  test "shows the TAKT of the remaining onboardings and each card's deadline, without HubSpot too" do
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_response :success
+    assert_select "#takt [role=alert]", text: /HubSpot non configurée/
+    assert_select ".onboarding-due", text: /À faire avant le/
+    assert_select ".takt-settings", count: 0
+
+    board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids)
+                  .new([ Struct.new(:id, :stage_id, :close_date).new("99", "go", nil) ], [ "go" ], [])
+    configured = HubspotClient.method(:configured?)
+    load = SalesProBoard.method(:load)
+    HubspotClient.define_singleton_method(:configured?) { true }
+    SalesProBoard.define_singleton_method(:load) { |**| board }
+    get onboarding_en_cours_path
+    assert_select "#takt [role=alert]", count: 0
+    assert_select ".takt-figure", text: /Restant à onboarder\s*1\s*1 GO client/
+  ensure
+    HubspotClient.define_singleton_method(:configured?, configured) if configured
+    SalesProBoard.define_singleton_method(:load, load) if load
+  end
+
+  test "an admin sets the onboarding delay, the deadline and the start of the count" do
+    sign_in @am
+    patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 3 }
+    assert_equal 10, AppSetting.instance.onboarding_delay_days
+
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select ".takt-settings input[name=onboarding_delay_days][value='10']"
+    patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 5, onboarding_deadline: "2027-01-15",
+                                                      onboarding_signed_since: "2026-10-01" }
+    assert_redirected_to onboarding_en_cours_path
+    setting = AppSetting.instance
+    assert_equal [ 5, Date.new(2027, 1, 15), Date.new(2026, 10, 1) ],
+                 [ setting.onboarding_delay_days, setting.onboarding_deadline, setting.onboarding_signed_since ]
+    patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 0 }
+    assert_equal 5, AppSetting.instance.reload.onboarding_delay_days
+  end
+
   test "a lecteur sees every deal without moving any" do
     sign_in @reader
     get onboarding_en_cours_path

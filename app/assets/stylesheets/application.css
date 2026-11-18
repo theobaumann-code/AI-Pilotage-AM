@@ -947,3 +947,20 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .onboarding-card-am{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
   background:var(--info-bg);color:var(--info);font-size:12.5px;font-weight:800;}
 .onboarding-card-sales{color:var(--text-muted);}
+/* "Onboarding en cours", TAKT: the remaining onboardings, the pace they call for and the pace kept. */
+.takt-panel h2{display:flex;align-items:center;gap:10px;}
+.takt-figures{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;}
+.takt-figure{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--cream-light);}
+.takt-label{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);}
+.takt-value{font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;}
+.takt-value small{font-size:13px;font-weight:600;color:var(--text-muted);}
+.takt-value.is-late{color:var(--red);}
+.takt-figure > small{color:var(--text-muted);font-size:12px;}
+.takt-settings{margin-top:12px;}
+.takt-settings summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--text-muted);}
+.takt-settings-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px;margin-top:10px;}
+.takt-settings-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--text-muted);}
+.onboarding-due{display:block;margin-bottom:2px;color:var(--text);font-weight:600;}
+.onboarding-due.is-late{color:var(--red);}
+@media (max-width:1300px){.takt-figures{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (max-width:640px){.takt-figures{grid-template-columns:1fr;}}

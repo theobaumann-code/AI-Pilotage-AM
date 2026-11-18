@@ -12,6 +12,68 @@
   <% if movable %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
 </p>
 
+<%# TAKT: the pace the remaining onboardings call for, against the pace kept (OnboardingTakt). Global, whoever reads it. %>
+<% t = @takt %>
+<% pace = ->(v) { v.nil? ? "-" : number_with_precision(v, precision: 1, separator: ",", strip_insignificant_zeros: true) } %>
+<% short = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
+<% status_label = { done: "Tout est onboardé", ahead: "En avance", late: "En retard", overdue: "Date limite dépassée" }[t.status] %>
+<div class="section-card takt-panel" id="takt">
+  <div class="table-toolbar">
+    <h2>TAKT des onboardings <span class="badge <%= { done: "ok", ahead: "ok", late: "ko", overdue: "ko" }[t.status] %>"><%= status_label %></span></h2>
+  </div>
+  <% if @takt_error %><p class="section-sub" role="alert" style="color:var(--red);"><%= @takt_error %></p><% end %>
+  <div class="takt-figures">
+    <div class="takt-figure">
+      <span class="takt-label">Restant à onboarder</span>
+      <strong class="takt-value"><%= t.remaining %></strong>
+      <small><%= t.remaining_go %> GO client · <%= t.remaining_signed %> signé<%= "s" if t.remaining_signed > 1 %> depuis le <%= short.call(@setting.onboarding_signed_since) %></small>
+    </div>
+    <div class="takt-figure">
+      <span class="takt-label">Jours ouvrés restants</span>
+      <strong class="takt-value"><%= t.business_days_left %></strong>
+      <small>jusqu'au <%= short.call(t.deadline) %></small>
+    </div>
+    <div class="takt-figure">
+      <span class="takt-label">Rythme requis</span>
+      <strong class="takt-value"><%= pace.call(t.required_pace) %> <small>/ jour</small></strong>
+      <small>TAKT : un onboarding tous les <%= pace.call(t.takt) %> jours ouvrés</small>
+    </div>
+    <div class="takt-figure">
+      <span class="takt-label">Rythme réel</span>
+      <strong class="takt-value <%= "is-late" if t.status == :late %>"><%= pace.call(t.actual_pace) %> <small>/ jour</small></strong>
+      <small><%= t.done_recently %> onboarding<%= "s" if t.done_recently > 1 %> fait<%= "s" if t.done_recently > 1 %> sur les <%= OnboardingTakt::WINDOW %> derniers jours ouvrés</small>
+    </div>
+    <div class="takt-figure">
+      <span class="takt-label">Fin projetée</span>
+      <strong class="takt-value <%= "is-late" if t.margin_days&.negative? || (t.remaining.positive? && t.projected_end.nil?) %>"><%= t.projected_end ? short.call(t.projected_end) : "À l'arrêt" %></strong>
+      <small>
+        <% if (m = t.margin_days).nil? %>aucun onboarding fait récemment
+        <% elsif m >= 0 %><%= m %> jour<%= "s" if m > 1 %> ouvré<%= "s" if m > 1 %> d'avance
+        <% else %><%= -m %> jour<%= "s" if -m > 1 %> ouvré<%= "s" if -m > 1 %> de retard<% end %>
+      </small>
+    </div>
+    <div class="takt-figure">
+      <span class="takt-label">Hors délai</span>
+      <strong class="takt-value <%= "is-late" if @late_count.positive? %>"><%= @late_count %></strong>
+      <small>non faits plus de <%= @setting.onboarding_delay_days %> jours ouvrés après attribution</small>
+    </div>
+  </div>
+  <% if current_user.privileged? %>
+    <details class="takt-settings">
+      <summary>Paramètres</summary>
+      <%= form_with url: settings_onboarding_en_cours_path(request.query_parameters), method: :patch, class: "takt-settings-form" do %>
+        <label>Délai d'onboarding (jours ouvrés)
+          <%= number_field_tag :onboarding_delay_days, @setting.onboarding_delay_days, min: 1, max: 120, id: nil %></label>
+        <label>Date limite
+          <%= date_field_tag :onboarding_deadline, @setting.onboarding_deadline, id: nil %></label>
+        <label>Signés pris en compte depuis le
+          <%= date_field_tag :onboarding_signed_since, @setting.onboarding_signed_since, id: nil %></label>
+        <%= submit_tag "Enregistrer", class: "button" %>
+      <% end %>
+    </details>
+  <% end %>
+</div>
+
 <div class="section-card" id="onboarding-en-cours">
   <div class="table-toolbar">
     <h2>Onboarding des deals signés</h2>
@@ -75,6 +137,11 @@
                 <% end %>
               </fieldset>
               <small>
+                <% if a.onboarding_step != HubspotDealAssignment::DONE_STEP %>
+                  <span class="onboarding-due <%= "is-late" if @takt.late?(a) %>">
+                    <i class="fa-regular fa-clock" aria-hidden="true"></i> À faire avant le <%= l(@takt.due_on(a), format: "%d/%m/%Y") %>
+                  </span>
+                <% end %>
                 <%= [ "Attribué le #{day.call(a.created_at)}",
                       (a.onboarding_by && "#{a.onboarding_step} : #{a.onboarding_by.name}, le #{day.call(a.onboarding_at)}") ].compact.join(" · ") %>
               </small>

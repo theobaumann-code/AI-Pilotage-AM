@@ -2,7 +2,8 @@
 # of their onboarding (HubspotDealAssignment::ONBOARDING_STEPS), each card with its checks to tick
 # (HubspotDealAssignment::CHECKS) before it can be done. An AM sees, ticks and moves only their own deals; an admin
 # every AM's, with the Équipe and AM filters, and can hand a deal to another AM - the same assignment as the Sales PRO
-# board's; a lecteur sees every AM's without changing anything.
+# board's; a lecteur sees every AM's without changing anything. Above the board, the TAKT of every remaining onboarding
+# (OnboardingTakt), whose delay, deadline and start of count admins set here.
 class OnboardingEnCoursController < ApplicationController
   before_action :set_assignment, only: [ :step, :check, :reassign ]
 
@@ -23,6 +24,19 @@ class OnboardingEnCoursController < ApplicationController
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
     @assignable = User.assignable.order(:name) if current_user.privileged?
+    load_takt
+  end
+
+  # The TAKT's settings (admins): onboarding delay in business days, deadline, start of the signed deals' count.
+  def settings
+    return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
+
+    setting = AppSetting.instance
+    if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since))
+      redirect_to onboarding_en_cours_path(request.query_parameters), notice: "Paramètres du TAKT enregistrés."
+    else
+      redirect_to onboarding_en_cours_path, alert: setting.errors.full_messages.to_sentence
+    end
   end
 
   # Moves a deal to another onboarding step: JSON from a dropped card (the page stays as it is), a redirect otherwise.
@@ -52,6 +66,24 @@ class OnboardingEnCoursController < ApplicationController
   end
 
   private
+
+  # Every deal counts, whoever sees the page: the TAKT is global. Without HubSpot, the deadlines of the cards still show.
+  def load_takt
+    @setting = AppSetting.instance
+    all = HubspotDealAssignment.all.to_a
+    board = SalesProBoard.load(closed_since: @setting.onboarding_signed_since) if HubspotClient.configured?
+    @takt = OnboardingTakt.new(setting: @setting, board: board || EmptyBoard.new, assignments: all)
+    @late_count = all.count { |a| @takt.late?(a) }
+    @takt_error = "Connexion à HubSpot non configurée : les onboardings restants ne peuvent pas être comptés." unless board
+  rescue HubspotClient::Error => error
+    @takt = OnboardingTakt.new(setting: @setting, board: EmptyBoard.new, assignments: all)
+    @late_count = all.count { |a| @takt.late?(a) }
+    @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
+  end
+
+  EmptyBoard = Struct.new(:deals, :go_stage_ids, :signed_stage_ids) do
+    def initialize = super([], [], [])
+  end
 
   def every_am?
     current_user.privileged? || current_user.read_only?

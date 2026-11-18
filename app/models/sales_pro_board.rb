@@ -5,10 +5,10 @@ class SalesProBoard
   PIPELINE_LABEL = "Sales PRO".freeze
   # The only stages followed, in this order. Each is found by its HubSpot id, or failing that by its label (case,
   # accents, punctuation and emoji aside: "GO ! 🟢" is "GO"); the others are neither read nor shown. signed: its deals
-  # are signed, hence to hand to an AM.
+  # are signed, hence to hand to an AM; go: its clients said yes, their onboarding is coming (OnboardingTakt).
   STAGES = [
     { id: "decisionmakerboughtin", label: "Attente décision client" },
-    { id: "1203669663", label: "GO" },
+    { id: "1203669663", label: "GO", go: true },
     { id: "contractsent", label: "Résiliation Signée", signed: true },
     { id: "6b2f6007-9095-4e16-9ca9-e746699a793e", label: "Souscription effectuée", signed: true },
     { id: "2196576", label: "Souscription Signée", signed: true }
@@ -28,15 +28,18 @@ class SalesProBoard
 
   attr_reader :pipeline, :deals, :read_at, :period
 
-  # Reads HubSpot (or its cached answer, unless force) for the stages and the deals closed within the period (months).
-  def self.load(period: DEFAULT_PERIOD, force: false, client: HubspotClient.new, cache: Rails.cache, now: Time.current)
+  # Reads HubSpot (or its cached answer, unless force) for the stages and the deals closed within the period (months),
+  # or since the closed_since date when given.
+  def self.load(period: DEFAULT_PERIOD, closed_since: nil, force: false, client: HubspotClient.new, cache: Rails.cache,
+                now: Time.current)
     period = PERIODS.key?(period) ? period : DEFAULT_PERIOD
-    key = [ "hubspot-sales-pro-board-v3", period ]
+    since = closed_since ? closed_since.in_time_zone("Europe/Paris").beginning_of_day : now - period.months
+    key = [ "hubspot-sales-pro-board-v3", closed_since ? closed_since.iso8601 : period ]
     cache.delete(key) if force
     snapshot = cache.fetch(key, expires_in: CACHE_TTL) do
       pipeline = followed_stages(client.pipeline(PIPELINE_LABEL))
       { "pipeline" => pipeline.to_h.merge(stages: pipeline.stages.map(&:to_h)),
-        "deals" => client.deals(pipeline, closed_since: now - period.months),
+        "deals" => client.deals(pipeline, closed_since: since),
         "owners" => client.owners, "portal_id" => client.portal_id, "read_at" => now }
     end
     new(snapshot, period: period)
@@ -55,6 +58,11 @@ class SalesProBoard
     end
 
     HubspotClient::Pipeline.new(id: pipeline.id, label: pipeline.label, stages: kept.uniq(&:id))
+  end
+
+  # The STAGES entry of a HubSpot stage, by id or label.
+  def self.wanted_for(stage)
+    STAGES.find { |w| w[:id] == stage.id } || STAGES.find { |w| fold(w[:label]) == fold(stage.label) }
   end
 
   # A label reduced to its letters and digits: "GO ! 🟢" and "go" alike.
@@ -113,6 +121,15 @@ class SalesProBoard
     stages.to_h do |s|
       [ s.id, by_stage.fetch(s.id, []).sort_by { |d| [ -(d.close_date || d.created_on || Date.new(2000)).jd, TablePager.key(d.name) ] } ]
     end
+  end
+
+  # The ids of the stages of the Go clients, and of the signed deals.
+  def go_stage_ids
+    stages.select { |s| self.class.wanted_for(s)&.dig(:go) }.map(&:id)
+  end
+
+  def signed_stage_ids
+    stages.select(&:won).map(&:id)
   end
 
   # The signed deals still waiting for an AM.

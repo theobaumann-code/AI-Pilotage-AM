@@ -78,6 +78,22 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_equal before, ProduitDeal.order(:id).pluck(:id, :statut_renouvellement, :taux, :updated_at)
   end
 
+  test "opt-in exports lost products with their subi status, apart from the confirmed rows" do
+    lost = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "AXA",
+      statut_renouvellement: "Churné", arr: 300)
+    subi = @company.produit_deals.create!(produit: "Prévoyance", college: "Non cadre", assureur: "AXA",
+      statut_renouvellement: "Churné (subi)", arr: 50)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_churn: "true" }, headers: auth
+    assert_response :success
+    data = response.parsed_body
+    assert_equal [ @deal.id.to_s ], data["rows"].map { |row| row["id"] }
+    assert_equal [ [ lost.id.to_s, "Churné" ], [ subi.id.to_s, "Churné (subi)" ] ],
+      data["churnRows"].map { |row| [ row["id"], row["status"] ] }
+    assert data["churnRows"].none? { |row| row.key?("arr") }
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_not response.parsed_body.key?("churnRows")
+  end
+
   test "pending extension requires the same dedicated authentication" do
     get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_in_progress: "true" }
     assert_response :unauthorized

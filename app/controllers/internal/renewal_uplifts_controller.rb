@@ -12,9 +12,11 @@ module Internal
 
       include_in_progress = params[:include_in_progress] == "true"
       include_new_contracts = params[:include_new_contracts] == "true"
+      include_churn = params[:include_churn] == "true"
       deals = ProduitDeal.includes(:company).order(:id)
       unless include_in_progress
-        deals = deals.where(statut_renouvellement: [ "Augmenté", *("Nouveau contrat" if include_new_contracts) ])
+        deals = deals.where(statut_renouvellement: [ "Augmenté", *("Nouveau contrat" if include_new_contracts),
+          *(ProduitDeal::CHURNED_STATUSES if include_churn) ])
       end
       deals = deals.to_a
       response.headers["Cache-Control"] = "no-store"
@@ -27,6 +29,11 @@ module Internal
       # new contracts to project insurer switches.
       if include_new_contracts
         data[:newContractRows] = deals.select { |deal| deal.statut_renouvellement == "Nouveau contrat" }.map { |deal| renewal_row(deal) }
+      end
+      # Lost products, "subi" or not: Analytics' NRR keeps subi departures (liquidation, takeover) apart, like the
+      # Churn card here.
+      if include_churn
+        data[:churnRows] = deals.select(&:churned?).map { |deal| renewal_row(deal) }
       end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }

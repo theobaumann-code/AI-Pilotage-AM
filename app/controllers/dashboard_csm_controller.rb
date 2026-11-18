@@ -43,7 +43,7 @@ class DashboardCsmController < ApplicationController
     @start_date, @end_date = @end_date, @start_date if @start_date > @end_date
     @equipe_options = CsmTicketEvent::EQUIPES
     @equipes = Array(params[:equipes]).reject(&:blank?) & @equipe_options
-    @agent_options = CsmDashboard.agent_options(@equipes)
+    @agent_options = CsmDashboard.agent_options(@equipes, @start_date..@end_date)
     @agents = Array(params[:agents]).reject(&:blank?) & @agent_options
     @clients = action_name == "clients" ? Array(params[:clients]).reject(&:blank?) : []
     @dashboard = CsmDashboard.new(start_date: @start_date, end_date: @end_date, equipes: @equipes, agents: @agents,

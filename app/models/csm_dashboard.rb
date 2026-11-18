@@ -47,8 +47,11 @@ class CsmDashboard
     @clients = clients
   end
 
-  def self.agent_options(equipes = [])
+  # The agents with a ticket in the period (and the chosen teams), as the report's Agent control lists them - not
+  # everyone who ever had a CSM ticket.
+  def self.agent_options(equipes = [], period = nil)
     scope = CsmTicketEvent.all
+    scope = scope.where(jour: period) if period
     scope = scope.where(equipe: equipes) if equipes.any?
     scope.distinct.order(:agent).pluck(:agent)
   end

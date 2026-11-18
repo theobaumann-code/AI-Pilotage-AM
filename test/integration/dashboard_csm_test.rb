@@ -73,6 +73,12 @@ class DashboardCsmTest < ActionDispatch::IntegrationTest
     assert_equal "affiliation", @dashboard.quality_by_motif.first[:motif]
   end
 
+  test "the Agent filter lists only the agents of the period and teams" do
+    assert_equal [ "Alice", "Bob" ], CsmDashboard.agent_options([], Date.new(2026, 1, 1)..Date.new(2026, 12, 31))
+    assert_equal [ "Alice" ], CsmDashboard.agent_options([], Date.new(2025, 1, 1)..Date.new(2025, 12, 31))
+    assert_equal [ "Bob" ], CsmDashboard.agent_options([ "CSM Junior" ], Date.new(2026, 1, 1)..Date.new(2026, 12, 31))
+  end
+
   test "quality by agent starts in June 2026" do
     early = CsmDashboard.new(start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 5, 31))
     assert_empty early.quality_by_agent

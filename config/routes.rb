@@ -73,6 +73,8 @@ Rails.application.routes.draw do
   # Then each deal handed to an AM, through its onboarding.
   resource :onboarding_en_cours, only: [ :show ], path: "onboarding-en-cours", controller: "onboarding_en_cours" do
     post :step
+    post :check
+    post :reassign
   end
   resources :companies, only: [ :create, :update, :destroy ] do
     member { patch :reassign_am }

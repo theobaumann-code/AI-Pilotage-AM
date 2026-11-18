@@ -938,3 +938,8 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .onboarding-card-name a{color:var(--text-muted);font-size:12px;}
 .onboarding-card-name a:hover{color:var(--primary);}
 @media (max-width:1000px){.onboarding-kanban{grid-template-columns:1fr;}}
+.onboarding-checks{border:none;margin:4px 0 2px;padding:8px 0 0;border-top:1px solid var(--border);}
+.onboarding-checks legend{display:flex;align-items:center;gap:8px;padding:0;margin-bottom:4px;font-size:12px;font-weight:700;color:var(--text-muted);}
+.onboarding-check label{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:13px;cursor:pointer;}
+.onboarding-check input[type=checkbox]{margin:0;accent-color:var(--primary);}
+.onboarding-check input[type=checkbox]:disabled + *,.onboarding-check input[type=checkbox]:disabled{cursor:default;}

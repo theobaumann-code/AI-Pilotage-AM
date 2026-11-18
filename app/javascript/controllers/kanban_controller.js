@@ -61,10 +61,10 @@ export default class extends Controller {
     if (from === column) return
 
     this.place(card, column)
-    const saved = await this.save(card, column.dataset.step)
-    if (!saved) {
+    const error = await this.save(card, column.dataset.step)
+    if (error !== null) {
       this.place(card, from)
-      window.alert("L'étape n'a pas pu être enregistrée.")
+      window.alert(error || "L'étape n'a pas pu être enregistrée.")
     }
   }
 
@@ -84,8 +84,9 @@ export default class extends Controller {
     })
   }
 
+  // null once saved; otherwise the server's reason, or "" without one. A card with several forms marks its step's one.
   async save(card, step) {
-    const form = card.querySelector("form")
+    const form = card.querySelector("form[data-kanban-step-form]") || card.querySelector("form")
     const body = new FormData(form)
     body.set("step", step)
     try {
@@ -94,9 +95,11 @@ export default class extends Controller {
         body,
         headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content }
       })
-      return response.status === 204
+      if (response.status === 204) return null
+      const answer = await response.json().catch(() => ({}))
+      return answer.error || ""
     } catch {
-      return false
+      return ""
     }
   }
 }

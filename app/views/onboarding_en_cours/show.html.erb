@@ -6,7 +6,8 @@
 <h1 class="section-title">Onboarding en cours</h1>
 <p class="section-sub">
   Les deals signés du pipeline HubSpot « Sales PRO » une fois attribués à un AM (Suivi de l'onboarding › Pipeline Sales PRO),
-  de l'onboarding à faire à l'onboarding fait.
+  de l'onboarding à faire à l'onboarding fait. Un deal ne passe en « Onboarding fait » qu'une fois ses
+  <%= HubspotDealAssignment::CHECKS.size %> points de contrôle cochés.
   <% unless @every_am %>Seuls vos deals sont affichés.<% end %>
   <% if movable %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
 </p>
@@ -16,9 +17,10 @@
     <h2>Onboarding des deals signés</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "ams", "ams_open") %>
+        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
         <% if @every_am %>
+          <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
         <% end %>
       <% end %>
@@ -46,15 +48,40 @@
                   <% end %>
                 <% end %>
               </div>
-              <% if @every_am %>
+              <%# An admin hands the deal to another AM here; the Sales PRO board shows the same AM. %>
+              <% if @assignable %>
+                <%= form_with url: reassign_onboarding_en_cours_path, class: "sales-pro-assign" do %>
+                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                  <label>
+                    <span class="sales-pro-assign-label"><i class="fa-solid fa-user" aria-hidden="true"></i> AM</span>
+                    <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
+                          aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                  </label>
+                <% end %>
+              <% elsif @every_am %>
                 <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
               <% end %>
+              <%# The checks, all ticked before "Onboarding fait". %>
+              <fieldset class="onboarding-checks">
+                <legend>Points de contrôle <span class="badge <%= a.checks_done? ? "ok" : "reader" %>"><%= a.checks_count %>/<%= HubspotDealAssignment::CHECKS.size %></span></legend>
+                <% HubspotDealAssignment::CHECKS.each do |key, label| %>
+                  <%= form_with url: check_onboarding_en_cours_path, class: "onboarding-check" do %>
+                    <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                    <%= hidden_field_tag :check, key, id: nil %>
+                    <%= hidden_field_tag :value, "0", id: nil %>
+                    <label>
+                      <%= check_box_tag :value, "1", a.public_send(key), id: nil, disabled: !movable, onchange: "this.form.requestSubmit()" %>
+                      <%= label %>
+                    </label>
+                  <% end %>
+                <% end %>
+              </fieldset>
               <small>
                 <%= [ "Attribué le #{day.call(a.created_at)}",
                       (a.onboarding_by && "#{a.onboarding_step} : #{a.onboarding_by.name}, le #{day.call(a.onboarding_at)}") ].compact.join(" · ") %>
               </small>
               <% if movable %>
-                <%= form_with url: step_onboarding_en_cours_path do %>
+                <%= form_with url: step_onboarding_en_cours_path, data: { kanban_step_form: true } do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <%= select_tag :step, options_for_select(HubspotDealAssignment::ONBOARDING_STEPS, step), id: nil,
                         aria: { label: "Étape d'onboarding de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>

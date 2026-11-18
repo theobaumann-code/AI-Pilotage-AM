@@ -4,7 +4,7 @@ require "test_helper"
 class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
   setup do
     @am = User.create!(email: "am-onb@sidecare.com", name: "Claire AM", active: true, poste: User::POSTE_AM)
-    @other = User.create!(email: "am2-onb@sidecare.com", name: "Paul AM", active: true, poste: User::POSTE_AM)
+    @other = User.create!(email: "am2-onb@sidecare.com", name: "Paul AM", active: true, poste: User::POSTE_KAM)
     @admin = User.create!(email: "admin-onb@sidecare.com", name: "Admin Onb", admin: true, active: true)
     @reader = User.create!(email: "reader-onb@sidecare.com", name: "Lecteur Onb", reader: true, active: true)
     @mine = HubspotDealAssignment.create!(hubspot_deal_id: "12", deal_name: "Garage Beta", sales_name: "Marc Sales",
@@ -27,11 +27,15 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Pharmacie Epsilon" ], column("Onboarding en cours")
     assert_select ".sales-pro-card-sales", text: /Marc Sales/
     assert_select ".sales-pro-card-sales.is-unknown", text: /Sales inconnu/
-    assert_select ".kanban-card-am", text: /Paul AM/
+    assert_select "select[aria-label='AM de Pharmacie Epsilon'] option[selected]", text: "Paul AM"
     assert_select "a[href=?]", @mine.deal_url
 
     get onboarding_en_cours_path(ams: [ "Paul AM" ])
     assert_equal [], column("Onboarding à faire")
+    get onboarding_en_cours_path(roles: [ "KAM" ])
+    assert_equal [ [], [ "Pharmacie Epsilon" ] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
+    get onboarding_en_cours_path(roles: [ "AM" ])
+    assert_equal [ [ "Garage Beta" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
     get onboarding_en_cours_path(q: "garage")
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
   end
@@ -42,15 +46,61 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
     assert_equal [], column("Onboarding en cours")
 
-    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Onboarding fait" }, as: :json
+    assert_select ".onboarding-check input[type=checkbox]:not([disabled])", count: 4
+    assert_select "form[action=?]", reassign_onboarding_en_cours_path, count: 0
+    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Onboarding en cours" }, as: :json
     assert_response :no_content
-    assert_equal [ "Onboarding fait", @am ], [ @mine.reload.onboarding_step, @mine.onboarding_by ]
+    assert_equal [ "Onboarding en cours", @am ], [ @mine.reload.onboarding_step, @mine.onboarding_by ]
 
     post step_onboarding_en_cours_path, params: { assignment_id: @theirs.id, step: "Onboarding fait" }, as: :json
     assert_response :unprocessable_entity
     assert_equal "Onboarding en cours", @theirs.reload.onboarding_step
     post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "N'importe quoi" }, as: :json
     assert_response :unprocessable_entity
+  end
+
+  test "a deal is only done once its four checks are ticked, and keeps them while done" do
+    sign_in @am
+    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Onboarding fait" }, as: :json
+    assert_response :unprocessable_entity
+    assert_match(/Cochez tous les points de contrôle/, response.parsed_body["error"])
+    assert_equal "Onboarding à faire", @mine.reload.onboarding_step
+
+    HubspotDealAssignment::CHECKS.each_key do |key|
+      post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: key, value: "1" }
+      assert_redirected_to onboarding_en_cours_path
+    end
+    assert @mine.reload.checks_done?
+    get onboarding_en_cours_path
+    assert_select ".onboarding-checks .badge.ok", text: "4/4"
+
+    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Onboarding fait" }, as: :json
+    assert_response :no_content
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "check_bo", value: "0" }
+    assert_match(/repassez-le d'abord/, flash[:alert])
+    assert @mine.reload.check_bo
+
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "admin", value: "1" }
+    assert_equal "Point de contrôle inconnu.", flash[:alert]
+  end
+
+  test "an admin hands a card to another AM, and the Sales PRO board's assignment follows" do
+    sign_in @am
+    post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @other.id }
+    assert_equal @am, @mine.reload.user, "an AM can't hand their deal over"
+
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select "select[aria-label='AM de Garage Beta'] option[selected]", text: "Claire AM"
+    post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @other.id }
+    assert_equal [ @other, @admin ], [ @mine.reload.user, @mine.assigned_by ]
+    assert_equal @other, HubspotDealAssignment.find_by!(hubspot_deal_id: "12").user
+    post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @reader.id }
+    assert_equal @other, @mine.reload.user, "only an assignable AM"
+
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_equal [], column("Onboarding à faire"), "no longer theirs"
   end
 
   test "a lecteur sees every deal without moving any" do

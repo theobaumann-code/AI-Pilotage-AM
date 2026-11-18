@@ -1,35 +1,54 @@
 # "Onboarding en cours": the HubSpot deals handed to an AM in "Suivi de l'onboarding > Pipeline Sales PRO", as a Kanban
-# of their onboarding (HubspotDealAssignment::ONBOARDING_STEPS). An AM sees and moves their own deals; an admin every
-# AM's, with an AM filter; a lecteur sees every AM's without moving any.
+# of their onboarding (HubspotDealAssignment::ONBOARDING_STEPS), each card with its checks to tick
+# (HubspotDealAssignment::CHECKS) before it can be done. An AM sees, ticks and moves only their own deals; an admin
+# every AM's, with the Équipe and AM filters, and can hand a deal to another AM - the same assignment as the Sales PRO
+# board's; a lecteur sees every AM's without changing anything.
 class OnboardingEnCoursController < ApplicationController
+  before_action :set_assignment, only: [ :step, :check, :reassign ]
+
   def show
     @every_am = every_am?
     scope = HubspotDealAssignment.includes(:user, :onboarding_by)
     scope = scope.where(user: current_user) unless @every_am
     assignments = scope.to_a
-    @am_options = assignments.map { |a| a.user.name }.uniq.sort_by { |n| I18n.transliterate(n).downcase }
+    @role_options = [ User::POSTE_AM, User::POSTE_KAM, User::NO_ROLE_LABEL ]
+    @am_options = assignments.map { |a| a.user.name }.uniq.sort_by { |n| fold(n) }
+    @roles = @every_am ? Array(params[:roles]).map(&:to_s).compact_blank : []
     @ams = @every_am ? Array(params[:ams]).map(&:to_s).compact_blank : []
     @q = params[:q].to_s.strip
     words = fold(@q).split
     shown = assignments.select do |a|
-      (@ams.empty? || @ams.include?(a.user.name)) &&
+      (@roles.empty? || @roles.include?(a.user.team_label)) && (@ams.empty? || @ams.include?(a.user.name)) &&
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name}").include?(w) })
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
+    @assignable = User.assignable.order(:name) if current_user.privileged?
   end
 
   # Moves a deal to another onboarding step: JSON from a dropped card (the page stays as it is), a redirect otherwise.
+  # "Onboarding fait" is refused until every check is ticked.
   def step
-    assignment = HubspotDealAssignment.find_by(id: params[:assignment_id])
-    unless assignment && !current_user.read_only? && (every_am? || assignment.user_id == current_user.id)
-      return respond_step(false, "Deal introuvable.")
+    save(onboarding_step: params[:step].to_s, onboarding_by: current_user, onboarding_at: Time.current) do |a|
+      "#{a.deal_name || "Le deal"} : #{a.onboarding_step}."
     end
+  end
 
-    if assignment.update(onboarding_step: params[:step].to_s, onboarding_by: current_user, onboarding_at: Time.current)
-      respond_step(true, "#{assignment.deal_name || "Le deal"} : #{assignment.onboarding_step}.")
-    else
-      respond_step(false, assignment.errors.full_messages.to_sentence)
-    end
+  # Ticks or unticks one check of the card.
+  def check
+    key = params[:check].to_s.to_sym
+    return respond(false, "Point de contrôle inconnu.") unless HubspotDealAssignment::CHECKS.key?(key)
+
+    save(key => ActiveModel::Type::Boolean.new.cast(params[:value]) || false) { nil }
+  end
+
+  # Hands the deal to another AM (admins): the Sales PRO board shows the same AM.
+  def reassign
+    return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
+
+    user = User.assignable.find_by(id: params[:user_id])
+    return respond(false, "AM introuvable.") unless user
+
+    save(user: user, assigned_by: current_user) { |a| "#{a.deal_name || "Le deal"} attribué à #{user.name}." }
   end
 
   private
@@ -38,14 +57,33 @@ class OnboardingEnCoursController < ApplicationController
     current_user.privileged? || current_user.read_only?
   end
 
+  # An AM only reaches their own deals; a lecteur none (their writes are also refused upstream).
+  def set_assignment
+    @assignment = HubspotDealAssignment.find_by(id: params[:assignment_id])
+    return if @assignment && !current_user.read_only? && (current_user.privileged? || @assignment.user_id == current_user.id)
+
+    respond(false, "Deal introuvable.")
+  end
+
+  def save(attributes)
+    if @assignment.update(attributes)
+      respond(true, yield(@assignment))
+    else
+      respond(false, @assignment.errors.full_messages.to_sentence)
+    end
+  end
+
   def fold(text)
     I18n.transliterate(text.to_s).downcase
   end
 
-  def respond_step(ok, message)
+  def respond(ok, message)
     respond_to do |format|
       format.json { ok ? head(:no_content) : render(json: { error: message }, status: :unprocessable_entity) }
-      format.any { redirect_back_or_to onboarding_en_cours_path, (ok ? :notice : :alert) => message }
+      format.any do
+        flash_options = message ? { (ok ? :notice : :alert) => message } : {}
+        redirect_back_or_to onboarding_en_cours_path(request.query_parameters), **flash_options
+      end
     end
   end
 end

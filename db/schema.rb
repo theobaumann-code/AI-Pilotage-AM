@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -189,6 +189,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
 
   create_table "hubspot_deal_assignments", force: :cascade do |t|
     t.bigint "assigned_by_id"
+    t.boolean "check_bo", default: false, null: false
+    t.boolean "check_emails", default: false, null: false
+    t.boolean "check_setup", default: false, null: false
+    t.boolean "check_zendesk", default: false, null: false
     t.datetime "created_at", null: false
     t.string "deal_name"
     t.string "deal_url"

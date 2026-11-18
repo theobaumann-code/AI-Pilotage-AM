@@ -5,11 +5,12 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
   Stage = HubspotClient::Stage
   PIPELINE = HubspotClient::Pipeline.new(id: "777", label: "Sales PRO", stages: [
     Stage.new(id: "rdv", label: "RDV", position: 1, closed: false, won: false),
-    Stage.new(id: "go", label: "Go", position: 3, closed: false, won: false),
-    Stage.new(id: "attente", label: "En attente de decision client", position: 2, closed: false, won: false),
-    Stage.new(id: "resil", label: "Résiliation signée", position: 4, closed: false, won: false),
-    Stage.new(id: "won", label: "Souscription effectuée", position: 5, closed: true, won: true),
-    Stage.new(id: "lost", label: "Perdu", position: 6, closed: true, won: false)
+    Stage.new(id: "go", label: "GO ! 🟢", position: 3, closed: false, won: false),
+    Stage.new(id: "decisionmakerboughtin", label: "Attente décision client", position: 2, closed: false, won: false),
+    Stage.new(id: "contractsent", label: "Résiliation Signée", position: 4, closed: false, won: false),
+    Stage.new(id: "effectuee", label: "souscription effectuee", position: 5, closed: false, won: false),
+    Stage.new(id: "2196576", label: "Souscriptions signées (renommée)", position: 6, closed: true, won: true),
+    Stage.new(id: "lost", label: "Perdu", position: 7, closed: true, won: false)
   ])
 
   FakeHubspot = Struct.new(:calls, :asked_stages) do
@@ -20,12 +21,12 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
       self.asked_stages = pipeline.stages.map(&:id)
       [ { "id" => "11", "dealname" => "Boulangerie Alpha", "dealstage" => "go", "amount" => "1200", "hubspot_owner_id" => "5",
           "createdate" => "2026-10-02T09:00:00Z" },
-        { "id" => "12", "dealname" => "Garage Beta", "dealstage" => "won", "amount" => "3400.5", "hubspot_owner_id" => "6",
+        { "id" => "12", "dealname" => "Garage Beta", "dealstage" => "2196576", "amount" => "3400.5", "hubspot_owner_id" => "6",
           "closedate" => "2026-11-10T15:00:00Z" },
         { "id" => "13", "dealname" => "Cabinet Gamma", "dealstage" => "lost", "closedate" => "2026-11-01T10:00:00Z" },
         { "id" => "14", "dealname" => "Ailleurs", "dealstage" => "autre-pipeline" },
         { "id" => "15", "dealname" => "Dentiste Delta", "dealstage" => "rdv" },
-        { "id" => "16", "dealname" => "Pharmacie Epsilon", "dealstage" => "resil", "amount" => "800" } ]
+        { "id" => "16", "dealname" => "Pharmacie Epsilon", "dealstage" => "contractsent", "amount" => "800" } ]
     end
 
     def owners = { "5" => "Léa Sales", "6" => "Marc Sales" }
@@ -55,9 +56,9 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     get pipeline_sales_pro_path
     assert_response :success
     assert_select ".page-tab.active", text: /Pipeline Sales PRO/
-    assert_equal [ "En attente de decision client", "Go", "Résiliation signée", "Souscription effectuée" ],
+    assert_equal [ "Attente décision client", "GO ! 🟢", "Résiliation Signée", "souscription effectuee", "Souscriptions signées (renommée)" ],
                  css_select(".kanban-column-title span:first-child").map { |n| n.text.strip }
-    assert_equal %w[attente go resil won], @hubspot.asked_stages, "the other stages' deals aren't even read"
+    assert_equal %w[decisionmakerboughtin go contractsent effectuee 2196576], @hubspot.asked_stages, "the other stages' deals aren't even read"
     assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names, "other stages and pipelines left out"
     assert_select ".sales-pro-card.is-to-assign", count: 2
     assert_select ".sales-pro-alert", text: /2 deals signés à attribuer/
@@ -65,7 +66,7 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", "https://app.hubspot.com/contacts/4242/record/0-3/12", text: "Garage Beta"
     assert_select "small", text: /Sales : Marc Sales · Clôturé le 10\/11\/2026/
 
-    get pipeline_sales_pro_path(etapes: [ "", "Go" ])
+    get pipeline_sales_pro_path(etapes: [ "", "GO ! 🟢" ])
     assert_equal [ "Boulangerie Alpha" ], card_names
   end
 

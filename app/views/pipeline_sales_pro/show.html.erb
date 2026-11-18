@@ -6,11 +6,11 @@
 <h1 class="section-title">Suivi de l'onboarding</h1>
 <%= render "shared/onboarding_tabs" %>
 <p class="section-sub">
-  Les deals du pipeline HubSpot « Sales PRO » aux étapes <%= SalesProBoard::STAGES.map { |s| "« #{s} »" }.to_sentence %>,
+  Les deals du pipeline HubSpot « Sales PRO » aux étapes <%= SalesProBoard::STAGES.map { |s| "« #{s[:label]} »" }.to_sentence %>,
   relus toutes les 5 minutes au plus<%
   if @board&.read_at %> - lecture du <%= l(@board.read_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %><% end %>.
   Les étapes clôturées dans HubSpot ne montrent que les deals clôturés sur la période choisie.
-  Une fois le deal signé (<%= SalesProBoard::SIGNED_STAGES.map { |s| "« #{s} »" }.to_sentence %>), attribuez-le à un AM :
+  Une fois le deal signé (<%= SalesProBoard::STAGES.select { |s| s[:signed] }.map { |s| "« #{s[:label]} »" }.to_sentence %>), attribuez-le à un AM :
   l'attribution est enregistrée dans Pilotage AM, HubSpot n'est pas modifié.
 </p>
 <% if @board && (missing = @board.missing_stages).any? %>

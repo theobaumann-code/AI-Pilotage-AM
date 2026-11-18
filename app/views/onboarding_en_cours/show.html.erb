@@ -37,9 +37,8 @@
           <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun deal</div>
           <% cards.each do |a| %>
             <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
-              <div class="sales-pro-card-sales <%= "is-unknown" unless a.sales_name %>">
-                <i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.sales_name || "Sales inconnu" %>
-              </div>
+              <%# The AM onboarding the deal heads the card; the sales who signed it comes under its name. %>
+              <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
               <div class="onboarding-card-name">
                 <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
                 <% if a.deal_url %>
@@ -48,18 +47,17 @@
                   <% end %>
                 <% end %>
               </div>
+              <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Sales : <%= a.sales_name || "inconnu" %></small>
               <%# An admin hands the deal to another AM here; the Sales PRO board shows the same AM. %>
               <% if @assignable %>
                 <%= form_with url: reassign_onboarding_en_cours_path, class: "sales-pro-assign" do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <label>
-                    <span class="sales-pro-assign-label"><i class="fa-solid fa-user" aria-hidden="true"></i> AM</span>
+                    <span class="sales-pro-assign-label">Changer d'AM</span>
                     <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
                           aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
                   </label>
                 <% end %>
-              <% elsif @every_am %>
-                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
               <% end %>
               <%# The checks, all ticked before "Onboarding fait". %>
               <fieldset class="onboarding-checks">

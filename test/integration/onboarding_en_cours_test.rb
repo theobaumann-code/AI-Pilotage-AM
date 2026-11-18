@@ -25,8 +25,10 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
                  css_select(".kanban-column-title span:first-child").map { |n| n.text.strip }
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
     assert_equal [ "Pharmacie Epsilon" ], column("Onboarding en cours")
-    assert_select ".sales-pro-card-sales", text: /Marc Sales/
-    assert_select ".sales-pro-card-sales.is-unknown", text: /Sales inconnu/
+    assert_select ".onboarding-card-am", text: /Claire AM/
+    assert_select ".onboarding-card-am", text: /Paul AM/
+    assert_select ".onboarding-card-sales", text: /Sales : Marc Sales/
+    assert_select ".onboarding-card-sales", text: /Sales : inconnu/
     assert_select "select[aria-label='AM de Pharmacie Epsilon'] option[selected]", text: "Paul AM"
     assert_select "a[href=?]", @mine.deal_url
 

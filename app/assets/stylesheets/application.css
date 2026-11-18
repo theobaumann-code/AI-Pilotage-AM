@@ -943,3 +943,7 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .onboarding-check label{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:13px;cursor:pointer;}
 .onboarding-check input[type=checkbox]{margin:0;accent-color:var(--primary);}
 .onboarding-check input[type=checkbox]:disabled + *,.onboarding-check input[type=checkbox]:disabled{cursor:default;}
+/* The AM onboarding the deal heads its card. */
+.onboarding-card-am{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  background:var(--info-bg);color:var(--info);font-size:12.5px;font-weight:800;}
+.onboarding-card-sales{color:var(--text-muted);}

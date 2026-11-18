@@ -1,6 +1,5 @@
 <% content_for :title, "Pipeline Sales PRO - Pilotage NRR" %>
 <% keep_scroll_on_table_reloads %>
-<% eur = ->(v) { "#{number_with_delimiter(v.to_f.round, delimiter: " ")}€" } %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : nil } %>
 
 <h1 class="section-title">Suivi de l'onboarding</h1>
@@ -58,8 +57,7 @@
   <% if @to_assign.any? %>
     <p class="sales-pro-alert">
       <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
-      <strong><%= @to_assign.size %> deal<%= "s" if @to_assign.size > 1 %> signé<%= "s" if @to_assign.size > 1 %> à attribuer</strong><%
-      if (total = @to_assign.sum { |d| d.amount.to_f }).positive? %> - <%= eur.call(total) %><% end %>
+      <strong><%= @to_assign.size %> deal<%= "s" if @to_assign.size > 1 %> signé<%= "s" if @to_assign.size > 1 %> à attribuer</strong>
     </p>
   <% end %>
 
@@ -75,28 +73,26 @@
               <span><%= stage.label %></span>
               <span class="badge <%= stage.won ? "ok" : (stage.lost? ? "ko" : "reader") %>"><%= cards.size %></span>
             </h3>
-            <% if (total = cards.sum { |d| d.amount.to_f }).positive? %>
-              <div class="sales-pro-column-total"><%= eur.call(total) %></div>
-            <% end %>
             <div class="kanban-cards">
               <% if cards.empty? %><div class="kanban-empty">Aucun deal</div><% end %>
               <% cards.each do |deal| %>
                 <% to_assign = stage.won && deal.assignment.nil? %>
                 <div class="kanban-card sales-pro-card <%= "is-to-assign" if to_assign %>" data-won="<%= stage.won %>">
-                  <div class="sales-pro-card-head">
-                    <% if deal.url %>
-                      <%= link_to deal.name, deal.url, target: "_blank", rel: "noopener", class: "sales-pro-card-name" %>
-                    <% else %>
-                      <strong class="sales-pro-card-name"><%= deal.name %></strong>
-                    <% end %>
-                    <% if deal.amount %><span class="sales-pro-card-amount"><%= eur.call(deal.amount) %></span><% end %>
+                  <div class="sales-pro-card-sales <%= "is-unknown" unless deal.owner %>">
+                    <i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= deal.owner || "Sales inconnu" %>
                   </div>
-                  <% details = [ (deal.owner && "Sales : #{deal.owner}"),
-                                 (stage.closed ? (deal.close_date && "Clôturé le #{day.call(deal.close_date)}") : (deal.created_on && "Créé le #{day.call(deal.created_on)}")) ].compact %>
-                  <% if details.any? %><small><%= details.join(" · ") %></small><% end %>
+                  <% if deal.url %>
+                    <%= link_to deal.name, deal.url, target: "_blank", rel: "noopener", class: "sales-pro-card-name" %>
+                  <% else %>
+                    <strong class="sales-pro-card-name"><%= deal.name %></strong>
+                  <% end %>
+                  <% date = stage.closed ? (deal.close_date && "Clôturé le #{day.call(deal.close_date)}") : (deal.created_on && "Créé le #{day.call(deal.created_on)}") %>
+                  <% if date %><small><%= date %></small><% end %>
                   <%= form_with url: assign_pipeline_sales_pro_path, class: "sales-pro-assign", data: { action: "change->deal-assign#save" } do %>
                     <%= hidden_field_tag :deal_id, deal.id, id: nil %>
                     <%= hidden_field_tag :deal_name, deal.name, id: nil %>
+                    <%= hidden_field_tag :sales_name, deal.owner, id: nil %>
+                    <%= hidden_field_tag :deal_url, deal.url, id: nil %>
                     <label>
                       <span class="sales-pro-assign-label"><i class="fa-solid fa-user" aria-hidden="true"></i> AM</span>
                       <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, deal.am&.id),

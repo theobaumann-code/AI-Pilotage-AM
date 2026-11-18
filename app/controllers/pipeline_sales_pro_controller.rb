@@ -48,7 +48,11 @@ class PipelineSalesProController < ApplicationController
     return respond_assign(false, "AM introuvable.") unless user
 
     assignment = HubspotDealAssignment.find_or_initialize_by(hubspot_deal_id: deal_id)
-    assignment.assign_attributes(user: user, assigned_by: current_user, deal_name: params[:deal_name].to_s.presence || assignment.deal_name)
+    # The deal's name, sales and HubSpot link are copied for "Onboarding en cours", which doesn't read HubSpot.
+    assignment.assign_attributes(user: user, assigned_by: current_user,
+                                 deal_name: params[:deal_name].to_s.presence || assignment.deal_name,
+                                 sales_name: params[:sales_name].to_s.presence || assignment.sales_name,
+                                 deal_url: safe_hubspot_url(params[:deal_url]) || assignment.deal_url)
     if assignment.save
       respond_assign(true, "#{assignment.deal_name || "Le deal"} attribué à #{user.name}.")
     else
@@ -57,6 +61,12 @@ class PipelineSalesProController < ApplicationController
   end
 
   private
+
+  # Only a link to HubSpot is kept: the card renders it as is.
+  def safe_hubspot_url(url)
+    url = url.to_s
+    url if url.start_with?("https://app.hubspot.com/")
+  end
 
   def respond_assign(ok, message)
     respond_to do |format|

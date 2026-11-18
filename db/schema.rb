@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -191,11 +191,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_100000) do
     t.bigint "assigned_by_id"
     t.datetime "created_at", null: false
     t.string "deal_name"
+    t.string "deal_url"
     t.string "hubspot_deal_id", null: false
+    t.datetime "onboarding_at"
+    t.bigint "onboarding_by_id"
+    t.string "onboarding_step", default: "Onboarding à faire", null: false
+    t.string "sales_name"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["assigned_by_id"], name: "index_hubspot_deal_assignments_on_assigned_by_id"
     t.index ["hubspot_deal_id"], name: "index_hubspot_deal_assignments_on_hubspot_deal_id", unique: true
+    t.index ["onboarding_by_id"], name: "index_hubspot_deal_assignments_on_onboarding_by_id"
     t.index ["user_id"], name: "index_hubspot_deal_assignments_on_user_id"
   end
 
@@ -335,6 +341,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_100000) do
   add_foreign_key "deals", "users"
   add_foreign_key "hubspot_deal_assignments", "users"
   add_foreign_key "hubspot_deal_assignments", "users", column: "assigned_by_id", on_delete: :nullify
+  add_foreign_key "hubspot_deal_assignments", "users", column: "onboarding_by_id", on_delete: :nullify
   add_foreign_key "new_contract_onboardings", "companies", on_delete: :cascade
   add_foreign_key "new_contract_onboardings", "users", on_delete: :nullify
   add_foreign_key "other_impacts", "companies"

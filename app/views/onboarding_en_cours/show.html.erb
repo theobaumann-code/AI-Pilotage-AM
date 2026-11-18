@@ -1,0 +1,69 @@
+<% content_for :title, "Onboarding en cours - Pilotage NRR" %>
+<% keep_scroll_on_table_reloads %>
+<% day = ->(t) { l(t.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") } %>
+<% movable = !current_user.read_only? %>
+
+<h1 class="section-title">Onboarding en cours</h1>
+<p class="section-sub">
+  Les deals signés du pipeline HubSpot « Sales PRO » une fois attribués à un AM (Suivi de l'onboarding › Pipeline Sales PRO),
+  de l'onboarding à faire à l'onboarding fait.
+  <% unless @every_am %>Seuls vos deals sont affichés.<% end %>
+  <% if movable %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
+</p>
+
+<div class="section-card" id="onboarding-en-cours">
+  <div class="table-toolbar">
+    <h2>Onboarding des deals signés</h2>
+    <div class="table-toolbar-controls">
+      <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
+        <%= preserved_query_fields("q", "ams", "ams_open") %>
+        <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
+        <% if @every_am %>
+          <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="kanban onboarding-kanban" data-controller="<%= "kanban" if movable %>">
+    <% HubspotDealAssignment::ONBOARDING_STEPS.each_with_index do |step, index| %>
+      <% cards = @columns.fetch(step, []) %>
+      <section class="kanban-column <%= "is-won" if index == HubspotDealAssignment::ONBOARDING_STEPS.size - 1 %>" aria-label="<%= step %>"
+               data-kanban-target="column" data-step="<%= step %>">
+        <h3 class="kanban-column-title"><span><%= step %></span><span class="badge reader" data-kanban-count><%= cards.size %></span></h3>
+        <div class="kanban-cards">
+          <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun deal</div>
+          <% cards.each do |a| %>
+            <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
+              <div class="sales-pro-card-sales <%= "is-unknown" unless a.sales_name %>">
+                <i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.sales_name || "Sales inconnu" %>
+              </div>
+              <div class="onboarding-card-name">
+                <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
+                <% if a.deal_url %>
+                  <%= link_to a.deal_url, target: "_blank", rel: "noopener", title: "Ouvrir dans HubSpot", aria: { label: "Ouvrir #{a.deal_name} dans HubSpot" } do %>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  <% end %>
+                <% end %>
+              </div>
+              <% if @every_am %>
+                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
+              <% end %>
+              <small>
+                <%= [ "Attribué le #{day.call(a.created_at)}",
+                      (a.onboarding_by && "#{a.onboarding_step} : #{a.onboarding_by.name}, le #{day.call(a.onboarding_at)}") ].compact.join(" · ") %>
+              </small>
+              <% if movable %>
+                <%= form_with url: step_onboarding_en_cours_path do %>
+                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                  <%= select_tag :step, options_for_select(HubspotDealAssignment::ONBOARDING_STEPS, step), id: nil,
+                        aria: { label: "Étape d'onboarding de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  </div>
+</div>

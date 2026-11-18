@@ -64,7 +64,10 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_select ".sales-pro-alert", text: /2 deals signés à attribuer/
     assert_select "[role=alert]", count: 0
     assert_select "a[href=?]", "https://app.hubspot.com/contacts/4242/record/0-3/12", text: "Garage Beta"
-    assert_select "small", text: /Sales : Marc Sales · Clôturé le 10\/11\/2026/
+    assert_select ".sales-pro-card-sales", text: /Marc Sales/
+    assert_select ".sales-pro-card-sales.is-unknown", text: /Sales inconnu/
+    assert_select "small", text: "Clôturé le 10/11/2026"
+    assert_no_match(/€/, css_select("#pipeline-sales-pro, .sales-pro-alert").map(&:text).join, "no amount shown")
 
     get pipeline_sales_pro_path(etapes: [ "", "GO ! 🟢" ])
     assert_equal [ "Boulangerie Alpha" ], card_names
@@ -86,10 +89,16 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
 
   test "hands a deal to an AM in JSON, then takes it back" do
     sign_in @admin
-    post assign_pipeline_sales_pro_path, params: { deal_id: "12", deal_name: "Garage Beta", user_id: @am.id }, as: :json
+    url = "https://app.hubspot.com/contacts/4242/record/0-3/12"
+    post assign_pipeline_sales_pro_path, params: { deal_id: "12", deal_name: "Garage Beta", sales_name: "Marc Sales", deal_url: url,
+                                                   user_id: @am.id }, as: :json
     assert_response :no_content
     assignment = HubspotDealAssignment.find_by!(hubspot_deal_id: "12")
-    assert_equal [ @am, @admin, "Garage Beta" ], [ assignment.user, assignment.assigned_by, assignment.deal_name ]
+    assert_equal [ @am, @admin, "Garage Beta", "Marc Sales", url, "Onboarding à faire" ],
+                 [ assignment.user, assignment.assigned_by, assignment.deal_name, assignment.sales_name, assignment.deal_url,
+                   assignment.onboarding_step ]
+    post assign_pipeline_sales_pro_path, params: { deal_id: "12", deal_url: "javascript:alert(1)", user_id: @am.id }, as: :json
+    assert_equal url, assignment.reload.deal_url, "only a HubSpot link is kept"
 
     get pipeline_sales_pro_path
     assert_select ".sales-pro-card.is-to-assign", count: 1

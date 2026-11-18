@@ -914,14 +914,15 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 .sales-pro-kanban .kanban-cards{max-height:620px;}
 .kanban-column.is-won{background:var(--green-bg);}
 .kanban-column.is-lost{opacity:.75;}
-.sales-pro-column-total{margin:-4px 0 10px;font-size:12px;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;}
 .sales-pro-card{display:flex;flex-direction:column;gap:4px;transition:border-color .2s,box-shadow .2s;}
 .sales-pro-card.is-to-assign{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-bg);}
 .sales-pro-card.is-saved{border-color:var(--green);}
-.sales-pro-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+/* The sales who signed the deal heads the card. */
+.sales-pro-card-sales{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  background:var(--cream);color:var(--burgundy);font-size:12.5px;font-weight:800;}
+.sales-pro-card-sales.is-unknown{background:var(--track-bg);color:var(--text-muted);font-weight:600;}
 .sales-pro-card-name{font-weight:700;color:var(--text);overflow-wrap:anywhere;}
 a.sales-pro-card-name:hover{color:var(--primary);}
-.sales-pro-card-amount{font-weight:700;color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums;}
 .sales-pro-assign label{display:flex;align-items:center;gap:8px;margin-top:4px;}
 .sales-pro-assign-label{font-size:12px;font-weight:700;color:var(--text-muted);white-space:nowrap;}
 .kanban-card .sales-pro-assign select{margin-top:0;flex:1;min-width:0;}
@@ -929,3 +930,11 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .sales-pro-alert{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:10px 14px;border-radius:var(--radius-sm);
   background:var(--amber-bg);color:#93511c;font-size:13px;}
 @media (max-width:560px){.sales-pro-kanban{grid-template-columns:repeat(var(--stage-count),minmax(220px,85vw));}}
+
+/* "Onboarding en cours": the deals handed to an AM, three steps of onboarding. */
+.onboarding-kanban{grid-template-columns:repeat(3,minmax(0,1fr));}
+.onboarding-kanban .kanban-cards{max-height:620px;}
+.onboarding-card-name{display:flex;align-items:baseline;gap:8px;}
+.onboarding-card-name a{color:var(--text-muted);font-size:12px;}
+.onboarding-card-name a:hover{color:var(--primary);}
+@media (max-width:1000px){.onboarding-kanban{grid-template-columns:1fr;}}

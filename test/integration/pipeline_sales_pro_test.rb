@@ -5,22 +5,27 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
   Stage = HubspotClient::Stage
   PIPELINE = HubspotClient::Pipeline.new(id: "777", label: "Sales PRO", stages: [
     Stage.new(id: "rdv", label: "RDV", position: 1, closed: false, won: false),
-    Stage.new(id: "go", label: "Go client", position: 2, closed: false, won: false),
-    Stage.new(id: "won", label: "Signé", position: 3, closed: true, won: true),
-    Stage.new(id: "lost", label: "Perdu", position: 4, closed: true, won: false)
+    Stage.new(id: "go", label: "Go", position: 3, closed: false, won: false),
+    Stage.new(id: "attente", label: "En attente de decision client", position: 2, closed: false, won: false),
+    Stage.new(id: "resil", label: "Résiliation signée", position: 4, closed: false, won: false),
+    Stage.new(id: "won", label: "Souscription effectuée", position: 5, closed: true, won: true),
+    Stage.new(id: "lost", label: "Perdu", position: 6, closed: true, won: false)
   ])
 
-  FakeHubspot = Struct.new(:calls) do
+  FakeHubspot = Struct.new(:calls, :asked_stages) do
     def pipeline(_label) = PIPELINE
 
-    def deals(_pipeline, closed_since:)
+    def deals(pipeline, closed_since:)
       self.calls += 1
+      self.asked_stages = pipeline.stages.map(&:id)
       [ { "id" => "11", "dealname" => "Boulangerie Alpha", "dealstage" => "go", "amount" => "1200", "hubspot_owner_id" => "5",
           "createdate" => "2026-10-02T09:00:00Z" },
         { "id" => "12", "dealname" => "Garage Beta", "dealstage" => "won", "amount" => "3400.5", "hubspot_owner_id" => "6",
           "closedate" => "2026-11-10T15:00:00Z" },
         { "id" => "13", "dealname" => "Cabinet Gamma", "dealstage" => "lost", "closedate" => "2026-11-01T10:00:00Z" },
-        { "id" => "14", "dealname" => "Ailleurs", "dealstage" => "autre-pipeline" } ]
+        { "id" => "14", "dealname" => "Ailleurs", "dealstage" => "autre-pipeline" },
+        { "id" => "15", "dealname" => "Dentiste Delta", "dealstage" => "rdv" },
+        { "id" => "16", "dealname" => "Pharmacie Epsilon", "dealstage" => "resil", "amount" => "800" } ]
     end
 
     def owners = { "5" => "Léa Sales", "6" => "Marc Sales" }
@@ -30,7 +35,7 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
   setup do
     @am = User.create!(email: "am-hub@sidecare.com", name: "Claire AM", active: true, poste: User::POSTE_AM)
     @admin = User.create!(email: "admin-hub@sidecare.com", name: "Admin Hub", admin: true, active: true)
-    @hubspot = FakeHubspot.new(0)
+    @hubspot = FakeHubspot.new(0, nil)
     hubspot = @hubspot
     HubspotClient.define_singleton_method(:configured?) { true }
     HubspotClient.define_singleton_method(:new) { |**| hubspot }
@@ -45,20 +50,37 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     css_select(".sales-pro-card .sales-pro-card-name").map { |n| n.text.strip }
   end
 
-  test "shows one column per stage, the lost deals hidden by default, and the signed deals left to assign" do
+  test "shows only the four followed stages, in their order, and the signed deals left to assign" do
     sign_in @admin
     get pipeline_sales_pro_path
     assert_response :success
     assert_select ".page-tab.active", text: /Pipeline Sales PRO/
-    assert_select ".kanban-column-title span:first-child", count: 3
-    assert_equal [ "Boulangerie Alpha", "Garage Beta" ], card_names, "lost and other pipelines' deals left out"
-    assert_select ".sales-pro-card.is-to-assign", count: 1
-    assert_select ".sales-pro-alert", text: /1 deal signé à attribuer/
+    assert_equal [ "En attente de decision client", "Go", "Résiliation signée", "Souscription effectuée" ],
+                 css_select(".kanban-column-title span:first-child").map { |n| n.text.strip }
+    assert_equal %w[attente go resil won], @hubspot.asked_stages, "the other stages' deals aren't even read"
+    assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names, "other stages and pipelines left out"
+    assert_select ".sales-pro-card.is-to-assign", count: 2
+    assert_select ".sales-pro-alert", text: /2 deals signés à attribuer/
+    assert_select "[role=alert]", count: 0
     assert_select "a[href=?]", "https://app.hubspot.com/contacts/4242/record/0-3/12", text: "Garage Beta"
     assert_select "small", text: /Sales : Marc Sales · Clôturé le 10\/11\/2026/
 
-    get pipeline_sales_pro_path(etapes: [ "", "Perdu" ])
-    assert_equal [ "Cabinet Gamma" ], card_names
+    get pipeline_sales_pro_path(etapes: [ "", "Go" ])
+    assert_equal [ "Boulangerie Alpha" ], card_names
+  end
+
+  test "names the followed stages HubSpot lacks, and every stage it has when none is found" do
+    stages = PIPELINE.stages.reject { |s| s.id == "go" }
+    pipeline = HubspotClient::Pipeline.new(id: "777", label: "Sales PRO", stages: stages)
+    @hubspot.define_singleton_method(:pipeline) { |_label| pipeline }
+    sign_in @admin
+    get pipeline_sales_pro_path
+    assert_select "[role=alert]", text: /introuvable dans HubSpot : « GO »/
+
+    only_rdv = HubspotClient::Pipeline.new(id: "777", label: "Sales PRO", stages: stages.first(1))
+    @hubspot.define_singleton_method(:pipeline) { |_label| only_rdv }
+    get pipeline_sales_pro_path
+    assert_select "[role=alert]", text: /Aucune des étapes suivies.*(étapes : RDV)/
   end
 
   test "hands a deal to an AM in JSON, then takes it back" do
@@ -69,12 +91,12 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_equal [ @am, @admin, "Garage Beta" ], [ assignment.user, assignment.assigned_by, assignment.deal_name ]
 
     get pipeline_sales_pro_path
-    assert_select ".sales-pro-card.is-to-assign", count: 0
+    assert_select ".sales-pro-card.is-to-assign", count: 1
     assert_select "select[aria-label='AM de Garage Beta'] option[selected]", text: "Claire AM"
     get pipeline_sales_pro_path(am: [ "Claire AM" ])
     assert_equal [ "Garage Beta" ], card_names
     get pipeline_sales_pro_path(am: [ SalesProBoard::NO_AM ])
-    assert_equal [ "Boulangerie Alpha" ], card_names
+    assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon" ], card_names
 
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: "" }, as: :json
     assert_response :no_content

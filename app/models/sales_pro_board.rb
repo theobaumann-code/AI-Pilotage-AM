@@ -1,10 +1,15 @@
-# "Suivi de l'onboarding > Pipeline Sales PRO": HubSpot's "Sales PRO" deal pipeline as a Kanban, one column per stage in
-# HubSpot's order, so the Go clients and the signatures can be followed and each signed deal handed to an AM
+# "Suivi de l'onboarding > Pipeline Sales PRO": HubSpot's "Sales PRO" deal pipeline as a Kanban, one column per stage of
+# STAGES, so the Go clients and the signatures can be followed and each signed deal handed to an AM
 # (HubspotDealAssignment). HubSpot is only read; its answer is cached a few minutes for everyone.
 class SalesProBoard
   PIPELINE_LABEL = "Sales PRO".freeze
+  # The only stages followed, in this order (matched to HubSpot's labels whatever their case and accents); the others
+  # are neither read nor shown.
+  STAGES = [ "En attente de décision client", "GO", "Résiliation signée", "Souscription effectuée" ].freeze
+  # The stages whose deals are signed, hence to hand to an AM.
+  SIGNED_STAGES = [ "Résiliation signée", "Souscription effectuée" ].freeze
   CACHE_TTL = 5.minutes
-  # How far back the closed stages (signed, lost) go, by close date - the open stages always show every deal.
+  # How far back HubSpot's closed stages go, by close date - the open stages always show every deal.
   PERIODS = { 1 => "1 mois", 3 => "3 mois", 6 => "6 mois", 12 => "12 mois" }.freeze
   DEFAULT_PERIOD = 3
   # The AM filter's value for the deals nobody is assigned to yet.
@@ -21,15 +26,33 @@ class SalesProBoard
   # Reads HubSpot (or its cached answer, unless force) for the stages and the deals closed within the period (months).
   def self.load(period: DEFAULT_PERIOD, force: false, client: HubspotClient.new, cache: Rails.cache, now: Time.current)
     period = PERIODS.key?(period) ? period : DEFAULT_PERIOD
-    key = [ "hubspot-sales-pro-board-v1", period ]
+    key = [ "hubspot-sales-pro-board-v2", period ]
     cache.delete(key) if force
     snapshot = cache.fetch(key, expires_in: CACHE_TTL) do
-      pipeline = client.pipeline(PIPELINE_LABEL)
+      pipeline = followed_stages(client.pipeline(PIPELINE_LABEL))
       { "pipeline" => pipeline.to_h.merge(stages: pipeline.stages.map(&:to_h)),
         "deals" => client.deals(pipeline, closed_since: now - period.months),
         "owners" => client.owners, "portal_id" => client.portal_id, "read_at" => now }
     end
     new(snapshot, period: period)
+  end
+
+  # The pipeline narrowed to STAGES, in their order, the SIGNED_STAGES marked won. None of them found: an error naming
+  # the pipeline's stages, so a renamed stage shows at once.
+  def self.followed_stages(pipeline)
+    wanted = STAGES.map { |label| fold(label) }
+    signed = SIGNED_STAGES.map { |label| fold(label) }
+    kept = pipeline.stages.select { |s| wanted.include?(fold(s.label)) }.sort_by { |s| wanted.index(fold(s.label)) }
+    if kept.empty?
+      raise HubspotClient::Error, "Aucune des étapes suivies (#{STAGES.join(", ")}) dans le pipeline HubSpot « #{pipeline.label} » "                                   "(étapes : #{pipeline.stages.map(&:label).join(", ")})."
+    end
+
+    stages = kept.map { |s| HubspotClient::Stage.new(**s.to_h, won: signed.include?(fold(s.label))) }
+    HubspotClient::Pipeline.new(id: pipeline.id, label: pipeline.label, stages: stages)
+  end
+
+  def self.fold(text)
+    I18n.transliterate(text.to_s).downcase.squeeze(" ").strip
   end
 
   def initialize(snapshot, period: DEFAULT_PERIOD)
@@ -54,9 +77,10 @@ class SalesProBoard
     @pipeline.stages
   end
 
-  # The stages shown by default: every one but the lost deals.
-  def default_stage_labels
-    stages.reject(&:lost?).map(&:label)
+  # The STAGES HubSpot doesn't have (renamed or removed), to say so above the board.
+  def missing_stages
+    found = stages.map { |s| self.class.fold(s.label) }
+    STAGES.reject { |label| found.include?(self.class.fold(label)) }
   end
 
   def owner_options
@@ -94,7 +118,7 @@ class SalesProBoard
   private
 
   def fold(text)
-    I18n.transliterate(text.to_s).downcase
+    self.class.fold(text)
   end
 
   def parse_day(value)

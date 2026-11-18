@@ -15,8 +15,8 @@ class PipelineSalesProController < ApplicationController
 
     @board = SalesProBoard.load(period: @period)
     @period = @board.period
-    # The stages picked; none picked yet: every stage but the lost deals.
-    @stage_labels = params.key?(:etapes) ? Array(params[:etapes]).map(&:to_s).compact_blank : @board.default_stage_labels
+    # The stages picked; none picked yet: all of them.
+    @stage_labels = params.key?(:etapes) ? Array(params[:etapes]).map(&:to_s).compact_blank : @board.stages.map(&:label)
     @stages = @board.stages.select { |s| @stage_labels.include?(s.label) }
     @deals = @board.filter(q: @q, owners: @owners, ams: @ams)
     @columns = @board.columns(@deals)

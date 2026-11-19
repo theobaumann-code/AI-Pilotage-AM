@@ -5,9 +5,10 @@ class SalesProBoard
   PIPELINE_LABEL = "Sales PRO".freeze
   # The only stages followed, in this order. Each is found by its HubSpot id, or failing that by its label (case,
   # accents, punctuation and emoji aside: "GO ! 🟢" is "GO"); the others are neither read nor shown. signed: its deals
-  # are signed, hence to hand to an AM; go: its clients said yes, their onboarding is coming (OnboardingTakt).
+  # are signed, hence to hand to an AM; go: its clients said yes, their onboarding is coming; pending: its clients
+  # still have to decide (both weighed by a conversion rate in OnboardingTakt).
   STAGES = [
-    { id: "decisionmakerboughtin", label: "Attente décision client" },
+    { id: "decisionmakerboughtin", label: "Attente décision client", pending: true },
     { id: "1203669663", label: "GO", go: true },
     { id: "contractsent", label: "Résiliation Signée", signed: true },
     { id: "6b2f6007-9095-4e16-9ca9-e746699a793e", label: "Souscription effectuée", signed: true },
@@ -126,6 +127,10 @@ class SalesProBoard
   # The ids of the stages of the Go clients, and of the signed deals.
   def go_stage_ids
     stages.select { |s| self.class.wanted_for(s)&.dig(:go) }.map(&:id)
+  end
+
+  def pending_stage_ids
+    stages.select { |s| self.class.wanted_for(s)&.dig(:pending) }.map(&:id)
   end
 
   def signed_stage_ids

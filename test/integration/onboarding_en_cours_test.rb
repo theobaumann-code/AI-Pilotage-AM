@@ -113,16 +113,18 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-due", text: /À faire avant le/
     assert_select ".takt-settings", count: 0
 
-    board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids)
-                  .new([ Struct.new(:id, :stage_id, :close_date).new("99", "go", nil) ], [ "go" ], [])
+    deal = Struct.new(:id, :stage_id, :close_date)
+    board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids, :pending_stage_ids)
+                  .new([ deal.new("99", "go", nil), deal.new("98", "attente", nil), deal.new("97", "attente", nil) ],
+                       [ "go" ], [], [ "attente" ])
     configured = HubspotClient.method(:configured?)
     load = SalesProBoard.method(:load)
     HubspotClient.define_singleton_method(:configured?) { true }
     SalesProBoard.define_singleton_method(:load) { |**| board }
     get onboarding_en_cours_path
     assert_select "#takt [role=alert]", count: 0
-    # 0,95 rounded up to the unit.
-    assert_select ".takt-figure", text: /Restant à onboarder\s*1\s*1 GO × 95 % = 1/
+    # 2 deals awaiting a decision at 50 % (1) and 1 GO at 95 % (0,95 rounded up): 1,95, read 2.
+    assert_select ".takt-figure", text: /Restant à onboarder\s*2\s*2 en attente de décision × 50 % = 1\s*· 1 GO × 95 % = 1/
     assert_select ".takt-figure", text: /Attribuées à date\s*2 \/ \d+\s/
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured

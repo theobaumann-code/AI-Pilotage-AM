@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -22,6 +22,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_140000) do
     t.date "onboarding_deadline", default: "2026-12-31", null: false
     t.integer "onboarding_delay_days", default: 10, null: false
     t.integer "onboarding_go_conversion_rate", default: 95, null: false
+    t.integer "onboarding_pending_conversion_rate", default: 50, null: false
     t.date "onboarding_signed_since", default: "2026-11-01", null: false
     t.date "pending_terminations_imported_through"
     t.datetime "pending_terminations_synced_at"

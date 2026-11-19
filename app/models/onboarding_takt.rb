@@ -1,6 +1,8 @@
 # "Onboarding en cours", TAKT: the pace the remaining onboardings call for, against the pace actually kept.
 #
-# - Remaining: the HubSpot deals at GO (clients who said yes), weighed by AppSetting#onboarding_go_conversion_rate, the
+# - Remaining: the HubSpot deals awaiting the client's decision, weighed by
+#   AppSetting#onboarding_pending_conversion_rate, the deals at GO (clients who said yes), weighed by
+#   AppSetting#onboarding_go_conversion_rate, the
 #   deals signed since AppSetting#onboarding_signed_since, and the Inbound cards created by hand, less those whose
 #   onboarding is done here.
 # - Required pace: remaining / business days left until AppSetting#onboarding_deadline; the takt is its inverse, the
@@ -13,7 +15,7 @@
 class OnboardingTakt
   WINDOW = 10
 
-  attr_reader :setting, :today, :go_count, :remaining_signed, :remaining_inbound, :done_recently, :assigned_count, :done_count
+  attr_reader :setting, :today, :pending_count, :go_count, :remaining_signed, :remaining_inbound, :done_recently, :assigned_count, :done_count
 
   # board: SalesProBoard read since setting.onboarding_signed_since; assignments: every HubspotDealAssignment.
   def initialize(setting:, board:, assignments:, today: Time.find_zone("Europe/Paris").today)
@@ -23,8 +25,10 @@ class OnboardingTakt
     done_ids = done.filter_map(&:hubspot_deal_id).to_set
     go = board.go_stage_ids.to_set
     signed = board.signed_stage_ids.to_set
+    awaiting = board.pending_stage_ids.to_set
     pending = board.deals.reject { |d| done_ids.include?(d.id) }
     @go_count = pending.count { |d| go.include?(d.stage_id) }
+    @pending_count = pending.count { |d| awaiting.include?(d.stage_id) }
     @remaining_signed = pending.count { |d| signed.include?(d.stage_id) && (d.close_date.nil? || d.close_date >= setting.onboarding_signed_since) }
     @remaining_inbound = assignments.count { |a| a.source == "inbound" && a.onboarding_step != HubspotDealAssignment::DONE_STEP }
     @assigned_count = assignments.size
@@ -42,8 +46,17 @@ class OnboardingTakt
     go_count * conversion_rate
   end
 
+  def pending_conversion_rate
+    setting.onboarding_pending_conversion_rate.to_i / 100.0
+  end
+
+  # The clients still deciding who are expected to sign.
+  def remaining_pending
+    pending_count * pending_conversion_rate
+  end
+
   def remaining
-    remaining_go + remaining_signed + remaining_inbound
+    remaining_pending + remaining_go + remaining_signed + remaining_inbound
   end
 
   # Every onboarding of the campaign: those done and those left.

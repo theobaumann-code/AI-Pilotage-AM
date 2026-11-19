@@ -2,7 +2,7 @@ class AppSetting < ApplicationRecord
   # "Onboarding en cours", TAKT (OnboardingTakt).
   validates :onboarding_delay_days, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 120 }
   validates :onboarding_deadline, :onboarding_signed_since, presence: true
-  validates :onboarding_go_conversion_rate, numericality: { only_integer: true, in: 0..100 }
+  validates :onboarding_go_conversion_rate, :onboarding_pending_conversion_rate, numericality: { only_integer: true, in: 0..100 }
 
   # Singleton row — the "année en cours" the whole app pivots around, matching state.anneeEnCours
   # in the original (a single global value, not per-AM).

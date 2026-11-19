@@ -60,7 +60,8 @@ class OnboardingEnCoursController < ApplicationController
     return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
 
     setting = AppSetting.instance
-    if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since, :onboarding_go_conversion_rate))
+    if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since, :onboarding_go_conversion_rate,
+                                 :onboarding_pending_conversion_rate))
       redirect_to onboarding_en_cours_path(request.query_parameters), notice: "Paramètres du TAKT enregistrés."
     else
       redirect_to onboarding_en_cours_path, alert: setting.errors.full_messages.to_sentence
@@ -127,8 +128,8 @@ class OnboardingEnCoursController < ApplicationController
     end.sort_by { |row| [ -row[:available], fold(row[:user].name) ] }
   end
 
-  EmptyBoard = Struct.new(:deals, :go_stage_ids, :signed_stage_ids) do
-    def initialize = super([], [], [])
+  EmptyBoard = Struct.new(:deals, :go_stage_ids, :signed_stage_ids, :pending_stage_ids) do
+    def initialize = super([], [], [], [])
   end
 
   def every_am?

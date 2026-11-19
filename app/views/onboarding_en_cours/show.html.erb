@@ -30,7 +30,8 @@
       <span class="takt-label">Restant à onboarder</span>
       <strong class="takt-value"><%= count.call(t.remaining) %></strong>
       <small>
-        <%= t.go_count %> GO × <%= @setting.onboarding_go_conversion_rate %> % = <%= count.call(t.remaining_go) %>
+        <%= t.pending_count %> en attente de décision × <%= @setting.onboarding_pending_conversion_rate %> % = <%= count.call(t.remaining_pending) %>
+        · <%= t.go_count %> GO × <%= @setting.onboarding_go_conversion_rate %> % = <%= count.call(t.remaining_go) %>
         · <%= t.remaining_signed %> signé<%= "s" if t.remaining_signed > 1 %> depuis le <%= short.call(@setting.onboarding_signed_since) %>
         · <%= t.remaining_inbound %> Inbound
       </small>
@@ -87,6 +88,8 @@
           <%= date_field_tag :onboarding_deadline, @setting.onboarding_deadline, id: nil %></label>
         <label>Début de campagne (signés pris en compte depuis le)
           <%= date_field_tag :onboarding_signed_since, @setting.onboarding_signed_since, id: nil %></label>
+        <label>Taux de conversion « Attente décision client » (%)
+          <%= number_field_tag :onboarding_pending_conversion_rate, @setting.onboarding_pending_conversion_rate, min: 0, max: 100, id: nil %></label>
         <label>Taux de conversion des GO (%)
           <%= number_field_tag :onboarding_go_conversion_rate, @setting.onboarding_go_conversion_rate, min: 0, max: 100, id: nil %></label>
         <%= submit_tag "Enregistrer", class: "button" %>

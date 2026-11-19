@@ -3,7 +3,7 @@ require "test_helper"
 # The TAKT of "Onboarding en cours": remaining onboardings, required and actual pace, projected end, late cards.
 class OnboardingTaktTest < ActiveSupport::TestCase
   TODAY = Date.new(2026, 11, 18) # a Wednesday
-  Board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids)
+  Board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids, :pending_stage_ids)
   Deal = Struct.new(:id, :stage_id, :close_date)
   Assignment = Struct.new(:hubspot_deal_id, :onboarding_step, :onboarding_at, :created_at, :source)
 
@@ -16,11 +16,11 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     Assignment.new(id, HubspotDealAssignment::DONE_STEP, Time.zone.parse("#{on} 10:00"), Time.zone.parse("2026-11-02 09:00"), "hubspot")
   end
 
-  def takt(assignments: [ done("go3", "2026-11-17"), done("old", "2026-11-09") ], **settings)
+  def takt(assignments: [ done("go3", "2026-11-17"), done("old", "2026-11-09") ], pending_stage_ids: [], **settings)
     board = Board.new([ Deal.new("go1", "go"), Deal.new("go2", "go"), Deal.new("go3", "go"),
                         Deal.new("s1", "won", Date.new(2026, 11, 10)), Deal.new("s2", "resil", nil),
                         Deal.new("s3", "won", Date.new(2026, 10, 20)), Deal.new("x", "attente") ],
-                      [ "go" ], [ "won", "resil" ])
+                      [ "go" ], [ "won", "resil" ], pending_stage_ids)
     OnboardingTakt.new(setting: setting(**settings), board: board, assignments: assignments, today: TODAY)
   end
 
@@ -40,7 +40,15 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     assert_in_delta 1.0 + 2 + 1, with_inbound.remaining, 1e-9
   end
 
-  test "tells how many cards should be assigned and done by today at an even pace" do
+test "counts the deals awaiting the client's decision at their own conversion rate" do
+  t = takt(pending_stage_ids: [ "attente" ])
+  assert_equal 1, t.pending_count
+  assert_in_delta 0.5, t.remaining_pending, 1e-9, "1 deal at 50 %"
+  assert_in_delta 3.9 + 0.5, t.remaining, 1e-9
+  assert_in_delta 0.25, takt(pending_stage_ids: [ "attente" ], onboarding_pending_conversion_rate: 25).remaining_pending, 1e-9
+end
+
+test "tells how many cards should be assigned and done by today at an even pace" do
     t = takt
     assert_equal [ 2, 2 ], [ t.assigned_count, t.done_count ]
     assert_in_delta 5.9, t.campaign_total, 1e-9

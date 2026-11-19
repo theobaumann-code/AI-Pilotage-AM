@@ -3,7 +3,9 @@
 # (HubspotDealAssignment::CHECKS) before it can be done. An AM sees, ticks and moves only their own deals; an admin
 # every AM's, with the Équipe and AM filters, and can hand a deal to another AM - the same assignment as the Sales PRO
 # board's; a lecteur sees every AM's without changing anything. Above the board, the TAKT of every remaining onboarding
-# (OnboardingTakt), whose delay, deadline and start of count admins set here.
+# (OnboardingTakt), whose delay, deadline, start of count and GO conversion rate admins set here; below it, how many
+# accounts each AM / KAM can still take according to the AM projection of "Attribution portefeuille". Admins also
+# create here the cards of the Inbound accounts, which HubSpot doesn't carry.
 class OnboardingEnCoursController < ApplicationController
   before_action :set_assignment, only: [ :step, :check, :reassign ]
 
@@ -25,6 +27,32 @@ class OnboardingEnCoursController < ApplicationController
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
     @assignable = User.assignable.order(:name) if current_user.privileged?
     load_takt
+    load_capacity
+  end
+
+  # A card for an Inbound account (admins): its company, its source or sales, and its AM; then onboarded like the others.
+  def create_inbound
+    return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
+
+    user = User.assignable.find_by(id: params[:user_id])
+    return respond(false, "Choisissez l'AM de la carte.") unless user
+
+    card = HubspotDealAssignment.new(source: "inbound", deal_name: params[:deal_name].to_s.strip.presence,
+                                     sales_name: params[:sales_name].to_s.strip.presence, user: user, assigned_by: current_user)
+    if card.save
+      respond(true, "Carte Inbound « #{card.deal_name} » créée pour #{user.name}.")
+    else
+      respond(false, card.errors.full_messages.to_sentence)
+    end
+  end
+
+  # Deletes an Inbound card created by mistake (admins). HubSpot deals are handed back from the Sales PRO board instead.
+  def destroy_inbound
+    card = HubspotDealAssignment.inbound.find_by(id: params[:assignment_id])
+    return respond(false, "Carte introuvable.") unless card && current_user.privileged?
+
+    card.destroy!
+    respond(true, "Carte « #{card.deal_name} » supprimée.")
   end
 
   # The TAKT's settings (admins): onboarding delay in business days, deadline, start of the signed deals' count.
@@ -32,7 +60,7 @@ class OnboardingEnCoursController < ApplicationController
     return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
 
     setting = AppSetting.instance
-    if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since))
+    if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since, :onboarding_go_conversion_rate))
       redirect_to onboarding_en_cours_path(request.query_parameters), notice: "Paramètres du TAKT enregistrés."
     else
       redirect_to onboarding_en_cours_path, alert: setting.errors.full_messages.to_sentence
@@ -79,6 +107,21 @@ class OnboardingEnCoursController < ApplicationController
     @takt = OnboardingTakt.new(setting: @setting, board: EmptyBoard.new, assignments: all)
     @late_count = all.count { |a| @takt.late?(a) }
     @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
+  end
+
+  # Per AM / KAM: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
+  # are about to carry). An AM sees their own row.
+  def load_capacity
+    pending = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).group(:user_id).count
+    rows = PortfolioProjection.new(suivi: PortfolioSuivi.new("am")).rows.select do |r|
+      user = r[:holder].user
+      user && !r[:holder].departing && user.poste.in?([ User::POSTE_AM, User::POSTE_KAM ]) && (@every_am || user == current_user)
+    end
+    @capacity = rows.map do |r|
+      user = r[:holder].user
+      { user: user, role: user.poste, limit: r[:limit], comptes: r[:comptes], remaining: r[:remaining],
+        onboarding: pending[user.id].to_i, available: r[:remaining].to_i - pending[user.id].to_i }
+    end.sort_by { |row| [ -row[:available], fold(row[:user].name) ] }
   end
 
   EmptyBoard = Struct.new(:deals, :go_stage_ids, :signed_stage_ids) do

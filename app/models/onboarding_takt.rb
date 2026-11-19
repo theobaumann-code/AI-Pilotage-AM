@@ -1,35 +1,63 @@
 # "Onboarding en cours", TAKT: the pace the remaining onboardings call for, against the pace actually kept.
 #
-# - Remaining: the HubSpot deals at GO (clients who said yes) and the deals signed since
-#   AppSetting#onboarding_signed_since, less those whose onboarding is done here.
+# - Remaining: the HubSpot deals at GO (clients who said yes), weighed by AppSetting#onboarding_go_conversion_rate, the
+#   deals signed since AppSetting#onboarding_signed_since, and the Inbound cards created by hand, less those whose
+#   onboarding is done here.
 # - Required pace: remaining / business days left until AppSetting#onboarding_deadline; the takt is its inverse, the
 #   business days available per onboarding.
 # - Actual pace: the onboardings done over the last WINDOW business days.
+# - Expected to date: the whole campaign (done + remaining) spread evenly over the business days from
+#   onboarding_signed_since to the deadline - the cards that should be assigned by today, and done by today (those
+#   assigned one onboarding delay earlier).
 # - Each card is due AppSetting#onboarding_delay_days business days after its assignment (#due_on).
 class OnboardingTakt
   WINDOW = 10
 
-  attr_reader :setting, :today, :remaining_go, :remaining_signed, :done_recently
+  attr_reader :setting, :today, :go_count, :remaining_signed, :remaining_inbound, :done_recently, :assigned_count, :done_count
 
   # board: SalesProBoard read since setting.onboarding_signed_since; assignments: every HubspotDealAssignment.
   def initialize(setting:, board:, assignments:, today: Time.find_zone("Europe/Paris").today)
     @setting = setting
     @today = today
-    done_ids = assignments.select { |a| a.onboarding_step == HubspotDealAssignment::DONE_STEP }.map(&:hubspot_deal_id).to_set
+    done = assignments.select { |a| a.onboarding_step == HubspotDealAssignment::DONE_STEP }
+    done_ids = done.filter_map(&:hubspot_deal_id).to_set
     go = board.go_stage_ids.to_set
     signed = board.signed_stage_ids.to_set
     pending = board.deals.reject { |d| done_ids.include?(d.id) }
-    @remaining_go = pending.count { |d| go.include?(d.stage_id) }
+    @go_count = pending.count { |d| go.include?(d.stage_id) }
     @remaining_signed = pending.count { |d| signed.include?(d.stage_id) && (d.close_date.nil? || d.close_date >= setting.onboarding_signed_since) }
+    @remaining_inbound = assignments.count { |a| a.source == "inbound" && a.onboarding_step != HubspotDealAssignment::DONE_STEP }
+    @assigned_count = assignments.size
+    @done_count = done.size
     window_start = BusinessDays.subtract(today, WINDOW - 1)
-    @done_recently = assignments.count do |a|
-      a.onboarding_step == HubspotDealAssignment::DONE_STEP && a.onboarding_at &&
-        a.onboarding_at.in_time_zone("Europe/Paris").to_date.between?(window_start, today)
-    end
+    @done_recently = done.count { |a| a.onboarding_at && a.onboarding_at.in_time_zone("Europe/Paris").to_date.between?(window_start, today) }
+  end
+
+  def conversion_rate
+    setting.onboarding_go_conversion_rate.to_i / 100.0
+  end
+
+  # The GO clients expected to sign.
+  def remaining_go
+    go_count * conversion_rate
   end
 
   def remaining
-    remaining_go + remaining_signed
+    remaining_go + remaining_signed + remaining_inbound
+  end
+
+  # Every onboarding of the campaign: those done and those left.
+  def campaign_total
+    done_count + remaining
+  end
+
+  # The cards that should be assigned by today, and done by today, at an even pace from the start to the deadline.
+  def expected_assigned
+    campaign_total * elapsed_share(today)
+  end
+
+  def expected_done
+    campaign_total * elapsed_share(BusinessDays.subtract(today, setting.onboarding_delay_days))
   end
 
   def deadline
@@ -76,6 +104,15 @@ class OnboardingTakt
     return :overdue unless business_days_left.positive?
 
     actual_pace >= required_pace ? :ahead : :late
+  end
+
+  # The share of the campaign's business days gone by `date` included (0 before the start, 1 from the deadline).
+  def elapsed_share(date)
+    start = setting.onboarding_signed_since
+    total = BusinessDays.between(start, deadline)
+    return 1.0 unless total.positive?
+
+    BusinessDays.between(start, [ date, deadline ].min).fdiv(total)
   end
 
   def due_on(assignment)

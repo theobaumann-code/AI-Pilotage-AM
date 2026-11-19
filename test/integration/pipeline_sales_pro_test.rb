@@ -38,12 +38,14 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     @admin = User.create!(email: "admin-hub@sidecare.com", name: "Admin Hub", admin: true, active: true)
     @hubspot = FakeHubspot.new(0, nil)
     hubspot = @hubspot
+    # The real configured? is a singleton method too: kept to be put back, not removed, for the tests that follow.
+    @configured = HubspotClient.method(:configured?)
     HubspotClient.define_singleton_method(:configured?) { true }
     HubspotClient.define_singleton_method(:new) { |**| hubspot }
   end
 
   teardown do
-    HubspotClient.singleton_class.remove_method(:configured?)
+    HubspotClient.define_singleton_method(:configured?, @configured)
     HubspotClient.singleton_class.remove_method(:new)
   end
 

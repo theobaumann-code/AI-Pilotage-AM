@@ -76,6 +76,8 @@ Rails.application.routes.draw do
     post :check
     post :reassign
     patch :settings
+    post :inbound, action: :create_inbound
+    delete :inbound, action: :destroy_inbound
   end
   resources :companies, only: [ :create, :update, :destroy ] do
     member { patch :reassign_am }

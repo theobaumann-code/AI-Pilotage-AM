@@ -5,7 +5,7 @@ class OnboardingTaktTest < ActiveSupport::TestCase
   TODAY = Date.new(2026, 11, 18) # a Wednesday
   Board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids)
   Deal = Struct.new(:id, :stage_id, :close_date)
-  Assignment = Struct.new(:hubspot_deal_id, :onboarding_step, :onboarding_at, :created_at)
+  Assignment = Struct.new(:hubspot_deal_id, :onboarding_step, :onboarding_at, :created_at, :source)
 
   def setting(**overrides)
     AppSetting.new({ onboarding_delay_days: 10, onboarding_deadline: Date.new(2026, 12, 31),
@@ -13,7 +13,7 @@ class OnboardingTaktTest < ActiveSupport::TestCase
   end
 
   def done(id, on)
-    Assignment.new(id, HubspotDealAssignment::DONE_STEP, Time.zone.parse("#{on} 10:00"), Time.zone.parse("2026-11-02 09:00"))
+    Assignment.new(id, HubspotDealAssignment::DONE_STEP, Time.zone.parse("#{on} 10:00"), Time.zone.parse("2026-11-02 09:00"), "hubspot")
   end
 
   def takt(assignments: [ done("go3", "2026-11-17"), done("old", "2026-11-09") ], **settings)
@@ -24,12 +24,29 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     OnboardingTakt.new(setting: setting(**settings), board: board, assignments: assignments, today: TODAY)
   end
 
-  test "counts the GO and signed deals left, less the done ones and the signed before the start" do
+  test "counts the GO deals at their conversion rate, the signed and the Inbound cards left, less the done ones" do
     t = takt
-    assert_equal [ 2, 2, 4 ], [ t.remaining_go, t.remaining_signed, t.remaining ]
+    assert_equal [ 2, 2, 0 ], [ t.go_count, t.remaining_signed, t.remaining_inbound ]
+    assert_in_delta 1.9, t.remaining_go, 1e-9, "2 GO at 95 %"
+    assert_in_delta 3.9, t.remaining, 1e-9
     assert_equal 32, t.business_days_left
-    assert_in_delta 0.125, t.required_pace
-    assert_in_delta 8.0, t.takt
+    assert_in_delta 3.9 / 32, t.required_pace
+    assert_in_delta 32 / 3.9, t.takt
+
+    inbound = Assignment.new(nil, "Onboarding en cours", nil, Time.zone.parse("2026-11-16 09:00"), "inbound")
+    inbound_done = done(nil, "2026-11-17").tap { |a| a.source = "inbound" }
+    with_inbound = takt(assignments: [ done("go3", "2026-11-17"), inbound, inbound_done ], onboarding_go_conversion_rate: 50)
+    assert_equal 1, with_inbound.remaining_inbound, "a done Inbound card is no longer left"
+    assert_in_delta 1.0 + 2 + 1, with_inbound.remaining, 1e-9
+  end
+
+  test "tells how many cards should be assigned and done by today at an even pace" do
+    t = takt
+    assert_equal [ 2, 2 ], [ t.assigned_count, t.done_count ]
+    assert_in_delta 5.9, t.campaign_total, 1e-9
+    assert_in_delta 5.9 * 13 / 44, t.expected_assigned, 1e-9, "13 of the campaign's 44 business days gone"
+    assert_in_delta 5.9 * 3 / 44, t.expected_done, 1e-9, "assigned 10 business days ago: 3 days gone then"
+    assert_in_delta 5.9, takt(onboarding_deadline: Date.new(2026, 11, 10)).expected_assigned, 1e-9, "the whole campaign once the deadline is past"
   end
 
   test "compares the pace kept over the last ten business days with the required one" do
@@ -53,10 +70,10 @@ class OnboardingTaktTest < ActiveSupport::TestCase
 
   test "dates each card's onboarding from its assignment, in business days" do
     t = takt
-    fresh = Assignment.new("a", "Onboarding à faire", nil, Time.zone.parse("2026-11-14 12:00")) # a Saturday
+    fresh = Assignment.new("a", "Onboarding à faire", nil, Time.zone.parse("2026-11-14 12:00"), "hubspot") # a Saturday
     assert_equal Date.new(2026, 11, 30), t.due_on(fresh)
     assert_not t.late?(fresh)
-    old = Assignment.new("b", "Onboarding en cours", nil, Time.zone.parse("2026-11-02 09:00"))
+    old = Assignment.new("b", "Onboarding en cours", nil, Time.zone.parse("2026-11-02 09:00"), "hubspot")
     assert_equal Date.new(2026, 11, 16), t.due_on(old)
     assert t.late?(old)
     assert_not t.late?(done("c", "2026-11-17")), "a done onboarding is never late"

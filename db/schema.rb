@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
     t.datetime "created_at", null: false
     t.date "onboarding_deadline", default: "2026-12-31", null: false
     t.integer "onboarding_delay_days", default: 10, null: false
+    t.integer "onboarding_go_conversion_rate", default: 95, null: false
     t.date "onboarding_signed_since", default: "2026-11-01", null: false
     t.date "pending_terminations_imported_through"
     t.datetime "pending_terminations_synced_at"
@@ -199,11 +200,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
     t.datetime "created_at", null: false
     t.string "deal_name"
     t.string "deal_url"
-    t.string "hubspot_deal_id", null: false
+    t.string "hubspot_deal_id"
     t.datetime "onboarding_at"
     t.bigint "onboarding_by_id"
     t.string "onboarding_step", default: "Onboarding à faire", null: false
     t.string "sales_name"
+    t.string "source", default: "hubspot", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["assigned_by_id"], name: "index_hubspot_deal_assignments_on_assigned_by_id"

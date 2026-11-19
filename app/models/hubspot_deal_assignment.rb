@@ -1,19 +1,33 @@
-# The AM a deal of HubSpot's "Sales PRO" pipeline is handed to (see SalesProBoard), and who handed it over; then its
-# onboarding by that AM ("Onboarding en cours"), step by step, with who moved it last, and the checks ticked on the way.
+# A deal to onboard and the AM it is handed to: a deal of HubSpot's "Sales PRO" pipeline (see SalesProBoard), or a
+# card created by hand for an Inbound account HubSpot doesn't carry (source "inbound", no deal id). Then its onboarding
+# by that AM ("Onboarding en cours"), step by step, with who moved it last, and the checks ticked on the way.
 class HubspotDealAssignment < ApplicationRecord
   ONBOARDING_STEPS = [ "Onboarding à faire", "Onboarding en cours", "Onboarding fait" ].freeze
   DONE_STEP = ONBOARDING_STEPS.last
   # The checks of a card, all ticked before it can be DONE_STEP: { column => label }.
   CHECKS = { check_zendesk: "Attribution Zendesk", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
              check_emails: "Envoi des mails" }.freeze
+  SOURCES = %w[hubspot inbound].freeze
 
   belongs_to :user
   belongs_to :assigned_by, class_name: "User", optional: true
   belongs_to :onboarding_by, class_name: "User", optional: true
 
-  validates :hubspot_deal_id, presence: true, uniqueness: true
+  scope :inbound, -> { where(source: "inbound") }
+
+  validates :source, inclusion: { in: SOURCES }
+  validates :hubspot_deal_id, presence: true, uniqueness: true, unless: :inbound?
+  validates :deal_name, presence: true, if: :inbound?
   validates :onboarding_step, inclusion: { in: ONBOARDING_STEPS }
   validate :checks_done_when_onboarded
+
+  def inbound?
+    source == "inbound"
+  end
+
+  def done?
+    onboarding_step == DONE_STEP
+  end
 
   def checks_done?
     CHECKS.keys.all? { |key| public_send(key) }

@@ -121,7 +121,8 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     SalesProBoard.define_singleton_method(:load) { |**| board }
     get onboarding_en_cours_path
     assert_select "#takt [role=alert]", count: 0
-    assert_select ".takt-figure", text: /Restant à onboarder\s*1\s*1 GO client/
+    assert_select ".takt-figure", text: /Restant à onboarder\s*0,95\s*1 GO × 95 % = 0,95/
+    assert_select ".takt-figure", text: /Attribuées à date\s*2/
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured
     SalesProBoard.define_singleton_method(:load, load) if load
@@ -136,13 +137,53 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     get onboarding_en_cours_path
     assert_select ".takt-settings input[name=onboarding_delay_days][value='10']"
     patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 5, onboarding_deadline: "2027-01-15",
-                                                      onboarding_signed_since: "2026-10-01" }
+                                                      onboarding_signed_since: "2026-10-01", onboarding_go_conversion_rate: 80 }
     assert_redirected_to onboarding_en_cours_path
     setting = AppSetting.instance
-    assert_equal [ 5, Date.new(2027, 1, 15), Date.new(2026, 10, 1) ],
-                 [ setting.onboarding_delay_days, setting.onboarding_deadline, setting.onboarding_signed_since ]
+    assert_equal [ 5, Date.new(2027, 1, 15), Date.new(2026, 10, 1), 80 ],
+                 [ setting.onboarding_delay_days, setting.onboarding_deadline, setting.onboarding_signed_since,
+                   setting.onboarding_go_conversion_rate ]
+    patch settings_onboarding_en_cours_path, params: { onboarding_go_conversion_rate: 120 }
+    assert_equal 80, AppSetting.instance.reload.onboarding_go_conversion_rate
     patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 0 }
     assert_equal 5, AppSetting.instance.reload.onboarding_delay_days
+  end
+
+  test "lists how many accounts each AM / KAM can still take, after their cards to onboard" do
+    sign_in @admin
+    get onboarding_en_cours_path
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
+    assert_includes rows, [ "Claire AM", "AM", "54", "0", "54", "1", "53" ]
+    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ]
+
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_equal [ "Claire AM" ], css_select("#capacite-am tbody tr td:first-child").map { |td| td.text.strip }, "an AM sees their own row"
+  end
+
+  test "an admin creates an Inbound card, which counts in the TAKT, and can delete it" do
+    sign_in @am
+    post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", user_id: @am.id }
+    assert_equal 0, HubspotDealAssignment.inbound.count
+
+    sign_in @admin
+    post inbound_onboarding_en_cours_path, params: { deal_name: "  ", user_id: @am.id }
+    assert_equal 0, HubspotDealAssignment.inbound.count
+    post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", sales_name: "Salon", user_id: @am.id }
+    card = HubspotDealAssignment.inbound.sole
+    assert_equal [ "Boulangerie Inbound", "Salon", @am, @admin, nil, "Onboarding à faire" ],
+                 [ card.deal_name, card.sales_name, card.user, card.assigned_by, card.hubspot_deal_id, card.onboarding_step ]
+
+    get onboarding_en_cours_path
+    assert_equal [ "Boulangerie Inbound", "Garage Beta" ], column("Onboarding à faire")
+    assert_select ".kanban-card .badge", text: "Inbound"
+    assert_select ".onboarding-card-sales", text: /Source : Salon/
+    assert_select ".takt-figure", text: /1 Inbound/
+
+    delete inbound_onboarding_en_cours_path, params: { assignment_id: @mine.id }
+    assert HubspotDealAssignment.exists?(@mine.id), "a HubSpot deal isn't deleted here"
+    delete inbound_onboarding_en_cours_path, params: { assignment_id: card.id }
+    assert_not HubspotDealAssignment.exists?(card.id)
   end
 
   test "a lecteur sees every deal without moving any" do

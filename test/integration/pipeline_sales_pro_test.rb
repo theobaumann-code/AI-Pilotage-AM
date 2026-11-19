@@ -121,7 +121,14 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     post assign_pipeline_sales_pro_path, params: { deal_id: "abc", user_id: @am.id }, as: :json
     assert_response :unprocessable_entity
+    post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: @admin.id }, as: :json
+    assert_response :unprocessable_entity, "never someone without a role"
     assert_equal 0, HubspotDealAssignment.count
+    roleless = User.create!(email: "sans-role-hub@sidecare.com", name: "Sans Rôle", active: true, role: nil)
+    assert_nil roleless.poste
+    assignment = HubspotDealAssignment.new(hubspot_deal_id: "77", user: roleless)
+    assert_not assignment.valid?
+    assert_match(/n'a pas de rôle/, assignment.errors.full_messages.to_sentence)
 
     sign_in @am
     get pipeline_sales_pro_path

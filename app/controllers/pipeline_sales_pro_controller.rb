@@ -21,7 +21,7 @@ class PipelineSalesProController < ApplicationController
     @deals = @board.filter(q: @q, owners: @owners, ams: @ams)
     @columns = @board.columns(@deals)
     @to_assign = @board.unassigned_won(@deals)
-    @assignable = User.assignable.order(:name)
+    @assignable = User.onboardable.order(:name)
   rescue HubspotClient::Error => error
     @error = error.message
   end
@@ -44,7 +44,7 @@ class PipelineSalesProController < ApplicationController
       return respond_assign(true, "#{params[:deal_name].presence || "Le deal"} n'est plus attribué.")
     end
 
-    user = User.assignable.find_by(id: params[:user_id])
+    user = User.onboardable.find_by(id: params[:user_id])
     return respond_assign(false, "AM introuvable.") unless user
 
     assignment = HubspotDealAssignment.find_or_initialize_by(hubspot_deal_id: deal_id)

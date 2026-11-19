@@ -20,6 +20,9 @@ class HubspotDealAssignment < ApplicationRecord
   validates :deal_name, presence: true, if: :inbound?
   validates :onboarding_step, inclusion: { in: ONBOARDING_STEPS }
   validate :checks_done_when_onboarded
+  # Only someone with a role takes an onboarding - checked when the deal changes hands, so a card already held by
+  # someone whose role was removed can still move on.
+  validate :user_has_a_role, if: :will_save_change_to_user_id?
 
   def inbound?
     source == "inbound"
@@ -38,6 +41,12 @@ class HubspotDealAssignment < ApplicationRecord
   end
 
   private
+
+  def user_has_a_role
+    return if user.nil? || user.poste.present?
+
+    errors.add(:base, "#{user.name} n'a pas de rôle : attribuez-lui un rôle avant de lui confier un onboarding.")
+  end
 
   def checks_done_when_onboarded
     return if onboarding_step != DONE_STEP || checks_done?

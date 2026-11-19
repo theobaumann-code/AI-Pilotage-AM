@@ -82,6 +82,9 @@ class User < ApplicationRecord
   # sign in to consult, and minus CSMs, who are never anyone's AM (they are matched to the BO by e-mail for the CSM
   # portfolios of "Attribution portefeuille") - both would just make those lists longer.
   scope :assignable, -> { active.where(reader: false).where("users.poste IS NULL OR users.poste <> ?", POSTE_CSM) }
+  # Who can be handed an onboarding ("Onboarding en cours", "Pipeline Sales PRO"): the assignable people with a role -
+  # someone without a role never takes one.
+  scope :onboardable, -> { assignable.where.not(poste: nil) }
 
   validates :poste, inclusion: { in: POSTES }, allow_nil: true
   validate :reader_owns_no_company, if: :read_only?

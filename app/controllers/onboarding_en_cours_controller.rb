@@ -25,7 +25,7 @@ class OnboardingEnCoursController < ApplicationController
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name}").include?(w) })
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
-    @assignable = User.assignable.order(:name) if current_user.privileged?
+    @assignable = User.onboardable.order(:name) if current_user.privileged?
     load_takt
     load_capacity
   end
@@ -34,7 +34,7 @@ class OnboardingEnCoursController < ApplicationController
   def create_inbound
     return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
 
-    user = User.assignable.find_by(id: params[:user_id])
+    user = User.onboardable.find_by(id: params[:user_id])
     return respond(false, "Choisissez l'AM de la carte.") unless user
 
     card = HubspotDealAssignment.new(source: "inbound", deal_name: params[:deal_name].to_s.strip.presence,
@@ -88,7 +88,7 @@ class OnboardingEnCoursController < ApplicationController
   def reassign
     return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
 
-    user = User.assignable.find_by(id: params[:user_id])
+    user = User.onboardable.find_by(id: params[:user_id])
     return respond(false, "AM introuvable.") unless user
 
     save(user: user, assigned_by: current_user) { |a| "#{a.deal_name || "Le deal"} attribué à #{user.name}." }

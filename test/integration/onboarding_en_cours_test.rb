@@ -99,6 +99,13 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal @other, HubspotDealAssignment.find_by!(hubspot_deal_id: "12").user
     post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @reader.id }
     assert_equal @other, @mine.reload.user, "only an assignable AM"
+    assert_nil @admin.poste
+    post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @admin.id }
+    assert_equal @other, @mine.reload.user, "never someone without a role"
+    get onboarding_en_cours_path
+    assert_select "select[aria-label='AM de Garage Beta'] option", text: "Admin Onb", count: 0
+    post inbound_onboarding_en_cours_path, params: { deal_name: "Cabinet Zeta", user_id: @admin.id }, as: :json
+    assert_not HubspotDealAssignment.exists?(deal_name: "Cabinet Zeta")
 
     sign_in @am
     get onboarding_en_cours_path

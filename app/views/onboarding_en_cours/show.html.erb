@@ -236,7 +236,7 @@
         <tbody>
           <% @capacity.each do |row| %>
             <tr>
-              <td><%= row[:user].name %></td>
+              <td><strong><%= row[:user].name %></strong></td>
               <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:role] %></span></td>
               <td class="numeric"><%= row[:limit] %></td>
               <td class="numeric"><%= row[:comptes] %></td>
@@ -247,7 +247,7 @@
           <% end %>
         </tbody>
         <% if @capacity.size > 1 %>
-          <tfoot><tr>
+          <tfoot><tr class="table-footer-row">
             <td colspan="2">Total</td>
             <% %i[limit comptes remaining onboarding available].each do |key| %>
               <td class="numeric"><%= @capacity.sum { |row| row[key].to_i } %></td>

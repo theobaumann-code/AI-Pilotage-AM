@@ -931,43 +931,73 @@ a.sales-pro-card-name:hover{color:var(--primary);}
   background:var(--amber-bg);color:#93511c;font-size:13px;}
 @media (max-width:560px){.sales-pro-kanban{grid-template-columns:repeat(var(--stage-count),minmax(220px,85vw));}}
 
-/* "Onboarding en cours": the deals handed to an AM, three steps of onboarding. */
-.onboarding-kanban{grid-template-columns:repeat(3,minmax(0,1fr));}
+/* "Onboarding en cours": the deals handed to an AM, three steps of onboarding. Aligned to the design system
+   (lounna-team/ai-SideCare-design-system): Cards for the TAKT figures and the Kanban, Badges for the counters,
+   Label Title / Label Link Icon for each card's deal, TableHeading/Label for the capacity table. */
+.onboarding-kanban{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
 .onboarding-kanban .kanban-cards{max-height:620px;}
+.onboarding-kanban .kanban-column{padding:14px;border-radius:var(--radius);background:var(--cream-light);border-color:#ffeed2;}
+.onboarding-kanban .kanban-column.is-won{background:var(--green-bg);border-color:#d3f1df;}
+.onboarding-kanban .kanban-column.is-drop-target{border-color:var(--primary);background:var(--surface);}
+/* Column heading reads like a TableHeading: uppercase 12px, weight 600, letter-spacing .03em. */
+.onboarding-kanban .kanban-column-title{margin:0 2px 12px;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--text);}
+/* Card (card_informations): white surface, hairline border, one idea per card. */
+.onboarding-kanban .kanban-card{padding:14px;margin-bottom:10px;border-color:var(--border-strong);border-radius:var(--radius-sm);
+  box-shadow:var(--shadow-sm);gap:6px;font-size:13px;}
+.onboarding-kanban .kanban-card:hover{border-color:#ffd3c1;}
+/* Label Title: the deal anchors the card; Label Link Icon: the HubSpot link sits right of it, dark-40 until hovered. */
 .onboarding-card-name{display:flex;align-items:baseline;gap:8px;}
-.onboarding-card-name a{color:var(--text-muted);font-size:12px;}
-.onboarding-card-name a:hover{color:var(--primary);}
+.onboarding-card-name strong{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;}
+.onboarding-card-name a{color:#9f9f9f;font-size:12px;transition:color .15s;}
+.onboarding-card-name a:hover,.kanban-card:hover .onboarding-card-name a{color:var(--primary);}
 @media (max-width:1000px){.onboarding-kanban{grid-template-columns:1fr;}}
-.onboarding-checks{border:none;margin:4px 0 2px;padding:8px 0 0;border-top:1px solid var(--border);}
-.onboarding-checks legend{display:flex;align-items:center;gap:8px;padding:0;margin-bottom:4px;font-size:12px;font-weight:700;color:var(--text-muted);}
-.onboarding-check label{display:flex;align-items:center;gap:8px;padding:2px 0;font-size:13px;cursor:pointer;}
+.onboarding-checks{border:none;margin:6px 0 2px;padding:10px 0 0;border-top:1px solid var(--border);}
+.onboarding-checks legend{display:flex;align-items:center;gap:8px;padding:0;margin-bottom:6px;font-size:11px;font-weight:600;
+  letter-spacing:.03em;text-transform:uppercase;color:var(--text-muted);}
+.onboarding-check label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;color:var(--ink-soft);cursor:pointer;}
 .onboarding-check input[type=checkbox]{margin:0;accent-color:var(--primary);}
 .onboarding-check input[type=checkbox]:disabled + *,.onboarding-check input[type=checkbox]:disabled{cursor:default;}
-/* The AM onboarding the deal heads its card. */
+/* The AM onboarding the deal heads its card - same brand pill as the sales heading a Sales PRO card. */
 .onboarding-card-am{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
-  background:var(--info-bg);color:var(--info);font-size:12.5px;font-weight:800;}
+  background:var(--cream);color:var(--burgundy);font-size:12px;font-weight:700;}
+.onboarding-card-am i,.onboarding-card-sales i{font-size:11px;}
 .onboarding-card-sales{color:var(--text-muted);}
-/* "Onboarding en cours", TAKT: the remaining onboardings, the pace they call for and the pace kept. */
-.takt-panel h2{display:flex;align-items:center;gap:10px;}
-.takt-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
-.takt-figure{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--cream-light);}
-.takt-label{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);}
-.takt-value{font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;}
-.takt-value small{font-size:13px;font-weight:600;color:var(--text-muted);}
+/* "Onboarding en cours", TAKT: the remaining onboardings, the pace they call for and the pace kept. Each figure is
+   an information card like the summary metric cards; the first (what's left) gets the burgundy highlight. */
+.takt-panel h2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.takt-panel h2 .badge{font-family:"Satoshi",sans-serif;letter-spacing:.01em;}
+.takt-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.takt-figure{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:18px 20px 16px;
+  border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-card);}
+.takt-label{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted);}
+.takt-value{font-size:clamp(22px,1.7vw,28px);font-weight:700;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;}
+.takt-value small{font-size:13px;font-weight:600;letter-spacing:0;color:var(--text-muted);}
 .takt-value.is-late{color:var(--red);}
-.takt-figure > small{color:var(--text-muted);font-size:12px;}
-.takt-settings{margin-top:12px;}
-.takt-settings summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--text-muted);}
-.takt-settings-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px;margin-top:10px;}
-.takt-settings-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--text-muted);}
-.onboarding-due{display:block;margin-bottom:2px;color:var(--text);font-weight:600;}
-.onboarding-due.is-late{color:var(--red);}
-.capacity-table td.capacity-available{font-weight:800;color:var(--green);}
+.takt-figure > small{color:var(--text-muted);font-size:12px;line-height:1.45;}
+.takt-figure:first-child{background:var(--burgundy);border-color:var(--burgundy);box-shadow:0 15px 28px rgba(109,9,42,.15);}
+.takt-figure:first-child::after{content:"";position:absolute;width:180px;height:180px;border:1px solid rgba(255,255,255,.12);
+  border-radius:50%;right:-90px;top:-90px;pointer-events:none;}
+.takt-figure:first-child .takt-label,.takt-figure:first-child > small{color:#ffeed2;}
+.takt-figure:first-child .takt-value{color:#fff;}
+/* Accordéon (with_border): the settings stay folded, the closed state reads as one tappable section. */
+.takt-settings{margin-top:18px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);}
+.takt-settings summary{display:flex;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;list-style:none;
+  font-size:13px;font-weight:700;color:var(--ink-soft);}
+.takt-settings summary::-webkit-details-marker{display:none;}
+.takt-settings summary::before{content:"\f013";font-family:"Font Awesome 6 Free";font-weight:900;font-size:12px;color:#9f9f9f;}
+.takt-settings summary::after{content:"\f078";margin-left:auto;font-family:"Font Awesome 6 Free";font-weight:900;font-size:11px;
+  color:#9f9f9f;transition:transform .2s;}
+.takt-settings[open] summary::after{transform:rotate(180deg);}
+.takt-settings summary:hover{color:var(--burgundy);}
+.takt-settings-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;padding:14px 16px 16px;border-top:1px solid var(--border);}
+.takt-settings-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--ink-soft);}
+.onboarding-due{display:flex;align-items:center;gap:6px;margin-bottom:2px;color:var(--text);font-weight:600;}
+.onboarding-due.is-late{color:#a43b3b;}
+.capacity-table td.capacity-available{font-weight:700;color:#196b3b;}
 .capacity-table td.capacity-available.is-full{color:var(--text-muted);}
-.capacity-table td.capacity-available.is-over{color:var(--red);}
-.capacity-table tfoot td{font-weight:700;border-top:1px solid var(--border-strong);}
+.capacity-table td.capacity-available.is-over{color:#a43b3b;}
 .inbound-form{margin:0 0 12px;}
-.onboarding-delete{background:none;border:none;padding:2px 0;font-size:12px;color:var(--text-muted);cursor:pointer;}
-.onboarding-delete:hover{color:var(--red);}
+.onboarding-delete{min-height:0;background:none;border:none;box-shadow:none;padding:2px 0;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;align-self:flex-start;}
+.onboarding-delete:hover{background:none;color:#a43b3b;}
 @media (max-width:1100px){.takt-figures{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:640px){.takt-figures{grid-template-columns:1fr;}}

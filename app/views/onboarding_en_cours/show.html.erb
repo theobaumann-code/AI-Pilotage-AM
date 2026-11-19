@@ -14,9 +14,10 @@
 
 <%# TAKT: the pace the remaining onboardings call for, against the pace kept (OnboardingTakt). Global, whoever reads it. %>
 <% t = @takt %>
-<% pace = ->(v) { v.nil? ? "-" : number_with_precision(v, precision: 1, separator: ",", strip_insignificant_zeros: true) } %>
-<%# Counts weighed by the GO conversion rate keep two decimals: 0.95 must not read as 1. %>
-<% count = ->(v) { number_with_precision(v, precision: 2, separator: ",", strip_insignificant_zeros: true) } %>
+<%# Every figure of the TAKT is rounded up to the unit: 27,95 onboardings left read 28, 0,2 a day reads 1. %>
+<% up = ->(v) { v.nil? ? nil : (v - 1e-9).ceil } %>
+<% pace = ->(v) { v.nil? ? "-" : up.call(v).to_s } %>
+<% count = pace %>
 <% short = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
 <% status_label = { done: "Tout est onboardé", ahead: "En avance", late: "En retard", overdue: "Date limite dépassée" }[t.status] %>
 <div class="section-card takt-panel" id="takt">
@@ -37,12 +38,13 @@
     <%# Where the cards should stand today if the campaign went at an even pace from its start to the deadline. %>
     <% [ [ "Attribuées à date", t.assigned_count, t.expected_assigned, "attendues aujourd'hui" ],
          [ "Faites à date", t.done_count, t.expected_done, "attendues (attribuées il y a #{@setting.onboarding_delay_days} jours ouvrés)" ] ].each do |label, actual, expected, note| %>
+      <% expected = up.call(expected) %>
       <% gap = actual - expected %>
       <div class="takt-figure">
         <span class="takt-label"><%= label %></span>
-        <strong class="takt-value <%= "is-late" if gap.negative? && gap.abs >= 0.5 %>"><%= actual %> <small>/ <%= pace.call(expected) %></small></strong>
+        <strong class="takt-value <%= "is-late" if gap.negative? %>"><%= actual %> <small>/ <%= pace.call(expected) %></small></strong>
         <small><%= pace.call(expected) %> <%= note %> ·
-          <% if gap.abs < 0.5 %>dans le rythme<% elsif gap.positive? %><%= pace.call(gap) %> d'avance<% else %><%= pace.call(-gap) %> de retard<% end %></small>
+          <% if gap.zero? %>dans le rythme<% elsif gap.positive? %><%= gap %> d'avance<% else %><%= -gap %> de retard<% end %></small>
       </div>
     <% end %>
     <div class="takt-figure">
@@ -93,47 +95,30 @@
   <% end %>
 </div>
 
-<%# What the AM projection of "Attribution portefeuille" still lets each AM / KAM take, less their cards to onboard. %>
-<div class="section-card" id="capacite-am">
-  <div class="table-toolbar"><h2>Comptes encore attribuables par AM / KAM</h2></div>
-  <p class="section-sub">
-    Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
-    ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille).
-  </p>
-  <% if @capacity.empty? %>
-    <p class="empty-state">Aucun AM ni KAM dans la projection.</p>
-  <% else %>
-    <div class="table-scroll">
-      <table class="deals-table capacity-table">
-        <thead><tr>
-          <th>AM / KAM</th><th>Rôle</th><th class="numeric">Plafond</th><th class="numeric">Comptes projetés</th>
-          <th class="numeric">Restant projection</th><th class="numeric">Cartes en onboarding</th><th class="numeric">Encore attribuables</th>
-        </tr></thead>
-        <tbody>
-          <% @capacity.each do |row| %>
-            <tr>
-              <td><%= row[:user].name %></td>
-              <td><span class="badge <%= row[:role] == User::POSTE_KAM ? "kam" : "tl" %>"><%= row[:role] %></span></td>
-              <td class="numeric"><%= row[:limit] %></td>
-              <td class="numeric"><%= row[:comptes] %></td>
-              <td class="numeric"><%= row[:remaining] %></td>
-              <td class="numeric"><%= row[:onboarding] %></td>
-              <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
-            </tr>
-          <% end %>
-        </tbody>
-        <% if @capacity.size > 1 %>
-          <tfoot><tr>
-            <td colspan="2">Total</td>
-            <% %i[limit comptes remaining onboarding available].each do |key| %>
-              <td class="numeric"><%= @capacity.sum { |row| row[key].to_i } %></td>
-            <% end %>
-          </tr></tfoot>
+<%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here, as "+ Nouveau produit" does in
+    "Mon portefeuille"; it counts in the TAKT. %>
+<% if @assignable %>
+  <div class="toolbar">
+    <details>
+      <summary class="button primary">+ Nouvelle carte Inbound</summary>
+      <div class="modal-box" style="margin:12px 0 0;">
+        <%= form_with url: inbound_onboarding_en_cours_path do %>
+          <div class="modal-body">
+            <div class="modal-row">
+              <label>Entreprise <%= text_field_tag :deal_name, nil, required: true, id: nil, placeholder: "Nom de l'entreprise" %></label>
+              <label>Sales / source <%= text_field_tag :sales_name, nil, id: nil, placeholder: "Facultatif" %></label>
+              <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+            <button type="submit" class="primary">Créer la carte</button>
+          </div>
         <% end %>
-      </table>
-    </div>
-  <% end %>
-</div>
+      </div>
+    </details>
+  </div>
+<% end %>
 
 <div class="section-card" id="onboarding-en-cours">
   <div class="table-toolbar">
@@ -149,18 +134,6 @@
       <% end %>
     </div>
   </div>
-  <%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here; it counts in the TAKT. %>
-  <% if @assignable %>
-    <details class="takt-settings inbound-form">
-      <summary><i class="fa-solid fa-plus" aria-hidden="true"></i> Nouvelle carte Inbound</summary>
-      <%= form_with url: inbound_onboarding_en_cours_path, class: "takt-settings-form" do %>
-        <label>Entreprise <%= text_field_tag :deal_name, nil, required: true, id: nil, placeholder: "Nom de l'entreprise" %></label>
-        <label>Sales / source <%= text_field_tag :sales_name, nil, id: nil, placeholder: "Facultatif" %></label>
-        <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
-        <%= submit_tag "Créer la carte", class: "button" %>
-      <% end %>
-    </details>
-  <% end %>
 
   <div class="kanban onboarding-kanban" data-controller="<%= "kanban" if movable %>">
     <% HubspotDealAssignment::ONBOARDING_STEPS.each_with_index do |step, index| %>
@@ -239,4 +212,46 @@
       </section>
     <% end %>
   </div>
+</div>
+
+<%# What the AM projection of "Attribution portefeuille" still lets each AM / KAM take, less their cards to onboard. %>
+<div class="section-card" id="capacite-am">
+  <div class="table-toolbar"><h2>Comptes encore attribuables par AM, KAM et Team Leader</h2></div>
+  <p class="section-sub">
+    Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
+    ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille).
+  </p>
+  <% if @capacity.empty? %>
+    <p class="empty-state">Personne dans la projection.</p>
+  <% else %>
+    <div class="table-scroll">
+      <table class="deals-table capacity-table">
+        <thead><tr>
+          <th>Nom</th><th>Rôle</th><th class="numeric">Plafond</th><th class="numeric">Comptes projetés</th>
+          <th class="numeric">Restant projection</th><th class="numeric">Cartes en onboarding</th><th class="numeric">Encore attribuables</th>
+        </tr></thead>
+        <tbody>
+          <% @capacity.each do |row| %>
+            <tr>
+              <td><%= row[:user].name %></td>
+              <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:role] %></span></td>
+              <td class="numeric"><%= row[:limit] %></td>
+              <td class="numeric"><%= row[:comptes] %></td>
+              <td class="numeric"><%= row[:remaining] %></td>
+              <td class="numeric"><%= row[:onboarding] %></td>
+              <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+        <% if @capacity.size > 1 %>
+          <tfoot><tr>
+            <td colspan="2">Total</td>
+            <% %i[limit comptes remaining onboarding available].each do |key| %>
+              <td class="numeric"><%= @capacity.sum { |row| row[key].to_i } %></td>
+            <% end %>
+          </tr></tfoot>
+        <% end %>
+      </table>
+    </div>
+  <% end %>
 </div>

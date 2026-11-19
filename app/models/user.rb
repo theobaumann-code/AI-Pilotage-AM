@@ -32,15 +32,25 @@ class User < ApplicationRecord
   # - their ACCÈS to this site (Admin / Utilisateur / Lecteur, stored as the `admin` / `reader` flags), which alone
   #   decides what they may see and change.
   # A role only suggests an access when someone is created (DEFAULT_ACCESS_BY_ROLE); it never changes it afterwards.
-  POSTE_AM = "AM".freeze
+  # The AMs, by market: three roles since November 2026, where there used to be a single "AM".
+  POSTE_AM_SMALL = "AM Small Market".freeze
+  POSTE_AM_MID = "AM Mid Market".freeze
+  POSTE_AM_SENIOR = "AM Senior".freeze
+  POSTES_AM = [ POSTE_AM_SMALL, POSTE_AM_MID, POSTE_AM_SENIOR ].freeze
+  # The AM role a newcomer gets, and the one the former "AM" stands for.
+  POSTE_AM = POSTE_AM_SMALL
+  LEGACY_POSTE_AM = "AM".freeze
+  # The AM team of the "Équipe" filters: the three AM roles and the team leads (see team_label).
+  TEAM_AM = "AM".freeze
   POSTE_KAM = "KAM".freeze
   POSTE_TL_AM = "TL AM".freeze
   POSTE_TL_CSM = "TL Customer Care".freeze
   POSTE_HEAD_CSM = "Head of CSM".freeze
   POSTE_CSM = "CSM".freeze
-  POSTES = [ POSTE_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
-  ROLE_KEYS = { POSTE_AM => :am, POSTE_KAM => :kam, POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm,
-                POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm }.freeze
+  POSTES = [ *POSTES_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
+  ROLE_KEYS = { POSTE_AM_SMALL => :am_small, POSTE_AM_MID => :am_mid, POSTE_AM_SENIOR => :am_senior, POSTE_KAM => :kam,
+                POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm, POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm }.freeze
+  AM_ROLES = %i[am_small am_mid am_senior].freeze
   NO_ROLE_LABEL = "Sans rôle".freeze
 
   ACCESS_ADMIN = "Admin".freeze
@@ -50,16 +60,16 @@ class User < ApplicationRecord
   # The access pre-filled for a newcomer of that role - only a suggestion: an explicit access always wins.
   DEFAULT_ACCESS_BY_ROLE = { POSTE_TL_AM => ACCESS_ADMIN, POSTE_HEAD_CSM => ACCESS_ADMIN, POSTE_CSM => ACCESS_READER }.freeze
 
-  # Maximum number of client accounts one person can carry, by role - an unlisted role (AM, no role...) gets the
-  # default. Used by "Attribution portefeuille".
+  # Maximum number of client accounts one person can carry, by role - an unlisted role (AM Small or Mid Market, no
+  # role...) gets the default. Used by "Attribution portefeuille".
   DEFAULT_ACCOUNT_LIMIT = 54
-  ACCOUNT_LIMITS = { kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4 }.freeze
+  ACCOUNT_LIMITS = { am_senior: 45, kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4 }.freeze
 
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
-  PORTFOLIO_ROLES = [ :am, :kam, :tl_am, :tl_csm, :head_csm ].freeze
+  PORTFOLIO_ROLES = [ *AM_ROLES, :kam, :tl_am, :tl_csm, :head_csm ].freeze
   # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille"): the CSMs, and every AM and
   # manager, who also follows a few accounts as CSM by default. Never a KAM.
-  CSM_PORTFOLIO_ROLES = [ :csm, :am, :tl_am, :tl_csm, :head_csm ].freeze
+  CSM_PORTFOLIO_ROLES = [ :csm, *AM_ROLES, :tl_am, :tl_csm, :head_csm ].freeze
   # Ceiling of CSM accounts, by role - kept apart from ACCOUNT_LIMITS, the AM side. An AM or any other role gets the
   # default; a KAM none at all, so that a KAM the BO names as CSM shows up over their ceiling.
   CSM_DEFAULT_ACCOUNT_LIMIT = 20
@@ -87,7 +97,8 @@ class User < ApplicationRecord
     active? ? super : :deactivated
   end
 
-  # The organisation role, as a symbol (:am, :kam, :tl_am, :tl_csm, :head_csm, :csm), or nil for someone with none
+  # The organisation role, as a symbol (:am_small, :am_mid, :am_senior, :kam, :tl_am, :tl_csm, :head_csm, :csm), or nil
+  # for someone with none
   # (an admin from outside the teams, a lecteur from management...).
   def role
     ROLE_KEYS[poste]
@@ -97,16 +108,22 @@ class User < ApplicationRecord
     poste.presence || NO_ROLE_LABEL
   end
 
-  # Assignable like any other attribute (user.update(role: "KAM")): one of POSTES, anything else meaning "no role".
-  # Leaves the access untouched - see access=.
+  # Assignable like any other attribute (user.update(role: "KAM")): one of POSTES - the former "AM" read as POSTE_AM -,
+  # anything else meaning "no role". Leaves the access untouched - see access=.
   def role=(label)
     @role_assigned = true
     label = label.to_s
+    label = POSTE_AM if label == LEGACY_POSTE_AM
     self.poste = POSTES.include?(label) ? label : nil
   end
 
   def kam?
     role == :kam
+  end
+
+  # One of the three AM roles (Small Market, Mid Market, Senior).
+  def am?
+    AM_ROLES.include?(role)
   end
 
   def access
@@ -133,7 +150,7 @@ class User < ApplicationRecord
   # The "Équipe" a user belongs to in the Équipe filters (AM / KAM / Sans rôle): the team leads sit with the AMs.
   def team_label
     return NO_ROLE_LABEL if role.nil?
-    kam? ? POSTE_KAM : POSTE_AM
+    kam? ? POSTE_KAM : TEAM_AM
   end
 
   def account_limit

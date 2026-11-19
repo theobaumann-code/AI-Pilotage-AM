@@ -97,7 +97,7 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
   end
 
   test "a recruit takes accounts that have an AM in the BO, never unassigned ones" do
-    post recruits_projection_portefeuille_path, params: { name: "Recrue AM 1", role: "AM" }
+    post recruits_projection_portefeuille_path, params: { name: "Recrue AM 1", role: "AM Small Market" }
     recruit = Projection::Recruit.last
     assert_equal 54, recruit.account_limit
 

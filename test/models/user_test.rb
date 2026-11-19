@@ -15,7 +15,7 @@ class UserTest < ActiveSupport::TestCase
 
     assert_equal [ :kam, "KAM", "Admin" ], [ kam_admin.role, kam_admin.role_label, kam_admin.access ]
     assert_equal [ :kam, "KAM", "Utilisateur" ], [ kam.role, kam.role_label, kam.access ]
-    assert_equal [ :am, "AM", "Lecteur" ], [ am_reader.role, am_reader.role_label, am_reader.access ]
+    assert_equal [ :am_small, "AM Small Market", "Lecteur" ], [ am_reader.role, am_reader.role_label, am_reader.access ]
   end
 
   test "only the Admin access is privileged, whatever the role" do
@@ -42,10 +42,10 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "Admin", tl.access
 
     tl.update!(role: "AM")
-    assert_equal [ :am, "Admin" ], [ tl.role, tl.access ]
+    assert_equal [ :am_small, "Admin" ], [ tl.role, tl.access ]
 
     tl.update!(access: "Utilisateur")
-    assert_equal [ :am, "Utilisateur" ], [ tl.reload.role, tl.access ]
+    assert_equal [ :am_small, "Utilisateur" ], [ tl.reload.role, tl.access ]
   end
 
   test "at creation the access defaults from the role, unless one is given" do
@@ -58,7 +58,7 @@ class UserTest < ActiveSupport::TestCase
   end
 
   test "someone created without a role is an AM, unless they come in as admin or lecteur" do
-    assert_equal :am, user.role
+    assert_equal :am_small, user.role
     assert_nil user(admin: true).role
     assert_nil user(access: "Lecteur").role
     assert_nil user(role: "").role, "an explicitly blank role stays blank"
@@ -73,8 +73,17 @@ class UserTest < ActiveSupport::TestCase
     assert_not u.valid?, "a poste written directly must still be a known role"
   end
 
+  test "the AMs come in three roles, all in the AM team, the Senior with a smaller ceiling" do
+    small, mid, senior = User::POSTES_AM.map { |poste| user(role: poste) }
+    assert_equal [ :am_small, :am_mid, :am_senior ], [ small.role, mid.role, senior.role ]
+    assert [ small, mid, senior ].all?(&:am?)
+    assert_equal [ "AM" ] * 3, [ small, mid, senior ].map(&:team_label)
+    assert_equal [ 54, 54, 45 ], [ small, mid, senior ].map { |u| PortfolioSuivi.new("am").account_limit(u.role) }
+    assert_not user(role: "KAM").am?
+  end
+
   test "the profile label combines the role and any non-ordinary access" do
-    assert_equal "AM", user(role: "AM").profile_label
+    assert_equal "AM Small Market", user(role: "AM").profile_label, "the former AM is an AM Small Market"
     assert_equal "TL AM · Admin", user(role: "TL AM").profile_label
     assert_equal "CSM · Lecteur", user(role: "CSM").profile_label
     assert_equal "Admin", user(access: "Admin").profile_label

@@ -31,7 +31,7 @@ class UserRoleManagementTest < ActionDispatch::IntegrationTest
     assert_equal [ :tl_am, "Utilisateur" ], am.reload.then { |u| [ u.role, u.access ] }
 
     patch user_path(am), params: { user: { name: am.name, email: am.email, role: "AM", access: "Admin" } }
-    assert_equal [ :am, "Admin" ], am.reload.then { |u| [ u.role, u.access ] }
+    assert_equal [ :am_small, "Admin" ], am.reload.then { |u| [ u.role, u.access ] }
 
     patch user_path(am), params: { user: { name: am.name, email: am.email, role: "", access: "Admin" } }
     assert_equal [ nil, "Sans rôle" ], am.reload.then { |u| [ u.role, u.role_label ] }

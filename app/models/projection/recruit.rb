@@ -2,8 +2,9 @@
 # real user's. They can take over accounts that already have a holder in the BO, never the unassigned ones. Each
 # belongs to one suivi's projection (PortfolioSuivi), with the roles of that side.
 class Projection::Recruit < ApplicationRecord
-  ROLES = { "AM" => :am, "KAM" => :kam, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
-  CSM_ROLES = { "CSM" => :csm, "AM" => :am, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
+  AM_ROLES = { User::POSTE_AM_SMALL => :am_small, User::POSTE_AM_MID => :am_mid, User::POSTE_AM_SENIOR => :am_senior }.freeze
+  ROLES = { **AM_ROLES, "KAM" => :kam, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
+  CSM_ROLES = { "CSM" => :csm, **AM_ROLES, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
 
   has_many :moves, class_name: "Projection::Move", dependent: :delete_all
 

@@ -121,8 +121,9 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     SalesProBoard.define_singleton_method(:load) { |**| board }
     get onboarding_en_cours_path
     assert_select "#takt [role=alert]", count: 0
-    assert_select ".takt-figure", text: /Restant à onboarder\s*0,95\s*1 GO × 95 % = 0,95/
-    assert_select ".takt-figure", text: /Attribuées à date\s*2/
+    # 0,95 rounded up to the unit.
+    assert_select ".takt-figure", text: /Restant à onboarder\s*1\s*1 GO × 95 % = 1/
+    assert_select ".takt-figure", text: /Attribuées à date\s*2 \/ \d+\s/
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured
     SalesProBoard.define_singleton_method(:load, load) if load
@@ -152,9 +153,16 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
   test "lists how many accounts each AM / KAM can still take, after their cards to onboard" do
     sign_in @admin
     get onboarding_en_cours_path
+    User.create!(email: "senior-onb@sidecare.com", name: "Sophie Senior", active: true, poste: User::POSTE_AM_SENIOR)
+    User.create!(email: "tl-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
+    get onboarding_en_cours_path
     rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
-    assert_includes rows, [ "Claire AM", "AM", "54", "0", "54", "1", "53" ]
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "0", "54", "1", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ]
+    assert_includes rows, [ "Sophie Senior", "AM Senior", "45", "0", "45", "0", "45" ]
+    assert_includes rows, [ "Tom Lead", "TL AM", "9", "0", "9", "0", "9" ], "the team leads are listed too"
+    assert_equal %w[takt onboarding-en-cours capacite-am], css_select("#takt, #onboarding-en-cours, #capacite-am").map { |n| n["id"] },
+                 "the board comes right under the TAKT"
 
     sign_in @am
     get onboarding_en_cours_path

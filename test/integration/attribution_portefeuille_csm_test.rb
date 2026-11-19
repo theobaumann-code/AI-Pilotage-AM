@@ -51,7 +51,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal 50, PortfolioSuivi.new("csm").account_limit(@claire.role)
 
     @claire.update!(role: "AM")
-    assert_equal [ :am, "AM", true ], [ @claire.role, @claire.poste, @claire.reader? ], "the role changes, the access does not"
+    assert_equal [ :am_small, "AM Small Market", true ], [ @claire.role, @claire.poste, @claire.reader? ], "the role changes, the access does not"
   end
 
   test "the CSM view counts each account under its BO CSM; the AM view is unchanged" do
@@ -59,7 +59,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal [ 2, 14_000.0, "CSM" ], [ csm["Claire"][:comptes], csm["Claire"][:arr], csm["Claire"][:role] ]
     assert_equal 1, csm["David"][:comptes]
     assert_equal [ 1, "Hors outil" ], [ csm["Ancienne CSM"][:comptes], csm["Ancienne CSM"][:role] ]
-    assert_equal [ 0, 20, "AM" ], [ csm["AM Csm"][:comptes], csm["AM Csm"][:limit], csm["AM Csm"][:role] ],
+    assert_equal [ 0, 20, "AM Small Market" ], [ csm["AM Csm"][:comptes], csm["AM Csm"][:limit], csm["AM Csm"][:role] ],
                  "every AM is also a CSM by default, with a small CSM ceiling"
     assert_equal [ 50, 50 ], [ csm["Claire"][:limit], csm["Ancienne CSM"][:limit] ]
     assert_equal 23_000.0, @controller.instance_variable_get(:@totals)[:arr]
@@ -90,7 +90,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     account(csm_email: "kam-csm@sidecare.com", arr: 1_000)
     kam_row = attribution_rows("csm")["KAM Csm"]
     assert_equal [ 1, 0, true ], kam_row.values_at(:comptes, :limit, :over), "a KAM the BO names as CSM shows up, over their ceiling"
-    assert_equal({ "CSM" => 50, "AM" => 20, "TL AM" => 8 }, %w[CSM AM TL\ AM].to_h { |r| [ r, Projection::Recruit.new(suivi: "csm", role: r).account_limit ] })
+    assert_equal({ "CSM" => 50, "AM Senior" => 20, "TL AM" => 8 }, [ "CSM", "AM Senior", "TL AM" ].to_h { |r| [ r, Projection::Recruit.new(suivi: "csm", role: r).account_limit ] })
   end
 
   test "the raw view ignores the CSM switch" do

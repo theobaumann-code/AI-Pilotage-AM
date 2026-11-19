@@ -19,7 +19,7 @@ class UserHeadOfCsmTest < ActiveSupport::TestCase
   test "moving away from Head of CSM keeps the access, losing admin keeps the role" do
     head = user(role: "Head of CSM")
     head.update!(role: "AM")
-    assert_equal [ :am, true ], [ head.role, head.admin? ]
+    assert_equal [ :am_small, true ], [ head.role, head.admin? ]
 
     other = user(role: "Head of CSM")
     other.update!(admin: false)

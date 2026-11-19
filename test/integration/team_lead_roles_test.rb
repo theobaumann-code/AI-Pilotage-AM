@@ -27,7 +27,7 @@ class TeamLeadRolesTest < ActionDispatch::IntegrationTest
     assert_equal [ false, "TL AM" ], [ @am.reload.admin?, @am.poste ], "the role alone grants no admin access"
 
     patch user_path(@am), params: { user: { name: @am.name, email: @am.email, role: "AM" } }
-    assert_equal [ false, "AM" ], [ @am.reload.admin?, @am.poste ]
+    assert_equal [ false, "AM Small Market" ], [ @am.reload.admin?, @am.poste ]
   end
 
   test "the last-admin safeguard looks at the access, never at the role" do
@@ -43,7 +43,7 @@ class TeamLeadRolesTest < ActionDispatch::IntegrationTest
     assert_match "au moins un administrateur", flash[:alert].to_s
 
     patch user_path(@second_admin), params: { user: { name: @second_admin.name, email: @second_admin.email, role: "AM", access: "Admin" } }
-    assert_equal [ :am, true ], [ @second_admin.reload.role, @second_admin.admin? ]
+    assert_equal [ :am_small, true ], [ @second_admin.reload.role, @second_admin.admin? ]
   end
 
   test "with their default access, a TL AM reaches admin-only pages, a TL Customer Care does not" do

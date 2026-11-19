@@ -161,7 +161,7 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_in_delta 20.0, rows["KAM Attr"][:part], 0.001
 
     by_role = @controller.instance_variable_get(:@by_role).index_by { |g| g[:role] }
-    assert_equal [ 1, 54, 54, 1, 30_000 ], [ by_role["AM"][:people], by_role["AM"][:limit], by_role["AM"][:capacity], by_role["AM"][:comptes], by_role["AM"][:arr] ]
+    assert_equal [ 1, 54, 54, 1, 30_000 ], [ by_role["AM Small Market"][:people], by_role["AM Small Market"][:limit], by_role["AM Small Market"][:capacity], by_role["AM Small Market"][:comptes], by_role["AM Small Market"][:arr] ]
     assert_equal [ 1, 35, 35, 1 ], [ by_role["KAM"][:people], by_role["KAM"][:limit], by_role["KAM"][:capacity], by_role["KAM"][:comptes] ]
     assert_equal [ 1, 24, 24, 1 ], [ by_role["TL Customer Care"][:people], by_role["TL Customer Care"][:limit], by_role["TL Customer Care"][:capacity], by_role["TL Customer Care"][:comptes] ]
     assert_match "Capacité par rôle", @response.body

@@ -14,7 +14,7 @@ class OnboardingEnCoursController < ApplicationController
     scope = HubspotDealAssignment.includes(:user, :onboarding_by)
     scope = scope.where(user: current_user) unless @every_am
     assignments = scope.to_a
-    @role_options = [ User::POSTE_AM, User::POSTE_KAM, User::NO_ROLE_LABEL ]
+    @role_options = [ User::TEAM_AM, User::POSTE_KAM, User::NO_ROLE_LABEL ]
     @am_options = assignments.map { |a| a.user.name }.uniq.sort_by { |n| fold(n) }
     @roles = @every_am ? Array(params[:roles]).map(&:to_s).compact_blank : []
     @ams = @every_am ? Array(params[:ams]).map(&:to_s).compact_blank : []
@@ -109,13 +109,16 @@ class OnboardingEnCoursController < ApplicationController
     @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
   end
 
-  # Per AM / KAM: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
+  # The people who take new accounts: the three AM roles, the KAMs and the team leads.
+  CAPACITY_POSTES = [ *User::POSTES_AM, User::POSTE_KAM, User::POSTE_TL_AM, User::POSTE_TL_CSM ].freeze
+
+  # Per AM / KAM / team lead: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
   # are about to carry). An AM sees their own row.
   def load_capacity
     pending = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).group(:user_id).count
     rows = PortfolioProjection.new(suivi: PortfolioSuivi.new("am")).rows.select do |r|
       user = r[:holder].user
-      user && !r[:holder].departing && user.poste.in?([ User::POSTE_AM, User::POSTE_KAM ]) && (@every_am || user == current_user)
+      user && !r[:holder].departing && user.poste.in?(CAPACITY_POSTES) && (@every_am || user == current_user)
     end
     @capacity = rows.map do |r|
       user = r[:holder].user

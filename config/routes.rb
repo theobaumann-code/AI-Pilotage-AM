@@ -40,13 +40,13 @@ Rails.application.routes.draw do
     post :reinstate
     post :onboarding_step
   end
-  resource :dashboard_csm, only: [ :show ], path: "dashboard-csm", controller: "dashboard_csm" do
-    get :pilotage
-    get :productivite
-    get :qualite
-    get :experience, path: "experience-client"
-    get :clients, path: "recap-client"
-    post :sync
+  # "Dashboard CSM" moved on 2026-11-19 to the CSM section of the KAM toolbox (ai-prezantichurn): its old URLs, and
+  # their sub-pages, send bookmarks there.
+  csm_dashboard_url = "https://ai-prezantichurn.osc-fr1.scalingo.io/dashboard-csm"
+  get "dashboard-csm", to: redirect(csm_dashboard_url, status: 301)
+  { "pilotage" => "pilotage", "productivite" => "productivite", "qualite" => "qualite",
+    "experience-client" => "experience", "recap-client" => "clients" }.each do |old_path, new_path|
+    get "dashboard-csm/#{old_path}", to: redirect("#{csm_dashboard_url}/#{new_path}", status: 301)
   end
   resource :sidecare_mcp_connection, only: [ :create, :destroy ] do
     get :callback

@@ -98,31 +98,6 @@
   <% end %>
 </div>
 
-<%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here, as "+ Nouveau produit" does in
-    "Mon portefeuille"; it counts in the TAKT. %>
-<% if @assignable %>
-  <div class="toolbar">
-    <details>
-      <summary class="button primary">+ Nouvelle carte Inbound</summary>
-      <div class="modal-box" style="margin:12px 0 0;">
-        <%= form_with url: inbound_onboarding_en_cours_path do %>
-          <div class="modal-body">
-            <div class="modal-row">
-              <label>Entreprise <%= text_field_tag :deal_name, nil, required: true, id: nil, placeholder: "Nom de l'entreprise" %></label>
-              <label>Sales / source <%= text_field_tag :sales_name, nil, id: nil, placeholder: "Facultatif" %></label>
-              <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
-            <button type="submit" class="primary">Créer la carte</button>
-          </div>
-        <% end %>
-      </div>
-    </details>
-  </div>
-<% end %>
-
 <div class="section-card" id="onboarding-en-cours">
   <div class="table-toolbar">
     <h2>Onboarding des deals signés</h2>
@@ -134,6 +109,27 @@
           <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
         <% end %>
+      <% end %>
+      <%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here, as "+ Nouveau produit" does in
+          "Mon portefeuille"; it counts in the TAKT. The action sits with the board it adds to, right of its filters. %>
+      <% if @assignable %>
+        <details class="inbound-new">
+          <summary class="button primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nouvelle carte Inbound</summary>
+          <div class="modal-box inbound-new-panel">
+            <div class="modal-header"><h3>Nouvelle carte Inbound</h3></div>
+            <%= form_with url: inbound_onboarding_en_cours_path do %>
+              <div class="modal-body">
+                <label>Entreprise <%= text_field_tag :deal_name, nil, required: true, id: nil, placeholder: "Nom de l'entreprise" %></label>
+                <label>Sales / source <%= text_field_tag :sales_name, nil, id: nil, placeholder: "Facultatif" %></label>
+                <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+                <button type="submit" class="primary">Créer la carte</button>
+              </div>
+            <% end %>
+          </div>
+        </details>
       <% end %>
     </div>
   </div>

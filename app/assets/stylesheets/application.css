@@ -1001,3 +1001,13 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .onboarding-delete:hover{background:none;color:#a43b3b;}
 @media (max-width:1100px){.takt-figures{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:640px){.takt-figures{grid-template-columns:1fr;}}
+/* "Onboarding en cours": "+ Nouvelle carte Inbound" is the board's primary action, right of its search and filters;
+   its form drops down under it like a filter panel instead of pushing the page. */
+.inbound-new{position:relative;}
+.inbound-new > summary{list-style:none;}
+.inbound-new > summary::-webkit-details-marker{display:none;}
+.inbound-new > summary i{font-size:11px;}
+.inbound-new-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:25;width:min(380px,calc(100vw - 32px));margin:0;}
+.inbound-new-panel .modal-body label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--ink-soft);}
+.inbound-new-panel .modal-body input,.inbound-new-panel .modal-body select{width:100%;}
+@media (max-width:640px){.inbound-new{flex:1 1 100%;}.inbound-new > summary{width:100%;}.inbound-new-panel{position:static;width:100%;margin-top:8px;}}

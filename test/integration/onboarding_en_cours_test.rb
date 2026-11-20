@@ -122,9 +122,13 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-due", text: /À faire avant le/
     assert_select ".takt-settings", count: 0
 
-    deal = Struct.new(:id, :stage_id, :close_date)
+    deal = Struct.new(:id, :stage_id, :close_date, :below_arr) do
+      def excluded? = below_arr
+    end
+    # "96" is a GO whose estimated ARR is under its threshold: excluded on its own, it doesn't count.
     board = Struct.new(:deals, :go_stage_ids, :signed_stage_ids, :pending_stage_ids)
-                  .new([ deal.new("99", "go", nil), deal.new("98", "attente", nil), deal.new("97", "attente", nil) ],
+                  .new([ deal.new("99", "go", nil, false), deal.new("98", "attente", nil, false), deal.new("97", "attente", nil, false),
+                         deal.new("96", "go", nil, true) ],
                        [ "go" ], [], [ "attente" ])
     configured = HubspotClient.method(:configured?)
     load = SalesProBoard.method(:load)

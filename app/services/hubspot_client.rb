@@ -7,7 +7,10 @@ class HubspotClient
   class Error < StandardError; end
 
   BASE_URL = "https://api.hubapi.com".freeze
-  DEAL_PROPERTIES = %w[dealname amount dealstage closedate createdate hubspot_owner_id hs_lastmodifieddate].freeze
+  # arr_total, arr_sante, arr_prevoyance: the ARR estimated by Analytics (the source of "KAM Éligible") and written on
+  # each deal by its sync - in euros, the total being the sum of the two risks.
+  DEAL_PROPERTIES = %w[dealname amount dealstage closedate createdate hubspot_owner_id hs_lastmodifieddate
+                       arr_total arr_sante arr_prevoyance].freeze
   # HubSpot's search API stops at 10 000 results per query; past that, paging is refused.
   SEARCH_LIMIT = 10_000
   PAGE_SIZE = 100

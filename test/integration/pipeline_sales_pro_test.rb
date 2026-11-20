@@ -151,6 +151,33 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_not HubspotDealExclusion.exists?, "admins only"
   end
 
+  test "reads each deal's estimated ARR on HubSpot and excludes on its own those under their threshold" do
+    @hubspot.define_singleton_method(:deals) do |_pipeline, closed_since:|
+      [ { "id" => "21", "dealname" => "Mutuelle Seule", "dealstage" => "go", "arr_total" => "3500", "arr_sante" => "3500", "arr_prevoyance" => "0" },
+        { "id" => "22", "dealname" => "Petit Mixte", "dealstage" => "go", "arr_total" => "4700", "arr_sante" => "3000", "arr_prevoyance" => "1700" },
+        { "id" => "23", "dealname" => "Prévoyance Mini", "dealstage" => "2196576", "closedate" => "2026-11-10T15:00:00Z",
+          "arr_total" => "2900", "arr_sante" => "0", "arr_prevoyance" => "2900" },
+        { "id" => "24", "dealname" => "Gros Compte", "dealstage" => "2196576", "closedate" => "2026-11-12T15:00:00Z",
+          "arr_total" => "12000", "arr_sante" => "8000", "arr_prevoyance" => "4000" },
+        { "id" => "25", "dealname" => "Sans Estimation", "dealstage" => "contractsent", "arr_total" => nil } ]
+    end
+    sign_in @admin
+    get pipeline_sales_pro_path
+    assert_equal [ "Gros Compte", "Mutuelle Seule", "Sans Estimation" ], card_names.sort,
+                 "under 4 800 €, or 3 000 € with a single risk, a deal is excluded; one not estimated is kept"
+    assert_select ".sales-pro-alert", text: /2 deals signés à attribuer/
+    assert_select ".sales-pro-arr", text: /ARR estimé 12 000 € \(Santé 8 000 € · Prévoyance 4 000 €\)/
+    assert_select ".sales-pro-arr", text: /ARR estimé 3 500 € \(Santé seule\)/
+    assert_select ".sales-pro-arr.is-unknown", text: /ARR non estimé/
+
+    get pipeline_sales_pro_path(exclusion: "exclues")
+    assert_equal [ "Petit Mixte", "Prévoyance Mini" ], card_names.sort
+    assert_select ".sales-pro-card.is-to-assign", count: 0
+    assert_select ".sales-pro-excluded", text: /Exclu automatiquement : ARR estimé sous 4 800 €\s*\z/
+    assert_select ".sales-pro-excluded", text: /Exclu automatiquement : ARR estimé sous 3 000 € \(un seul risque\)/
+    assert_select ".sales-pro-exclude", { count: 0 }, "HubSpot's estimate decides: neither excluded nor reinstated by hand"
+  end
+
   test "refuses an unknown AM or deal, and keeps the page from non admins" do
     sign_in @admin
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: 0 }, as: :json

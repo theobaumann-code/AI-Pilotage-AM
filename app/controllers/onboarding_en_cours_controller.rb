@@ -102,6 +102,8 @@ class OnboardingEnCoursController < ApplicationController
     all = HubspotDealAssignment.all.to_a
     excluded = HubspotDealExclusion.pluck(:hubspot_deal_id)
     board = SalesProBoard.load(closed_since: @setting.onboarding_signed_since) if HubspotClient.configured?
+    # The deals excluded by their estimated ARR as well, as on the Sales PRO board.
+    excluded |= board.deals.select(&:excluded?).map(&:id) if board
     @takt = OnboardingTakt.new(setting: @setting, board: board || EmptyBoard.new, assignments: all, excluded_ids: excluded)
     @late_count = all.count { |a| @takt.late?(a) }
     @takt_error = "Connexion à HubSpot non configurée : les onboardings restants ne peuvent pas être comptés." unless board

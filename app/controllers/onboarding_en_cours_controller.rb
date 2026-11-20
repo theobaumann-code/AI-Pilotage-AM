@@ -100,7 +100,7 @@ class OnboardingEnCoursController < ApplicationController
   def load_takt
     @setting = AppSetting.instance
     all = HubspotDealAssignment.all.to_a
-    excluded = HubspotDealExclusion.pluck(:hubspot_deal_id)
+    excluded = HubspotDealExclusion.set_aside.pluck(:hubspot_deal_id)
     board = SalesProBoard.load(closed_since: @setting.onboarding_signed_since) if HubspotClient.configured?
     # The deals excluded by their estimated ARR as well, as on the Sales PRO board.
     excluded |= board.deals.select(&:excluded?).map(&:id) if board

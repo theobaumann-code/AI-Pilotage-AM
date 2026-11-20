@@ -67,18 +67,28 @@ class PipelineSalesProController < ApplicationController
     deal_id = params[:deal_id].to_s
     return redirect_back_or_to(pipeline_sales_pro_path, alert: "Deal introuvable.") unless deal_id.match?(/\A\d+\z/)
 
-    exclusion = HubspotDealExclusion.find_or_initialize_by(hubspot_deal_id: deal_id)
-    exclusion.update!(deal_name: params[:deal_name].to_s.presence || exclusion.deal_name, excluded_by: current_user)
+    exclusion = decide(deal_id, reinstated: false)
     redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion.deal_name || "Le deal"} exclu du suivi de l'onboarding et du TAKT."
   end
 
+  # Brings a deal back, whether it was excluded by hand or by its estimated ARR: kept from now on, even should its
+  # estimate fall under the threshold, until it is excluded by hand again.
   def reinstate
-    exclusion = HubspotDealExclusion.find_by(hubspot_deal_id: params[:deal_id].to_s)
-    exclusion&.destroy!
-    redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion&.deal_name || "Le deal"} réintégré au suivi de l'onboarding."
+    deal_id = params[:deal_id].to_s
+    return redirect_back_or_to(pipeline_sales_pro_path, alert: "Deal introuvable.") unless deal_id.match?(/\A\d+\z/)
+
+    exclusion = decide(deal_id, reinstated: true)
+    redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion.deal_name || "Le deal"} réintégré au suivi de l'onboarding."
   end
 
   private
+
+  # The deal's last decision by hand (HubspotDealExclusion), and who took it.
+  def decide(deal_id, reinstated:)
+    exclusion = HubspotDealExclusion.find_or_initialize_by(hubspot_deal_id: deal_id)
+    exclusion.update!(deal_name: params[:deal_name].to_s.presence || exclusion.deal_name, excluded_by: current_user, reinstated: reinstated)
+    exclusion
+  end
 
   # Only a link to HubSpot is kept: the card renders it as is.
   def safe_hubspot_url(url)

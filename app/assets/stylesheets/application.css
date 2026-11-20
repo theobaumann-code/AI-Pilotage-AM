@@ -810,6 +810,7 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .sales-pro-assigned-by{font-size:11px;}
 .sales-pro-card.is-excluded{opacity:.65;border-style:dashed;}
 .sales-pro-excluded{font-size:11px;color:var(--text-muted);}
+.sales-pro-reinstated{font-size:11px;color:var(--green);}
 .sales-pro-arr{font-size:12px;}
 .sales-pro-arr.is-below{color:#93511c;}
 .sales-pro-arr.is-unknown{color:var(--text-muted);font-style:italic;}

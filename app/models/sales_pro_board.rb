@@ -34,9 +34,23 @@ class SalesProBoard
       assignment&.user
     end
 
-    # Set aside by hand (HubspotDealExclusion) or by its estimated ARR.
+    # Set aside by hand (HubspotDealExclusion), or by its estimated ARR unless reinstated by hand.
     def excluded?
-      !exclusion.nil? || arr_excluded?
+      manually_excluded? || auto_excluded?
+    end
+
+    def manually_excluded?
+      !exclusion.nil? && !exclusion.reinstated?
+    end
+
+    # Reinstated by hand: kept whatever its estimated ARR.
+    def reinstated?
+      exclusion&.reinstated? || false
+    end
+
+    # Under its ARR threshold and not reinstated by hand.
+    def auto_excluded?
+      arr_excluded? && !reinstated?
     end
 
     def estimated?
@@ -53,6 +67,7 @@ class SalesProBoard
       single_risk? ? ARR_MIN_SINGLE_RISK : ARR_MIN
     end
 
+    # Under its ARR threshold, whatever was decided by hand.
     def arr_excluded?
       estimated? && arr_total < arr_threshold
     end

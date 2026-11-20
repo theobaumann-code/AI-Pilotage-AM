@@ -122,18 +122,23 @@
                       Attribué par <%= deal.assignment.assigned_by.name %> le <%= l(deal.assignment.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") %>
                     </small>
                   <% end %>
-                  <%# Below its ARR threshold, the deal is excluded on its own: no button, HubSpot's estimate decides. %>
-                  <% if deal.arr_excluded? %>
+                  <%# Below its ARR threshold, the deal is excluded on its own; a reinstatement by hand overrides it. %>
+                  <% x = deal.exclusion %>
+                  <% by = ->(verb) { "#{verb}#{" par #{x.excluded_by.name}" if x.excluded_by} le #{day.call(x.updated_at.in_time_zone("Europe/Paris").to_date)}" } %>
+                  <% if deal.excluded? %>
                     <small class="sales-pro-excluded">
-                      <i class="fa-solid fa-ban" aria-hidden="true"></i> Exclu automatiquement : ARR estimé sous <%= euros.call(deal.arr_threshold) %><%= " (un seul risque)" if deal.single_risk? %>
+                      <i class="fa-solid fa-ban" aria-hidden="true"></i>
+                      <% if deal.manually_excluded? %><%= by.call("Exclu") %><% else %>Exclu automatiquement : ARR estimé sous <%= euros.call(deal.arr_threshold) %><%= " (un seul risque)" if deal.single_risk? %><% end %>
                     </small>
-                  <% elsif (x = deal.exclusion) %>
-                    <small class="sales-pro-excluded">
-                      <i class="fa-solid fa-ban" aria-hidden="true"></i> Exclu<%= " par #{x.excluded_by.name}" if x.excluded_by %> le <%= l(x.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") %>
-                    </small>
-                    <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id }, class: "button sales-pro-exclude",
-                          form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" } %>
+                    <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name }, class: "button sales-pro-exclude",
+                          form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" },
+                          data: ({ turbo_confirm: "Réintégrer « #{deal.name} » malgré son ARR estimé sous #{euros.call(deal.arr_threshold)} ? Il restera suivi même si l'estimation ne bouge pas." } if deal.auto_excluded?) %>
                   <% else %>
+                    <% if deal.reinstated? %>
+                      <small class="sales-pro-reinstated">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <%= by.call("Réintégré") %><%= " malgré un ARR estimé sous #{euros.call(deal.arr_threshold)}" if deal.arr_excluded? %>
+                      </small>
+                    <% end %>
                     <%= button_to "Exclure", exclude_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name },
                           class: "button sales-pro-exclude", form: { class: "sales-pro-exclude-form" }, aria: { label: "Exclure #{deal.name}" },
                           data: { turbo_confirm: "Exclure « #{deal.name} » ? Il ne comptera plus dans le TAKT de « Onboarding en cours »." } %>

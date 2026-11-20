@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_20_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -191,6 +191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_120000) do
     t.string "deal_name"
     t.bigint "excluded_by_id"
     t.string "hubspot_deal_id", null: false
+    t.boolean "reinstated", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["excluded_by_id"], name: "index_hubspot_deal_exclusions_on_excluded_by_id"
     t.index ["hubspot_deal_id"], name: "index_hubspot_deal_exclusions_on_hubspot_deal_id", unique: true

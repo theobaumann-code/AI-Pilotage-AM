@@ -142,13 +142,15 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names
 
     post reinstate_pipeline_sales_pro_path, params: { deal_id: "16" }
-    assert_not HubspotDealExclusion.exists?
+    assert_predicate exclusion.reload, :reinstated?, "the last decision by hand is kept"
     get pipeline_sales_pro_path
     assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names
+    assert_select ".sales-pro-reinstated", text: /Réintégré par Admin Hub le/
+    assert_select "button[aria-label='Exclure Pharmacie Epsilon']", { count: 1 }, "excluded again from there"
 
     sign_in @am
     post exclude_pipeline_sales_pro_path, params: { deal_id: "16" }
-    assert_not HubspotDealExclusion.exists?, "admins only"
+    assert_predicate exclusion.reload, :reinstated?, "admins only"
   end
 
   test "reads each deal's estimated ARR on HubSpot and excludes on its own those under their threshold" do
@@ -175,7 +177,18 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_select ".sales-pro-card.is-to-assign", count: 0
     assert_select ".sales-pro-excluded", text: /Exclu automatiquement : ARR estimé sous 4 800 €\s*\z/
     assert_select ".sales-pro-excluded", text: /Exclu automatiquement : ARR estimé sous 3 000 € \(un seul risque\)/
-    assert_select ".sales-pro-exclude", { count: 0 }, "HubSpot's estimate decides: neither excluded nor reinstated by hand"
+    assert_select "button[aria-label='Réintégrer Petit Mixte']", count: 1
+
+    # A reinstatement by hand overrides the estimate: kept, until excluded by hand again.
+    post reinstate_pipeline_sales_pro_path, params: { deal_id: "22", deal_name: "Petit Mixte" }
+    get pipeline_sales_pro_path
+    assert_equal [ "Gros Compte", "Mutuelle Seule", "Petit Mixte", "Sans Estimation" ], card_names.sort
+    assert_select ".sales-pro-reinstated", text: /Réintégré par Admin Hub le .* malgré un ARR estimé sous 4 800 €/
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "22" }
+    get pipeline_sales_pro_path(exclusion: "exclues")
+    assert_select ".sales-pro-excluded", text: /Exclu par Admin Hub le/
+    post reinstate_pipeline_sales_pro_path, params: { deal_id: "abc" }
+    assert_equal 1, HubspotDealExclusion.count
   end
 
   test "refuses an unknown AM or deal, and keeps the page from non admins" do

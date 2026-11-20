@@ -59,6 +59,32 @@ class GlobalUpsellsEditingTest < ActionDispatch::IntegrationTest
     assert_equal "Signé", @deal.statut_signature
   end
 
+  test "an admin ticks Bonus versé on a Signé upsell; the box is replaced by a no-bonus notice on a Signé Sales one" do
+    sign_in @admin
+    @deal.update!(statut_signature: "Signé")
+
+    patch deal_path(@deal), params: { deal: { bonus_verse: "1" }, row_context: "global" },
+      headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_response :success
+    assert @deal.reload.bonus_verse?
+
+    patch deal_path(@deal), params: { deal: { statut_signature: "Signé Sales" }, row_context: "global" },
+      headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_response :success
+    assert_match "Pas de bonus CSM", @response.body
+    assert_not @deal.reload.bonus_verse?
+    assert_equal 100, @deal.probabilite_signature
+  end
+
+  test "an AM cannot mark their own upsell's bonus as paid" do
+    @deal.update!(statut_signature: "Signé")
+    sign_in @other_am
+
+    patch deal_path(@deal), params: { deal: { bonus_verse: "1" } }
+
+    assert_not @deal.reload.bonus_verse?
+  end
+
   test "a non-admin cannot edit another AM's upsell via the global-table path" do
     other_regular_am = User.create!(email: "third-gups@example.com", name: "Third AM", admin: false, active: true)
     sign_in other_regular_am

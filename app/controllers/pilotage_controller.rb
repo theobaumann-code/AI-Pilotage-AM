@@ -116,7 +116,8 @@ class PilotageController < ApplicationController
         upsell_amount: ->(d) { TablePager.key(d.upsell_amount) },
         probabilite_signature: ->(d) { TablePager.key(d.probabilite_signature) },
         projection: ->(d) { TablePager.key(d.projection) },
-        statut_signature: ->(d) { TablePager.key(d.statut_signature) }
+        statut_signature: ->(d) { TablePager.key(d.statut_signature) },
+        bonus_verse: ->(d) { TablePager.key(d.bonus_verse ? 1 : 0) }
       }, default_sort: :nom)
   end
 
@@ -130,10 +131,10 @@ class PilotageController < ApplicationController
 
     csv = CSV.generate(col_sep: ";") do |csv|
       csv << [ "Nom", "AM", "Produit", "Nb salariés", "Montant ARR upsellé (€)", "% de chance",
-              "Projection upsell (€)", "Statut de signature" ]
+              "Projection upsell (€)", "Statut de signature", "Bonus versé" ]
       filtered_global_upsells.each do |d|
         csv << [ d.company.name, d.effective_user.name, d.produit, d.nombre_salaries, d.upsell_amount,
-                d.probabilite_signature, d.projection, d.statut_signature ]
+                d.probabilite_signature, d.projection, d.statut_signature, bonus_verse_label(d) ]
       end
     end
 
@@ -216,6 +217,12 @@ class PilotageController < ApplicationController
   end
 
   private
+
+  # The "Bonus versé" column of the upsells export: a "Signé Sales" upsell has no CSM bonus at all.
+  def bonus_verse_label(deal)
+    return "Pas de bonus CSM" if deal.signed_by_sales?
+    deal.bonus_verse? ? "Oui" : "Non"
+  end
 
   # A company is "at risk" once at least one of its still-active (non-churned) produits carries a nonzero
   # risque_churn - grouped from the same filtered produit-deal scope filtered_global_produits uses, so the

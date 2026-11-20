@@ -51,6 +51,7 @@
       <span class="statut-select <%= signature_statut_class(deal.statut_signature) %>" style="display:inline-block;padding:4px 10px;"><%= deal.statut_signature %></span>
     <% end %>
   </td>
+  <%= render "deals/bonus_cell", deal: deal, url: deal_path(deal, row_context: "global", **summary_filter_params) %>
   <td class="rowaction">
     <% if current_user.privileged? %>
       <button type="button" class="icon-btn" title="Réaffecter le responsable de cet upsell"

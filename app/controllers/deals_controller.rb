@@ -191,7 +191,7 @@ class DealsController < ApplicationController
   # Whoever adds a client enters its full contract data up front (identifiant, ARR...) - the admin-only
   # lock only kicks in afterwards, to protect already-entered contract data from casual edits.
   def create_params
-    fields = deal_class == UpsellDeal ? upsell_fields : produit_fields
+    fields = deal_class == UpsellDeal ? upsell_fields - [ :bonus_verse ] : produit_fields
     params.require(:deal).permit(*fields)
   end
 
@@ -207,15 +207,16 @@ class DealsController < ApplicationController
   end
 
   def upsell_fields
-    [ :produit, :college, :nombre_salaries, :probabilite_signature, :statut_signature ]
+    [ :produit, :college, :nombre_salaries, :probabilite_signature, :statut_signature, :bonus_verse ]
   end
 
   # Contract-of-record fields on a produit deal (identifiant, ARR, and the choices that define the
   # contract itself) stay admin-only; taux/statut_renouvellement/risque_churn remain open to the owning AM.
   # An upsell isn't a contract of record - it's the owning AM's own pipeline opportunity (see #destroy),
-  # so nothing about it is locked to admins/KAM at this level; Vue globale's own privileged?-gated forms
-  # are the only thing standing between a regular AM and someone else's upsell.
+  # so nothing about it is locked to admins/KAM at this level - except "Bonus versé": an AM doesn't declare
+  # their own bonus paid. Vue globale's own privileged?-gated forms are the only thing standing between a
+  # regular AM and someone else's upsell.
   def admin_only_fields
-    @deal.is_a?(UpsellDeal) ? [] : [ :produit, :college, :assureur, :arr, :identifiant ]
+    @deal.is_a?(UpsellDeal) ? [ :bonus_verse ] : [ :produit, :college, :assureur, :arr, :identifiant ]
   end
 end

@@ -384,7 +384,7 @@ class CsvImport
           @warnings << "Ligne #{idx + 2} (#{nom_val}) : statut \"#{raw_statut}\" non reconnu (attendu : #{UpsellDeal::STATUTS_SIGNATURE.join(" / ")}) - valeur ignorée pour cette ligne."
         end
       end
-      attrs[:probabilite_signature] = 100 if attrs[:statut_signature] == UpsellDeal::SIGNE
+      attrs[:probabilite_signature] = 100 if [ UpsellDeal::GO_CLIENT, *UpsellDeal::STATUTS_SIGNES ].include?(attrs[:statut_signature])
 
       if existing
         if (pending = pending_updates_by_key[match_key])

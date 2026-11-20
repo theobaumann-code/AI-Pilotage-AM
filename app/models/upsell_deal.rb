@@ -1,7 +1,14 @@
 class UpsellDeal < Deal
   PRODUITS = (ProduitDeal::PRODUITS + [ "Mutuelle/Prévoyance" ]).freeze
-  STATUTS_SIGNATURE = [ "Non démarré", "En cours", "Signé", "Perdu" ].freeze
+  STATUTS_SIGNATURE = [ "Non démarré", "En cours", "Go Client", "Signé", "Signé Sales", "Perdu" ].freeze
+  # The client has said yes but nothing is signed yet: % de chance forced to 100, so it weighs fully in the projected
+  # upsell (Upsell/ARR final projeté, NRR projeté), but it is not a signed deal - not in the ARR signé, no CSM bonus.
+  GO_CLIENT = "Go Client"
   SIGNE = "Signé"
+  # Signed by a sales rather than the CSM: counts exactly like "Signé" in every calculation (ARR signé, projection,
+  # NRR, funnel...), but no CSM bonus is due on it (see bonus_csm_du?).
+  SIGNE_SALES = "Signé Sales"
+  STATUTS_SIGNES = [ SIGNE, SIGNE_SALES ].freeze
   PERDU = "Perdu"
 
   # Generic per-employee reference formula - communicated directly by Sarra Bachar on 2026-09-30, replacing
@@ -37,7 +44,22 @@ class UpsellDeal < Deal
   before_validation :apply_business_rules
   before_validation :estimate_arr
 
+  # "Signé" or "Signé Sales" - both are a signed deal for every calculation.
   def signed?
+    STATUTS_SIGNES.include?(statut_signature)
+  end
+
+  def go_client?
+    statut_signature == GO_CLIENT
+  end
+
+  def signed_by_sales?
+    statut_signature == SIGNE_SALES
+  end
+
+  # The CSM bonus is only due on an upsell the CSM signed themself: never on a "Signé Sales" one, nor on one
+  # that isn't signed yet.
+  def bonus_csm_du?
     statut_signature == SIGNE
   end
 
@@ -45,10 +67,10 @@ class UpsellDeal < Deal
     statut_signature == PERDU
   end
 
-  # Signed or lost: the client has decided, so the "% de chance" no longer is an estimate to edit - it's
+  # Go Client, signed or lost: the client has decided, so the "% de chance" no longer is an estimate to edit - it's
   # forced to 100 / 0 (see apply_business_rules).
   def decided?
-    signed? || lost?
+    go_client? || signed? || lost?
   end
 
   def arr_estimable?
@@ -85,19 +107,21 @@ class UpsellDeal < Deal
     self.class.rate_per_employee_for(produit)
   end
 
-  # Rule 5: marking an upsell "Signé" always forces probabilite_signature to 100. Moving back off "Signé"
+  # Rule 5 ("Signé Sales" alike): marking an upsell "Signé" always forces probabilite_signature to 100. Moving back off "Signé"
   # must not leave that forced 100 behind - it was never a real probability the AM entered, and leaving it
   # in place silently overstates the projected ARR (100% of the deal) until someone notices and fixes it
   # by hand. Only reset on an actual transition away from "Signé", so editing any other field on an
   # already-non-signed upsell doesn't touch it.
   def apply_business_rules
-    if signed?
+    # Signed by a sales: no CSM bonus to pay, so nothing can be marked as paid either.
+    self.bonus_verse = false if signed_by_sales?
+    if go_client? || signed?
       self.probabilite_signature = 100
     elsif lost?
       # A lost deal is a certainty, not an estimate: left alone, it kept contributing its pre-decision
       # probability-weighted ARR to every projection (Upsell/ARR final projeté, NRR projeté).
       self.probabilite_signature = 0
-    elsif statut_signature_changed? && statut_signature_was == SIGNE
+    elsif statut_signature_changed? && [ GO_CLIENT, *STATUTS_SIGNES ].include?(statut_signature_was)
       self.probabilite_signature = 0
     end
   end

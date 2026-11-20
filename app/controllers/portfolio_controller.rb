@@ -72,6 +72,7 @@ class PortfolioController < ApplicationController
         nombre_salaries: ->(d) { TablePager.key(d.nombre_salaries) },
         probabilite_signature: ->(d) { TablePager.key(d.probabilite_signature) },
         statut_signature: ->(d) { TablePager.key(d.statut_signature) },
+        bonus_verse: ->(d) { TablePager.key(d.bonus_verse ? 1 : 0) },
         upsell_amount: ->(d) { TablePager.key(d.upsell_amount) },
         projection: ->(d) { TablePager.key(d.projection) }
       }, default_sort: :nom)

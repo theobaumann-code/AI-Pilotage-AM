@@ -140,6 +140,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_120000) do
     t.text "arr_estimation_reference"
     t.string "arr_estimation_source"
     t.string "assureur"
+    t.boolean "bonus_verse", default: false, null: false
     t.text "churn_comment"
     t.string "churn_reason"
     t.string "college"

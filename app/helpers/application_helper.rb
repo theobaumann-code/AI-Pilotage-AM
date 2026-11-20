@@ -17,6 +17,8 @@ module ApplicationHelper
 
   SIGNATURE_STATUT_CLASS = {
     "Signé" => "statut-signed",
+    "Signé Sales" => "statut-signed",
+    "Go Client" => "statut-newcontract",
     "En cours" => "statut-inprogress",
     "Perdu" => "statut-lost",
     "Non démarré" => "statut-notstarted"

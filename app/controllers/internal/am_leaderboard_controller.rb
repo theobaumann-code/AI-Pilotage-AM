@@ -18,7 +18,7 @@ module Internal
           churnRate: summary.churn_rate.to_f.round(2), churnProjected: summary.churn_total.to_f.round(2),
           churnProjectedRate: summary.churn_total_rate.to_f.round(2), upsellSigned: summary.upsold_actual.to_f.round(2) }
       end
-      signed = UpsellDeal.includes(:user, company: :user).where(statut_signature: UpsellDeal::SIGNE).order(:id).map do |deal|
+      signed = UpsellDeal.includes(:user, company: :user).where(statut_signature: UpsellDeal::STATUTS_SIGNES).order(:id).map do |deal|
         { company: deal.company.name, am: deal.effective_user.name, product: deal.produit,
           employees: deal.nombre_salaries, amount: deal.upsell_amount.to_f.round(2) }
       end

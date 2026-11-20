@@ -42,6 +42,61 @@ class UpsellDealTest < ActiveSupport::TestCase
     assert_equal 100, deal.probabilite_signature
   end
 
+  test "Signé Sales counts as signed exactly like Signé: forced to 100, decided, and back to 0 when reopened" do
+    deal = build_deal(probabilite_signature: 40, statut_signature: "Signé Sales")
+    deal.save!
+    assert_equal 100, deal.probabilite_signature
+    assert deal.signed?
+    assert deal.decided?
+    assert_in_delta deal.upsell_amount, deal.projection, 0.01
+
+    deal.update!(statut_signature: "En cours")
+    assert_equal 0, deal.probabilite_signature
+  end
+
+  test "Go Client forces the % de chance to 100 without being signed, and reopening resets it to 0" do
+    deal = build_deal(probabilite_signature: 40, statut_signature: "Go Client")
+    deal.save!
+    assert_equal 100, deal.probabilite_signature
+    assert deal.decided?
+    assert_not deal.signed?
+    assert_not deal.bonus_csm_du?
+    assert_in_delta deal.upsell_amount, deal.projection, 0.01
+
+    deal.update!(probabilite_signature: 60)
+    assert_equal 100, deal.probabilite_signature
+
+    deal.update!(statut_signature: "En cours")
+    assert_equal 0, deal.probabilite_signature
+  end
+
+  test "moving from Go Client to Signé keeps the % de chance at 100" do
+    deal = build_deal(statut_signature: "Go Client")
+    deal.save!
+    deal.update!(statut_signature: "Signé")
+    assert_equal 100, deal.probabilite_signature
+    assert deal.signed?
+  end
+
+  test "the CSM bonus is only due on a Signé upsell, never on a Signé Sales one" do
+    assert build_deal(statut_signature: "Signé").bonus_csm_du?
+    assert_not build_deal(statut_signature: "Signé Sales").bonus_csm_du?
+    assert_not build_deal(statut_signature: "En cours").bonus_csm_du?
+  end
+
+  test "a Signé Sales upsell can never stay marked as bonus versé" do
+    deal = build_deal(statut_signature: "Signé")
+    deal.save!
+    deal.update!(bonus_verse: true)
+    assert deal.bonus_verse?
+
+    deal.update!(statut_signature: "Signé Sales")
+    assert_not deal.bonus_verse?
+
+    deal.update!(bonus_verse: true)
+    assert_not deal.reload.bonus_verse?
+  end
+
   test "probabilite_signature is left untouched for non-signed statuses" do
     deal = build_deal(probabilite_signature: 40, statut_signature: "En cours")
     deal.valid?

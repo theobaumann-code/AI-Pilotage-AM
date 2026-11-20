@@ -88,6 +88,23 @@ class PortfolioSummaryTest < ActiveSupport::TestCase
     assert_in_delta signed.upsell_amount + pipeline.upsell_amount * 0.5, summary.upsold, 0.01
   end
 
+  test "a Signé Sales upsell counts in the signed and projected upsell exactly like a Signé one" do
+    csm = UpsellDeal.create!(company: @company, produit: "Mutuelle", nombre_salaries: 10, statut_signature: "Signé")
+    sales = UpsellDeal.create!(company: @company, produit: "Prévoyance", nombre_salaries: 5, statut_signature: "Signé Sales")
+
+    assert_in_delta csm.upsell_amount + sales.upsell_amount, summary.upsold_actual, 0.01
+    assert_in_delta csm.upsell_amount + sales.upsell_amount, summary.upsold, 0.01
+  end
+
+  test "a Go Client upsell counts in full in the projected upsell only, not in the signed one" do
+    signed = UpsellDeal.create!(company: @company, produit: "Mutuelle", nombre_salaries: 10, statut_signature: "Signé")
+    go = UpsellDeal.create!(company: @company, produit: "Prévoyance", nombre_salaries: 5,
+      probabilite_signature: 30, statut_signature: "Go Client")
+
+    assert_in_delta signed.upsell_amount, summary.upsold_actual, 0.01
+    assert_in_delta signed.upsell_amount + go.upsell_amount, summary.upsold, 0.01
+  end
+
   test "a lost upsell no longer counts in the projected upsell, even if it had a high chance before the decision" do
     kept = UpsellDeal.create!(company: @company, produit: "Mutuelle", nombre_salaries: 10,
       probabilite_signature: 50, statut_signature: "En cours")

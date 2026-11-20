@@ -324,6 +324,7 @@ table.deals-table .col-taux{min-width:150px;}
 table.deals-table .col-churn{min-width:200px;}
 table.deals-table .col-upsell-amount{min-width:150px;}
 table.deals-table .col-signed{min-width:150px;}
+table.deals-table .col-bonus{min-width:110px;}
 table.deals-table .col-final{min-width:120px;}
 table.deals-table .col-evolution{min-width:120px;}
 table.deals-table .col-salaries{min-width:110px;}
@@ -332,7 +333,7 @@ table.deals-table .col-projection{min-width:150px;}
 table.deals-table .col-action{width:72px;}
 table.client-evo-table .col-action{width:72px;white-space:nowrap;}
 table.renewal-table{min-width:1040px;}
-table.upsell-table{min-width:1180px;}
+table.upsell-table{min-width:1290px;}
 table.client-evo-table{min-width:900px;}
 
 .bar-row{display:flex;align-items:center;gap:12px;margin-bottom:14px;}

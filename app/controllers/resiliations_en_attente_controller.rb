@@ -17,8 +17,9 @@ class ResiliationsEnAttenteController < ApplicationController
   LETTER_EDITED = "Lettre éditée".freeze
   LETTER_SIGNED = "Déjà résilié".freeze
   LETTER_EXCLUDED = "Exclu".freeze
-  # An upsell replaces the client's current contract once it is signed or on its way: its letter is then expected.
-  UPSELL_STATUTS = [ "En cours", UpsellDeal::SIGNE ].freeze
+  # An upsell replaces the client's current contract once it is signed or on its way (En cours, Go Client): its letter
+  # is then expected.
+  UPSELL_STATUTS = [ "En cours", UpsellDeal::GO_CLIENT, *UpsellDeal::STATUTS_SIGNES ].freeze
   # The kind of follow-up: a produit to renew ("A résilier" or "Nouveau contrat") or an upsell.
   TYPE_RENEWAL = "Renouvellement".freeze
   TYPE_UPSELL = "Upsell".freeze

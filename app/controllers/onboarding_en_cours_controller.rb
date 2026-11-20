@@ -100,12 +100,13 @@ class OnboardingEnCoursController < ApplicationController
   def load_takt
     @setting = AppSetting.instance
     all = HubspotDealAssignment.all.to_a
+    excluded = HubspotDealExclusion.pluck(:hubspot_deal_id)
     board = SalesProBoard.load(closed_since: @setting.onboarding_signed_since) if HubspotClient.configured?
-    @takt = OnboardingTakt.new(setting: @setting, board: board || EmptyBoard.new, assignments: all)
+    @takt = OnboardingTakt.new(setting: @setting, board: board || EmptyBoard.new, assignments: all, excluded_ids: excluded)
     @late_count = all.count { |a| @takt.late?(a) }
     @takt_error = "Connexion à HubSpot non configurée : les onboardings restants ne peuvent pas être comptés." unless board
   rescue HubspotClient::Error => error
-    @takt = OnboardingTakt.new(setting: @setting, board: EmptyBoard.new, assignments: all)
+    @takt = OnboardingTakt.new(setting: @setting, board: EmptyBoard.new, assignments: all, excluded_ids: excluded)
     @late_count = all.count { |a| @takt.late?(a) }
     @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
   end

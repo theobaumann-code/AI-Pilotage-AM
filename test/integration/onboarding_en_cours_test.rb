@@ -130,8 +130,8 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     SalesProBoard.define_singleton_method(:load) { |**| board }
     get onboarding_en_cours_path
     assert_select "#takt [role=alert]", count: 0
-    # 2 deals awaiting a decision at 50 % (1) and 1 GO at 95 % (0,95 rounded up): 1,95, read 2.
-    assert_select ".takt-figure", text: /Restant à onboarder\s*2\s*2 en attente de décision × 50 % = 1\s*· 1 GO × 95 % = 1/
+    # 2 deals awaiting a decision at 48,6 % (0,972, rounded up to 1) and 1 GO at 95 % (0,95 rounded up): 1,922, read 2.
+    assert_select ".takt-figure", text: /Restant à onboarder\s*2\s*2 en attente de décision × 48,6 % = 1\s*· 1 GO × 95 % = 1/
     assert_select ".takt-figure", text: /Attribuées à date\s*2 \/ \d+\s/
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured

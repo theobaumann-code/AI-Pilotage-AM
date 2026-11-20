@@ -20,10 +20,17 @@ class SalesProBoard
   DEFAULT_PERIOD = 3
   # The AM filter's value for the deals nobody is assigned to yet.
   NO_AM = "Sans AM".freeze
+  # The exclusion filter's values (HubspotDealExclusion): the deals left as they are by default.
+  EXCLUSIONS = { "non_exclues" => "Non exclues", "exclues" => "Exclues", "toutes" => "Toutes" }.freeze
+  DEFAULT_EXCLUSION = "non_exclues".freeze
 
-  Deal = Struct.new(:id, :name, :amount, :stage_id, :close_date, :created_on, :owner, :url, :assignment, keyword_init: true) do
+  Deal = Struct.new(:id, :name, :amount, :stage_id, :close_date, :created_on, :owner, :url, :assignment, :exclusion, keyword_init: true) do
     def am
       assignment&.user
+    end
+
+    def excluded?
+      !exclusion.nil?
     end
   end
 
@@ -80,11 +87,13 @@ class SalesProBoard
     portal = snapshot["portal_id"]
     stage_ids = @pipeline.stages.map(&:id).to_set
     rows = Array(snapshot["deals"]).select { |d| stage_ids.include?(d["dealstage"].to_s) }
-    assignments = HubspotDealAssignment.includes(:user, :assigned_by).where(hubspot_deal_id: rows.map { |d| d["id"] }).index_by(&:hubspot_deal_id)
+    ids = rows.map { |d| d["id"] }
+    assignments = HubspotDealAssignment.includes(:user, :assigned_by).where(hubspot_deal_id: ids).index_by(&:hubspot_deal_id)
+    exclusions = HubspotDealExclusion.includes(:excluded_by).where(hubspot_deal_id: ids).index_by(&:hubspot_deal_id)
     @deals = rows.map do |d|
       Deal.new(id: d["id"], name: d["dealname"].presence || "Deal ##{d["id"]}", amount: d["amount"].presence&.to_f,
                stage_id: d["dealstage"].to_s, close_date: parse_day(d["closedate"]), created_on: parse_day(d["createdate"]),
-               owner: owners[d["hubspot_owner_id"].to_s], assignment: assignments[d["id"]],
+               owner: owners[d["hubspot_owner_id"].to_s], assignment: assignments[d["id"]], exclusion: exclusions[d["id"]],
                url: ("https://app.hubspot.com/contacts/#{portal}/record/0-3/#{d["id"]}" if portal))
     end
   end
@@ -106,13 +115,15 @@ class SalesProBoard
     [ NO_AM ] + @deals.filter_map { |d| d.am&.name }.uniq.sort_by { |n| TablePager.key(n) }
   end
 
-  # The deals matching the search (deal or sales name), the sales and the AMs picked (NO_AM: not assigned yet).
-  def filter(q: "", owners: [], ams: [])
+  # The deals matching the search (deal or sales name), the sales and the AMs picked (NO_AM: not assigned yet), and the
+  # exclusion (a key of EXCLUSIONS).
+  def filter(q: "", owners: [], ams: [], exclusion: "toutes")
     words = fold(q).split
     @deals.select do |d|
       (words.empty? || words.all? { |w| fold("#{d.name} #{d.owner}").include?(w) }) &&
         (owners.empty? || owners.include?(d.owner)) &&
-        (ams.empty? || ams.include?(d.am&.name || NO_AM))
+        (ams.empty? || ams.include?(d.am&.name || NO_AM)) &&
+        (exclusion == "toutes" || d.excluded? == (exclusion == "exclues"))
     end
   end
 
@@ -137,10 +148,10 @@ class SalesProBoard
     stages.select(&:won).map(&:id)
   end
 
-  # The signed deals still waiting for an AM.
+  # The signed deals still waiting for an AM, the excluded ones aside.
   def unassigned_won(deals)
     won = stages.select(&:won).map(&:id).to_set
-    deals.select { |d| won.include?(d.stage_id) && d.assignment.nil? }
+    deals.select { |d| won.include?(d.stage_id) && d.assignment.nil? && !d.excluded? }
   end
 
   private

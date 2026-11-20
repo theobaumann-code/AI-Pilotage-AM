@@ -103,6 +103,8 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_equal url, assignment.reload.deal_url, "only a HubSpot link is kept"
 
     get pipeline_sales_pro_path
+    assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon" ], card_names, "by default, only the deals without an AM"
+    get pipeline_sales_pro_path(am: [ "" ])
     assert_select ".sales-pro-card.is-to-assign", count: 1
     assert_select "select[aria-label='AM de Garage Beta'] option[selected]", text: "Claire AM"
     get pipeline_sales_pro_path(am: [ "Claire AM" ])
@@ -113,6 +115,40 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: "" }, as: :json
     assert_response :no_content
     assert_not HubspotDealAssignment.exists?(hubspot_deal_id: "12")
+  end
+
+  test "excludes a deal, filters on the exclusion (not excluded by default), then reinstates it" do
+    sign_in @admin
+    get pipeline_sales_pro_path
+    assert_select "select[name=exclusion] option[selected]", text: "Non exclues"
+    assert_select ".sales-pro-alert", text: /2 deals signés à attribuer/
+
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "16", deal_name: "Pharmacie Epsilon" }
+    assert_redirected_to pipeline_sales_pro_path
+    exclusion = HubspotDealExclusion.find_by!(hubspot_deal_id: "16")
+    assert_equal [ "Pharmacie Epsilon", @admin ], [ exclusion.deal_name, exclusion.excluded_by ]
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "abc" }
+    assert_equal 1, HubspotDealExclusion.count
+
+    get pipeline_sales_pro_path
+    assert_equal [ "Boulangerie Alpha", "Garage Beta" ], card_names, "the excluded deal is hidden by default"
+    assert_select ".sales-pro-alert", text: /1 deal signé à attribuer/
+    get pipeline_sales_pro_path(exclusion: "exclues")
+    assert_equal [ "Pharmacie Epsilon" ], card_names
+    assert_select ".sales-pro-card.is-excluded", count: 1
+    assert_select ".sales-pro-card.is-to-assign", count: 0 # an excluded deal is no longer to assign
+    assert_select ".sales-pro-excluded", text: /Exclu par Admin Hub/
+    get pipeline_sales_pro_path(exclusion: "toutes")
+    assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names
+
+    post reinstate_pipeline_sales_pro_path, params: { deal_id: "16" }
+    assert_not HubspotDealExclusion.exists?
+    get pipeline_sales_pro_path
+    assert_equal [ "Boulangerie Alpha", "Pharmacie Epsilon", "Garage Beta" ], card_names
+
+    sign_in @am
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "16" }
+    assert_not HubspotDealExclusion.exists?, "admins only"
   end
 
   test "refuses an unknown AM or deal, and keeps the page from non admins" do

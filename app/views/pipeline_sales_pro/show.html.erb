@@ -23,7 +23,7 @@
 <% else %>
   <div class="filter-panel onboarding-filters">
     <%= form_with url: pipeline_sales_pro_path, method: :get, class: "filter-panel-form", data: { turbo_action: "replace" } do %>
-      <%= preserved_query_fields("q", "periode", "etapes", "etapes_open", "sales", "sales_open", "am", "am_open") %>
+      <%= preserved_query_fields("q", "periode", "etapes", "etapes_open", "sales", "sales_open", "am", "am_open", "exclusion") %>
       <label class="filter-field">
         <span class="filter-field-label">Recherche</span>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales…" %>
@@ -45,8 +45,14 @@
       </div>
       <div class="filter-field">
         <span class="filter-field-label" aria-hidden="true">AM attribué</span>
+        <%# The empty value keeps "am" in the URL once every box is unticked: every AM, rather than the default "Sans AM". %>
+        <%= hidden_field_tag "am[]", "", id: nil %>
         <%= render "shared/checklist_filter", param_name: "am", options: @board.am_options, selected: @ams, legend: "AM attribué", empty_label: "Tous" %>
       </div>
+      <label class="filter-field">
+        <span class="filter-field-label">Exclusion</span>
+        <%= select_tag :exclusion, options_for_select(SalesProBoard::EXCLUSIONS.invert, @exclusion), onchange: "this.form.requestSubmit()" %>
+      </label>
     <% end %>
     <%= button_to refresh_pipeline_sales_pro_path(request.query_parameters), class: "button filter-panel-action",
           form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
@@ -76,8 +82,8 @@
             <div class="kanban-cards">
               <% if cards.empty? %><div class="kanban-empty">Aucun deal</div><% end %>
               <% cards.each do |deal| %>
-                <% to_assign = stage.won && deal.assignment.nil? %>
-                <div class="kanban-card sales-pro-card <%= "is-to-assign" if to_assign %>" data-won="<%= stage.won %>">
+                <% to_assign = stage.won && deal.assignment.nil? && !deal.excluded? %>
+                <div class="kanban-card sales-pro-card <%= "is-to-assign" if to_assign %> <%= "is-excluded" if deal.excluded? %>" data-won="<%= stage.won && !deal.excluded? %>">
                   <div class="sales-pro-card-sales <%= "is-unknown" unless deal.owner %>">
                     <i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= deal.owner || "Sales inconnu" %>
                   </div>
@@ -104,6 +110,17 @@
                     <small class="sales-pro-assigned-by">
                       Attribué par <%= deal.assignment.assigned_by.name %> le <%= l(deal.assignment.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") %>
                     </small>
+                  <% end %>
+                  <% if (x = deal.exclusion) %>
+                    <small class="sales-pro-excluded">
+                      <i class="fa-solid fa-ban" aria-hidden="true"></i> Exclu<%= " par #{x.excluded_by.name}" if x.excluded_by %> le <%= l(x.updated_at.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") %>
+                    </small>
+                    <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id }, class: "button sales-pro-exclude",
+                          form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" } %>
+                  <% else %>
+                    <%= button_to "Exclure", exclude_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name },
+                          class: "button sales-pro-exclude", form: { class: "sales-pro-exclude-form" }, aria: { label: "Exclure #{deal.name}" },
+                          data: { turbo_confirm: "Exclure « #{deal.name} » ? Il ne comptera plus dans le TAKT de « Onboarding en cours »." } %>
                   <% end %>
                 </div>
               <% end %>

@@ -69,6 +69,8 @@ Rails.application.routes.draw do
   resource :pipeline_sales_pro, only: [ :show ], path: "suivi-onboarding/pipeline-sales-pro", controller: "pipeline_sales_pro" do
     post :refresh
     post :assign
+    post :exclude
+    post :reinstate
   end
   # Then each deal handed to an AM, through its onboarding.
   resource :onboarding_en_cours, only: [ :show ], path: "onboarding-en-cours", controller: "onboarding_en_cours" do

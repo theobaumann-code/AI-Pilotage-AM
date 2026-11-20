@@ -4,7 +4,7 @@
 #   AppSetting#onboarding_pending_conversion_rate, the deals at GO (clients who said yes), weighed by
 #   AppSetting#onboarding_go_conversion_rate, the
 #   deals signed since AppSetting#onboarding_signed_since, and the Inbound cards created by hand, less those whose
-#   onboarding is done here.
+#   onboarding is done here. The deals excluded in "Suivi de l'onboarding" (HubspotDealExclusion) don't count at all.
 # - Required pace: remaining / business days left until AppSetting#onboarding_deadline; the takt is its inverse, the
 #   business days available per onboarding.
 # - Actual pace: the onboardings done over the last WINDOW business days.
@@ -17,16 +17,19 @@ class OnboardingTakt
 
   attr_reader :setting, :today, :pending_count, :go_count, :remaining_signed, :remaining_inbound, :done_recently, :assigned_count, :done_count
 
-  # board: SalesProBoard read since setting.onboarding_signed_since; assignments: every HubspotDealAssignment.
-  def initialize(setting:, board:, assignments:, today: Time.find_zone("Europe/Paris").today)
+  # board: SalesProBoard read since setting.onboarding_signed_since; assignments: every HubspotDealAssignment;
+  # excluded_ids: the HubSpot ids of the excluded deals, left out of the board and of the assignments.
+  def initialize(setting:, board:, assignments:, excluded_ids: [], today: Time.find_zone("Europe/Paris").today)
     @setting = setting
     @today = today
+    excluded = excluded_ids.to_set
+    assignments = assignments.reject { |a| a.hubspot_deal_id && excluded.include?(a.hubspot_deal_id) }
     done = assignments.select { |a| a.onboarding_step == HubspotDealAssignment::DONE_STEP }
     done_ids = done.filter_map(&:hubspot_deal_id).to_set
     go = board.go_stage_ids.to_set
     signed = board.signed_stage_ids.to_set
     awaiting = board.pending_stage_ids.to_set
-    pending = board.deals.reject { |d| done_ids.include?(d.id) }
+    pending = board.deals.reject { |d| done_ids.include?(d.id) || excluded.include?(d.id) }
     @go_count = pending.count { |d| go.include?(d.stage_id) }
     @pending_count = pending.count { |d| awaiting.include?(d.stage_id) }
     @remaining_signed = pending.count { |d| signed.include?(d.stage_id) && (d.close_date.nil? || d.close_date >= setting.onboarding_signed_since) }
@@ -47,7 +50,7 @@ class OnboardingTakt
   end
 
   def pending_conversion_rate
-    setting.onboarding_pending_conversion_rate.to_i / 100.0
+    setting.onboarding_pending_conversion_rate.to_f / 100.0
   end
 
   # The clients still deciding who are expected to sign.

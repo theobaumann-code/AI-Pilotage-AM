@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_20_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -22,7 +22,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_170000) do
     t.date "onboarding_deadline", default: "2026-12-31", null: false
     t.integer "onboarding_delay_days", default: 10, null: false
     t.integer "onboarding_go_conversion_rate", default: 95, null: false
-    t.integer "onboarding_pending_conversion_rate", default: 50, null: false
+    t.decimal "onboarding_pending_conversion_rate", precision: 4, scale: 1, default: "48.6", null: false
     t.date "onboarding_signed_since", default: "2026-11-01", null: false
     t.date "pending_terminations_imported_through"
     t.datetime "pending_terminations_synced_at"
@@ -185,6 +185,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_170000) do
     t.index ["user_id"], name: "index_hubspot_deal_assignments_on_user_id"
   end
 
+  create_table "hubspot_deal_exclusions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "deal_name"
+    t.bigint "excluded_by_id"
+    t.string "hubspot_deal_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["excluded_by_id"], name: "index_hubspot_deal_exclusions_on_excluded_by_id"
+    t.index ["hubspot_deal_id"], name: "index_hubspot_deal_exclusions_on_hubspot_deal_id", unique: true
+  end
+
   create_table "new_contract_onboardings", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "step", null: false
@@ -322,6 +332,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_170000) do
   add_foreign_key "hubspot_deal_assignments", "users"
   add_foreign_key "hubspot_deal_assignments", "users", column: "assigned_by_id", on_delete: :nullify
   add_foreign_key "hubspot_deal_assignments", "users", column: "onboarding_by_id", on_delete: :nullify
+  add_foreign_key "hubspot_deal_exclusions", "users", column: "excluded_by_id", on_delete: :nullify
   add_foreign_key "new_contract_onboardings", "companies", on_delete: :cascade
   add_foreign_key "new_contract_onboardings", "users", on_delete: :nullify
   add_foreign_key "other_impacts", "companies"

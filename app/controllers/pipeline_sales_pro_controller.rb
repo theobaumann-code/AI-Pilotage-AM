@@ -7,7 +7,9 @@ class PipelineSalesProController < ApplicationController
     @period = params[:periode].present? ? params[:periode].to_i : SalesProBoard::DEFAULT_PERIOD
     @q = params[:q].to_s.strip
     @owners = Array(params[:sales]).map(&:to_s).compact_blank
-    @ams = Array(params[:am]).map(&:to_s).compact_blank
+    # By default, the deals with no AM yet and not excluded: those still to deal with.
+    @ams = params.key?(:am) ? Array(params[:am]).map(&:to_s).compact_blank : [ SalesProBoard::NO_AM ]
+    @exclusion = SalesProBoard::EXCLUSIONS.key?(params[:exclusion].to_s) ? params[:exclusion].to_s : SalesProBoard::DEFAULT_EXCLUSION
     unless HubspotClient.configured?
       @error = "Connexion à HubSpot non configurée : renseignez HUBSPOT_PRIVATE_APP_TOKEN."
       return
@@ -18,7 +20,7 @@ class PipelineSalesProController < ApplicationController
     # The stages picked; none picked yet: all of them.
     @stage_labels = params.key?(:etapes) ? Array(params[:etapes]).map(&:to_s).compact_blank : @board.stages.map(&:label)
     @stages = @board.stages.select { |s| @stage_labels.include?(s.label) }
-    @deals = @board.filter(q: @q, owners: @owners, ams: @ams)
+    @deals = @board.filter(q: @q, owners: @owners, ams: @ams, exclusion: @exclusion)
     @columns = @board.columns(@deals)
     @to_assign = @board.unassigned_won(@deals)
     @assignable = User.onboardable.order(:name)
@@ -58,6 +60,22 @@ class PipelineSalesProController < ApplicationController
     else
       respond_assign(false, assignment.errors.full_messages.to_sentence)
     end
+  end
+
+  # Sets a deal aside: it no longer counts in the TAKT of "Onboarding en cours". HubSpot is not modified.
+  def exclude
+    deal_id = params[:deal_id].to_s
+    return redirect_back_or_to(pipeline_sales_pro_path, alert: "Deal introuvable.") unless deal_id.match?(/\A\d+\z/)
+
+    exclusion = HubspotDealExclusion.find_or_initialize_by(hubspot_deal_id: deal_id)
+    exclusion.update!(deal_name: params[:deal_name].to_s.presence || exclusion.deal_name, excluded_by: current_user)
+    redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion.deal_name || "Le deal"} exclu du suivi de l'onboarding et du TAKT."
+  end
+
+  def reinstate
+    exclusion = HubspotDealExclusion.find_by(hubspot_deal_id: params[:deal_id].to_s)
+    exclusion&.destroy!
+    redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion&.deal_name || "Le deal"} réintégré au suivi de l'onboarding."
   end
 
   private

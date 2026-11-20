@@ -16,12 +16,12 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     Assignment.new(id, HubspotDealAssignment::DONE_STEP, Time.zone.parse("#{on} 10:00"), Time.zone.parse("2026-11-02 09:00"), "hubspot")
   end
 
-  def takt(assignments: [ done("go3", "2026-11-17"), done("old", "2026-11-09") ], pending_stage_ids: [], **settings)
+  def takt(assignments: [ done("go3", "2026-11-17"), done("old", "2026-11-09") ], pending_stage_ids: [], excluded_ids: [], **settings)
     board = Board.new([ Deal.new("go1", "go"), Deal.new("go2", "go"), Deal.new("go3", "go"),
                         Deal.new("s1", "won", Date.new(2026, 11, 10)), Deal.new("s2", "resil", nil),
                         Deal.new("s3", "won", Date.new(2026, 10, 20)), Deal.new("x", "attente") ],
                       [ "go" ], [ "won", "resil" ], pending_stage_ids)
-    OnboardingTakt.new(setting: setting(**settings), board: board, assignments: assignments, today: TODAY)
+    OnboardingTakt.new(setting: setting(**settings), board: board, assignments: assignments, excluded_ids: excluded_ids, today: TODAY)
   end
 
   test "counts the GO deals at their conversion rate, the signed and the Inbound cards left, less the done ones" do
@@ -40,11 +40,18 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     assert_in_delta 1.0 + 2 + 1, with_inbound.remaining, 1e-9
   end
 
+test "leaves the excluded deals out, on the board and among the assignments" do
+  t = takt(excluded_ids: [ "go1", "s1", "go3" ])
+  assert_equal [ 1, 1 ], [ t.go_count, t.remaining_signed ]
+  assert_equal [ 1, 1 ], [ t.assigned_count, t.done_count ], "the done card of an excluded deal no longer counts"
+  assert_in_delta 0.95 + 1, t.remaining, 1e-9
+end
+
 test "counts the deals awaiting the client's decision at their own conversion rate" do
   t = takt(pending_stage_ids: [ "attente" ])
   assert_equal 1, t.pending_count
-  assert_in_delta 0.5, t.remaining_pending, 1e-9, "1 deal at 50 %"
-  assert_in_delta 3.9 + 0.5, t.remaining, 1e-9
+  assert_in_delta 0.486, t.remaining_pending, 1e-9, "1 deal at 48,6 %"
+  assert_in_delta 3.9 + 0.486, t.remaining, 1e-9
   assert_in_delta 0.25, takt(pending_stage_ids: [ "attente" ], onboarding_pending_conversion_rate: 25).remaining_pending, 1e-9
 end
 

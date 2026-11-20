@@ -842,6 +842,9 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .onboarding-card-am{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
   background:var(--cream);color:var(--burgundy);font-size:12px;font-weight:700;}
 .onboarding-card-am i,.onboarding-card-sales i{font-size:11px;}
+/* An admin's pill holds the reassign select itself, styled as the pill's text. */
+.kanban-card .onboarding-card-am select{margin:0;padding:0 2px;border:0;background:transparent;color:inherit;font:inherit;
+  max-width:100%;cursor:pointer;}
 .onboarding-card-sales{color:var(--text-muted);}
 /* "Onboarding en cours", TAKT: the remaining onboardings, the pace they call for and the pace kept. Each figure is
    an information card like the summary metric cards; the first (what's left) gets the burgundy highlight. */

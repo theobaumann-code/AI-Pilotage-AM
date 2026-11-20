@@ -25,8 +25,10 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
                  css_select(".kanban-column-title span:first-child").map { |n| n.text.strip }
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
     assert_equal [ "Pharmacie Epsilon" ], column("Onboarding en cours")
-    assert_select ".onboarding-card-am", text: /Claire AM/
-    assert_select ".onboarding-card-am", text: /Paul AM/
+    # The AM shows once per card (the admin's pill is the reassign select) and the column alone gives the step.
+    assert_select ".kanban-card .onboarding-card-am", count: 2
+    assert_select ".onboarding-card-am select[aria-label='AM de Garage Beta'] option[selected]", text: "Claire AM"
+    assert_select ".kanban-card select[name=step]", count: 0
     assert_select ".onboarding-card-sales", text: /Sales : Marc Sales/
     assert_select ".onboarding-card-sales", text: /Sales : inconnu/
     assert_select "select[aria-label='AM de Pharmacie Epsilon'] option[selected]", text: "Paul AM"

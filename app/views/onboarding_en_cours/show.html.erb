@@ -144,8 +144,18 @@
           <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun deal</div>
           <% cards.each do |a| %>
             <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
-              <%# The AM onboarding the deal heads the card; the sales who signed it comes under its name. %>
-              <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
+              <%# The AM onboarding the deal heads the card, once: an admin reassigns it right there (the Sales PRO board shows
+                  the same AM). The sales who signed it comes under its name. %>
+              <% if @assignable %>
+                <%= form_with url: reassign_onboarding_en_cours_path, class: "onboarding-card-am sales-pro-assign" do %>
+                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                  <i class="fa-solid fa-user" aria-hidden="true"></i>
+                  <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
+                        title: "Changer d'AM", aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% else %>
+                <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
+              <% end %>
               <div class="onboarding-card-name">
                 <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
                 <% if a.inbound? %>
@@ -157,17 +167,6 @@
                 <% end %>
               </div>
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
-              <%# An admin hands the deal to another AM here; the Sales PRO board shows the same AM. %>
-              <% if @assignable %>
-                <%= form_with url: reassign_onboarding_en_cours_path, class: "sales-pro-assign" do %>
-                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
-                  <label>
-                    <span class="sales-pro-assign-label">Changer d'AM</span>
-                    <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
-                          aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
-                  </label>
-                <% end %>
-              <% end %>
               <%# The checks, all ticked before "Onboarding fait". %>
               <fieldset class="onboarding-checks">
                 <legend>Points de contrôle <span class="badge <%= a.checks_done? ? "ok" : "reader" %>"><%= a.checks_count %>/<%= HubspotDealAssignment::CHECKS.size %></span></legend>
@@ -192,11 +191,10 @@
                 <%= [ "Attribué le #{day.call(a.created_at)}",
                       (a.onboarding_by && "#{a.onboarding_step} : #{a.onboarding_by.name}, le #{day.call(a.onboarding_at)}") ].compact.join(" · ") %>
               </small>
+              <%# The column is the step: no select on the card. Dropping it on another column saves through this hidden form. %>
               <% if movable %>
-                <%= form_with url: step_onboarding_en_cours_path, data: { kanban_step_form: true } do %>
+                <%= form_with url: step_onboarding_en_cours_path, data: { kanban_step_form: true }, hidden: true do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
-                  <%= select_tag :step, options_for_select(HubspotDealAssignment::ONBOARDING_STEPS, step), id: nil,
-                        aria: { label: "Étape d'onboarding de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
                 <% end %>
               <% end %>
               <% if a.inbound? && @assignable %>

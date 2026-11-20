@@ -1,4 +1,7 @@
 source "https://rubygems.org"
+# Scalingo builds on its default Ruby when none is declared (3.4 since 2026-11-20, which drops csv): pin the one
+# from .ruby-version, as dev and CI use.
+ruby file: ".ruby-version"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.3", ">= 8.1.3.1"

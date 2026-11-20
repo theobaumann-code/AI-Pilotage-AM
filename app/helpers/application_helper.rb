@@ -16,9 +16,9 @@ module ApplicationHelper
   }.freeze
 
   SIGNATURE_STATUT_CLASS = {
-    "Signé" => "statut-signed",
-    "Signé Sales" => "statut-signed",
-    "Go Client" => "statut-newcontract",
+    "Signé" => "statut-signed-strong",
+    "Signé Sales" => "statut-signed-strong",
+    "Go Client" => "statut-go",
     "En cours" => "statut-inprogress",
     "Perdu" => "statut-lost",
     "Non démarré" => "statut-notstarted"

@@ -282,6 +282,9 @@ td.rowaction form{display:inline-flex;vertical-align:middle;}
 .churn-subi{background:var(--track-bg) !important;}
 .statut-select{font-weight:700;border-radius:var(--radius-sm);border:1px solid transparent;}
 .statut-select.statut-signed{background:var(--green-bg);color:var(--green);border-color:var(--green);}
+/* Upsells : « Go Client » en vert clair, « Signé » / « Signé Sales » en vert plus foncé. */
+.statut-select.statut-go{background:var(--green-bg);color:var(--green);border-color:var(--green);}
+.statut-select.statut-signed-strong{background:#167041;color:#fff;border-color:#167041;}
 .statut-select.statut-inprogress{background:var(--amber-bg);color:var(--amber);border-color:var(--amber);}
 .statut-select.statut-lost{background:var(--red-bg);color:var(--red);border-color:var(--red);}
 .statut-select.statut-notstarted{background:var(--track-bg);color:var(--text-muted);}

@@ -144,6 +144,35 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     SalesProBoard.define_singleton_method(:load, load) if load
   end
 
+  test "shows each HubSpot card's estimated ARR, read on HubSpot, and none without it" do
+    hubspot = Object.new
+    def hubspot.deal_arrs(ids)
+      raise "every HubSpot card asked at once" unless ids == %w[12 16]
+
+      { "12" => { "arr_total" => "12000", "arr_sante" => "8000", "arr_prevoyance" => "4000" }, "16" => { "arr_total" => nil } }
+    end
+    HubspotDealAssignment.create!(source: "inbound", deal_name: "Cabinet Inbound", user: @am, assigned_by: @admin)
+    configured = HubspotClient.method(:configured?)
+    load = SalesProBoard.method(:load)
+    HubspotClient.define_singleton_method(:configured?) { true }
+    HubspotClient.define_singleton_method(:new) { |**| hubspot }
+    SalesProBoard.define_singleton_method(:load) { |**| raise HubspotClient::Error, "board indisponible" }
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select ".kanban-card", text: /Garage Beta.*ARR estimé 12 000 € \(Santé 8 000 € · Prévoyance 4 000 €\)/m
+    assert_select ".kanban-card", text: /Pharmacie Epsilon.*ARR non estimé/m
+    assert_select ".kanban-card .sales-pro-arr", { count: 2 }, "an Inbound card has no HubSpot deal, hence no ARR"
+
+    def hubspot.deal_arrs(_ids) = raise(HubspotClient::Error, "HubSpot indisponible")
+    get onboarding_en_cours_path
+    assert_response :success
+    assert_select ".kanban-card .sales-pro-arr", count: 0
+  ensure
+    HubspotClient.define_singleton_method(:configured?, configured) if configured
+    HubspotClient.singleton_class.remove_method(:new) if HubspotClient.singleton_class.method_defined?(:new, false)
+    SalesProBoard.define_singleton_method(:load, load) if load
+  end
+
   test "an admin sets the onboarding delay, the deadline and the start of the count" do
     sign_in @am
     patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 3 }

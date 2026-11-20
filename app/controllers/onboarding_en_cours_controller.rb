@@ -27,6 +27,7 @@ class OnboardingEnCoursController < ApplicationController
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
     @assignable = User.onboardable.order(:name) if current_user.privileged?
     load_takt
+    load_arrs(shown)
     load_capacity
   end
 
@@ -111,6 +112,20 @@ class OnboardingEnCoursController < ApplicationController
     @takt = OnboardingTakt.new(setting: @setting, board: EmptyBoard.new, assignments: all, excluded_ids: excluded)
     @late_count = all.count { |a| @takt.late?(a) }
     @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
+  end
+
+  # { HubSpot deal id => DealArr } for the HubSpot cards shown, read on HubSpot like the Sales PRO board's and cached as
+  # long; nil without HubSpot, or when it can't be read - the cards then show no ARR.
+  def load_arrs(cards)
+    ids = cards.filter_map(&:hubspot_deal_id).uniq.sort
+    return if ids.empty? || !HubspotClient.configured?
+
+    raw = Rails.cache.fetch([ "hubspot-deal-arrs-v1", Digest::SHA256.hexdigest(ids.join(",")) ], expires_in: SalesProBoard::CACHE_TTL) do
+      HubspotClient.new.deal_arrs(ids)
+    end
+    @arrs = raw.transform_values { |properties| DealArr.from(properties) }
+  rescue HubspotClient::Error
+    @arrs = nil
   end
 
   # The people who take new accounts: the three AM roles, the KAMs and the team leads.

@@ -23,13 +23,10 @@ class SalesProBoard
   # The exclusion filter's values (HubspotDealExclusion): the deals left as they are by default.
   EXCLUSIONS = { "non_exclues" => "Non exclues", "exclues" => "Exclues", "toutes" => "Toutes" }.freeze
   DEFAULT_EXCLUSION = "non_exclues".freeze
-  # The estimated ARR (Analytics, on the HubSpot deal) under which a deal is excluded on its own, as if by hand: 4 800 €,
-  # or 3 000 € for an account with only one of the two risks (Santé only, or Prévoyance only). A deal not estimated is kept.
-  ARR_MIN = 4_800
-  ARR_MIN_SINGLE_RISK = 3_000
 
-  Deal = Struct.new(:id, :name, :amount, :stage_id, :close_date, :created_on, :owner, :url, :assignment, :exclusion,
-                    :arr_total, :arr_sante, :arr_prevoyance, keyword_init: true) do
+  # arr: its DealArr, the ARR estimated by Analytics, under whose threshold the deal is excluded on its own.
+  Deal = Struct.new(:id, :name, :amount, :stage_id, :close_date, :created_on, :owner, :url, :assignment, :exclusion, :arr,
+                    keyword_init: true) do
     def am
       assignment&.user
     end
@@ -53,23 +50,9 @@ class SalesProBoard
       arr_excluded? && !reinstated?
     end
 
-    def estimated?
-      !arr_total.nil?
-    end
-
-    # At most one of the two risks carries ARR.
-    def single_risk?
-      [ arr_sante, arr_prevoyance ].count { |a| a.to_f.positive? } <= 1
-    end
-
-    # The ARR threshold the deal is held to.
-    def arr_threshold
-      single_risk? ? ARR_MIN_SINGLE_RISK : ARR_MIN
-    end
-
     # Under its ARR threshold, whatever was decided by hand.
     def arr_excluded?
-      estimated? && arr_total < arr_threshold
+      arr.below_threshold?
     end
   end
 
@@ -133,7 +116,7 @@ class SalesProBoard
       Deal.new(id: d["id"], name: d["dealname"].presence || "Deal ##{d["id"]}", amount: d["amount"].presence&.to_f,
                stage_id: d["dealstage"].to_s, close_date: parse_day(d["closedate"]), created_on: parse_day(d["createdate"]),
                owner: owners[d["hubspot_owner_id"].to_s], assignment: assignments[d["id"]], exclusion: exclusions[d["id"]],
-               arr_total: euros(d["arr_total"]), arr_sante: euros(d["arr_sante"]), arr_prevoyance: euros(d["arr_prevoyance"]),
+               arr: DealArr.from(d),
                url: ("https://app.hubspot.com/contacts/#{portal}/record/0-3/#{d["id"]}" if portal))
     end
   end
@@ -198,13 +181,6 @@ class SalesProBoard
 
   def fold(text)
     self.class.fold(text)
-  end
-
-  # A HubSpot number property in euros; nil when empty or unreadable.
-  def euros(value)
-    Float(value.to_s) if value.present?
-  rescue ArgumentError
-    nil
   end
 
   def parse_day(value)

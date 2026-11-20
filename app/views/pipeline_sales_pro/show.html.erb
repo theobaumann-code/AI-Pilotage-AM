@@ -1,7 +1,6 @@
 <% content_for :title, "Pipeline Sales PRO - Pilotage NRR" %>
 <% keep_scroll_on_table_reloads %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : nil } %>
-<% euros = ->(a) { number_to_currency(a, unit: "€", format: "%n %u", delimiter: " ", precision: 0) } %>
 
 <h1 class="section-title">Suivi de l'onboarding</h1>
 <%= render "shared/onboarding_tabs" %>
@@ -95,16 +94,7 @@
                   <% end %>
                   <% date = stage.closed ? (deal.close_date && "Clôturé le #{day.call(deal.close_date)}") : (deal.created_on && "Créé le #{day.call(deal.created_on)}") %>
                   <% if date %><small><%= date %></small><% end %>
-                  <%# The ARR estimated by Analytics (the source of "KAM Éligible"), read on the HubSpot deal, split by risk. %>
-                  <% if deal.estimated? %>
-                    <% risks = { "Santé" => deal.arr_sante, "Prévoyance" => deal.arr_prevoyance }.select { |_, a| a.to_f.positive? } %>
-                    <% detail = risks.size == 1 ? "#{risks.keys.first} seule" : risks.map { |label, a| "#{label} #{euros.call(a)}" }.join(" · ") %>
-                    <small class="sales-pro-arr <%= "is-below" if deal.arr_excluded? %>">
-                      <i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR estimé <strong><%= euros.call(deal.arr_total) %></strong><%= " (#{detail})" if detail.present? %>
-                    </small>
-                  <% else %>
-                    <small class="sales-pro-arr is-unknown"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR non estimé</small>
-                  <% end %>
+                  <%= render "shared/deal_arr", arr: deal.arr %>
                   <%= form_with url: assign_pipeline_sales_pro_path, class: "sales-pro-assign", data: { action: "change->deal-assign#save" } do %>
                     <%= hidden_field_tag :deal_id, deal.id, id: nil %>
                     <%= hidden_field_tag :deal_name, deal.name, id: nil %>
@@ -128,15 +118,15 @@
                   <% if deal.excluded? %>
                     <small class="sales-pro-excluded">
                       <i class="fa-solid fa-ban" aria-hidden="true"></i>
-                      <% if deal.manually_excluded? %><%= by.call("Exclu") %><% else %>Exclu automatiquement : ARR estimé sous <%= euros.call(deal.arr_threshold) %><%= " (un seul risque)" if deal.single_risk? %><% end %>
+                      <% if deal.manually_excluded? %><%= by.call("Exclu") %><% else %>Exclu automatiquement : ARR estimé sous <%= whole_euros(deal.arr.threshold) %><%= " (un seul risque)" if deal.arr.single_risk? %><% end %>
                     </small>
                     <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name }, class: "button sales-pro-exclude",
                           form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" },
-                          data: ({ turbo_confirm: "Réintégrer « #{deal.name} » malgré son ARR estimé sous #{euros.call(deal.arr_threshold)} ? Il restera suivi même si l'estimation ne bouge pas." } if deal.auto_excluded?) %>
+                          data: ({ turbo_confirm: "Réintégrer « #{deal.name} » malgré son ARR estimé sous #{whole_euros(deal.arr.threshold)} ? Il restera suivi même si l'estimation ne bouge pas." } if deal.auto_excluded?) %>
                   <% else %>
                     <% if deal.reinstated? %>
                       <small class="sales-pro-reinstated">
-                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <%= by.call("Réintégré") %><%= " malgré un ARR estimé sous #{euros.call(deal.arr_threshold)}" if deal.arr_excluded? %>
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <%= by.call("Réintégré") %><%= " malgré un ARR estimé sous #{whole_euros(deal.arr.threshold)}" if deal.arr_excluded? %>
                       </small>
                     <% end %>
                     <%= button_to "Exclure", exclude_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name },

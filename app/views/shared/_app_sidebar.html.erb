@@ -23,7 +23,7 @@
       <% end %>
       <%# Temporary rubric, to be removed with BiPendingTermination. %>
       <%= link_to resiliations_en_attente_path, class: "app-nav-link #{'active' if current_page?(resiliations_en_attente_path)}", aria: { current: ("page" if current_page?(resiliations_en_attente_path)) } do %>
-        <i class="fa-regular fa-file-circle-xmark" aria-hidden="true"></i><span>Démarches de renouvellement</span>
+        <i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Démarches de renouvellement</span>
       <% end %>
       <%= link_to onboarding_en_cours_path, class: "app-nav-link #{'active' if current_page?(onboarding_en_cours_path)}", aria: { current: ("page" if current_page?(onboarding_en_cours_path)) } do %>
         <i class="fa-solid fa-person-walking-arrow-right" aria-hidden="true"></i><span>Onboarding en cours</span>
@@ -41,7 +41,7 @@
         <% if current_user.admin? %>
           <% onboarding_active = current_page?(arr_et_primes_path) || current_page?(pipeline_sales_pro_path) %>
           <%= link_to pipeline_sales_pro_path, class: "app-nav-link #{'active' if onboarding_active}", aria: { current: ("page" if onboarding_active) } do %>
-            <i class="fa-solid fa-euro-sign" aria-hidden="true"></i><span>Suivi de l'onboarding</span>
+            <i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Suivi de l'onboarding</span>
           <% end %>
         <% end %>
       <% end %>

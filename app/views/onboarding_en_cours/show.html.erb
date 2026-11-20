@@ -167,6 +167,7 @@
                 <% end %>
               </div>
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
+              <% if (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
               <%# The checks, all ticked before "Onboarding fait". %>
               <fieldset class="onboarding-checks">
                 <legend>Points de contrôle <span class="badge <%= a.checks_done? ? "ok" : "reader" %>"><%= a.checks_count %>/<%= HubspotDealAssignment::CHECKS.size %></span></legend>

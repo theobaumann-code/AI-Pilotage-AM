@@ -7,10 +7,8 @@ class HubspotClient
   class Error < StandardError; end
 
   BASE_URL = "https://api.hubapi.com".freeze
-  # arr_total, arr_sante, arr_prevoyance: the ARR estimated by Analytics (the source of "KAM Éligible") and written on
-  # each deal by its sync - in euros, the total being the sum of the two risks.
-  DEAL_PROPERTIES = %w[dealname amount dealstage closedate createdate hubspot_owner_id hs_lastmodifieddate
-                       arr_total arr_sante arr_prevoyance].freeze
+  # With the ARR estimated by Analytics (the source of "KAM Éligible") and written on each deal by its sync (DealArr).
+  DEAL_PROPERTIES = (%w[dealname amount dealstage closedate createdate hubspot_owner_id hs_lastmodifieddate] + DealArr::PROPERTIES).freeze
   # HubSpot's search API stops at 10 000 results per query; past that, paging is refused.
   SEARCH_LIMIT = 10_000
   PAGE_SIZE = 100
@@ -74,6 +72,15 @@ class HubspotClient
       break if after.blank? || after.to_i >= SEARCH_LIMIT
     end
     results.map { |r| { "id" => r["id"].to_s }.merge((r["properties"] || {}).slice(*DEAL_PROPERTIES)) }
+  end
+
+  # { deal id => { "arr_total" => …, "arr_sante" => …, "arr_prevoyance" => … } } for the deals asked, whatever their
+  # pipeline or stage, read by batches of PAGE_SIZE (DealArr.from reads each). A deal HubSpot no longer has is left out.
+  def deal_arrs(ids)
+    ids.uniq.each_slice(PAGE_SIZE).each_with_object({}) do |slice, found|
+      page = post("/crm/v3/objects/deals/batch/read", { properties: DealArr::PROPERTIES, inputs: slice.map { |id| { id: id } } })
+      Array(page["results"]).each { |r| found[r["id"].to_s] = (r["properties"] || {}).slice(*DealArr::PROPERTIES) }
+    end
   end
 
   # { owner id => "Prénom Nom" }. Empty when the private app may not read the owners (crm.objects.owners.read).

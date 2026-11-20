@@ -24,6 +24,11 @@ module ApplicationHelper
     "Non démarré" => "statut-notstarted"
   }.freeze
 
+  # Whole euros, French style: "4 800 €".
+  def whole_euros(amount)
+    number_to_currency(amount, unit: "€", format: "%n %u", delimiter: " ", precision: 0)
+  end
+
   # A signed amount as the plain number an admin would type back ("3000", "-3000", "-3000.5").
   def impact_amount_value(amount)
     amount.to_d == amount.to_d.to_i ? amount.to_d.to_i : amount.to_d.to_f

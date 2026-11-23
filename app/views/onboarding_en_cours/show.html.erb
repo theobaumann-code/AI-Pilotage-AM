@@ -32,8 +32,8 @@
       <small>
         <%= t.pending_count %> en attente de décision × <%= number_with_precision(@setting.onboarding_pending_conversion_rate, precision: 1, separator: ",", strip_insignificant_zeros: true) %> % = <%= count.call(t.remaining_pending) %>
         · <%= t.go_count %> GO × <%= @setting.onboarding_go_conversion_rate %> % = <%= count.call(t.remaining_go) %>
-        · <%= t.remaining_signed %> signé<%= "s" if t.remaining_signed > 1 %> depuis le <%= short.call(@setting.onboarding_signed_since) %>
-        · <%= t.remaining_inbound %> Inbound
+        · <%= t.remaining_signed %> signé<%= "s" if t.remaining_signed > 1 %> sans AM depuis le <%= short.call(@setting.onboarding_signed_since) %>
+        · <%= t.in_progress_count %> en cours avec un AM<% if t.remaining_inbound.positive? %> (dont <%= t.remaining_inbound %> Inbound)<% end %>
       </small>
     </div>
     <%# Where the cards should stand today if the campaign went at an even pace from its start to the deadline. %>
@@ -103,8 +103,9 @@
     <h2>Onboarding des deals signés</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open") %>
+        <%= preserved_query_fields("q", "origins", "origins_open", "roles", "roles_open", "ams", "ams_open") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
+        <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
         <% if @every_am %>
           <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
@@ -121,6 +122,7 @@
               <div class="modal-body">
                 <label>Entreprise <%= text_field_tag :deal_name, nil, required: true, id: nil, placeholder: "Nom de l'entreprise" %></label>
                 <label>Sales / source <%= text_field_tag :sales_name, nil, id: nil, placeholder: "Facultatif" %></label>
+                <label>ARR (€) <%= number_field_tag :arr, nil, min: 0, step: 1, id: nil, placeholder: "Facultatif" %></label>
                 <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
               </div>
               <div class="modal-footer">
@@ -167,7 +169,10 @@
                 <% end %>
               </div>
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
-              <% if (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
+              <%# An Inbound card shows the ARR typed at its creation; a HubSpot one the ARR estimated on HubSpot. %>
+              <% if a.inbound? %>
+                <% if a.arr %><small class="sales-pro-arr"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR <strong><%= whole_euros(a.arr) %></strong></small><% end %>
+              <% elsif (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
               <%# The checks, all ticked before "Onboarding fait". Saved in JSON (onboarding-checks controller): no reload, so
                   they can be ticked one after the other. %>
               <fieldset class="onboarding-checks" data-controller="onboarding-checks">

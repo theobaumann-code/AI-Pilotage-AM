@@ -8,6 +8,8 @@ class HubspotDealAssignment < ApplicationRecord
   CHECKS = { check_zendesk: "Attribution Zendesk", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
              check_emails: "Envoi des mails" }.freeze
   SOURCES = %w[hubspot inbound].freeze
+  # The origin filter of "Onboarding en cours": the HubSpot deals are the Outbound ones.
+  ORIGINS = %w[Inbound Outbound].freeze
 
   belongs_to :user
   belongs_to :assigned_by, class_name: "User", optional: true
@@ -18,6 +20,7 @@ class HubspotDealAssignment < ApplicationRecord
   validates :source, inclusion: { in: SOURCES }
   validates :hubspot_deal_id, presence: true, uniqueness: true, unless: :inbound?
   validates :deal_name, presence: true, if: :inbound?
+  validates :arr, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :onboarding_step, inclusion: { in: ONBOARDING_STEPS }
   validate :checks_done_when_onboarded
   # Only someone with a role takes an onboarding - checked when the deal changes hands, so a card already held by
@@ -26,6 +29,11 @@ class HubspotDealAssignment < ApplicationRecord
 
   def inbound?
     source == "inbound"
+  end
+
+  # "Inbound" or "Outbound" (a HubSpot deal), as the origin filter reads it.
+  def origin
+    inbound? ? "Inbound" : "Outbound"
   end
 
   def done?

@@ -1,10 +1,9 @@
 # "Onboarding en cours", TAKT: the pace the remaining onboardings call for, against the pace actually kept.
 #
-# - Remaining: the HubSpot deals awaiting the client's decision, weighed by
-#   AppSetting#onboarding_pending_conversion_rate, the deals at GO (clients who said yes), weighed by
-#   AppSetting#onboarding_go_conversion_rate, the
-#   deals signed since AppSetting#onboarding_signed_since, and the Inbound cards created by hand, less those whose
-#   onboarding is done here. The deals excluded in "Suivi de l'onboarding" (HubspotDealExclusion) don't count at all.
+# - Remaining: the onboardings in progress - every card handed to an AM (HubSpot or Inbound) not done yet, whatever
+#   its HubSpot stage or close date - and, among the HubSpot deals no AM has yet, those awaiting the client's decision,
+#   weighed by AppSetting#onboarding_pending_conversion_rate, those at GO (clients who said yes), weighed by
+#   AppSetting#onboarding_go_conversion_rate, and those signed since AppSetting#onboarding_signed_since. The deals excluded in "Suivi de l'onboarding" (HubspotDealExclusion) don't count at all.
 # - Required pace: remaining / business days left until AppSetting#onboarding_deadline; the takt is its inverse, the
 #   business days available per onboarding.
 # - Actual pace: the onboardings done over the last WINDOW business days.
@@ -15,7 +14,7 @@
 class OnboardingTakt
   WINDOW = 10
 
-  attr_reader :setting, :today, :pending_count, :go_count, :remaining_signed, :remaining_inbound, :done_recently, :assigned_count, :done_count
+  attr_reader :setting, :today, :pending_count, :go_count, :remaining_signed, :in_progress_count, :remaining_inbound, :done_recently, :assigned_count, :done_count
 
   # board: SalesProBoard read since setting.onboarding_signed_since; assignments: every HubspotDealAssignment;
   # excluded_ids: the HubSpot ids of the excluded deals, left out of the board and of the assignments.
@@ -25,15 +24,18 @@ class OnboardingTakt
     excluded = excluded_ids.to_set
     assignments = assignments.reject { |a| a.hubspot_deal_id && excluded.include?(a.hubspot_deal_id) }
     done = assignments.select { |a| a.onboarding_step == HubspotDealAssignment::DONE_STEP }
-    done_ids = done.filter_map(&:hubspot_deal_id).to_set
+    # A deal handed to an AM counts once, as their card - done, or in progress whatever its HubSpot stage or close date.
+    assigned_ids = assignments.filter_map(&:hubspot_deal_id).to_set
     go = board.go_stage_ids.to_set
     signed = board.signed_stage_ids.to_set
     awaiting = board.pending_stage_ids.to_set
-    pending = board.deals.reject { |d| done_ids.include?(d.id) || excluded.include?(d.id) }
+    pending = board.deals.reject { |d| assigned_ids.include?(d.id) || excluded.include?(d.id) }
     @go_count = pending.count { |d| go.include?(d.stage_id) }
     @pending_count = pending.count { |d| awaiting.include?(d.stage_id) }
     @remaining_signed = pending.count { |d| signed.include?(d.stage_id) && (d.close_date.nil? || d.close_date >= setting.onboarding_signed_since) }
-    @remaining_inbound = assignments.count { |a| a.source == "inbound" && a.onboarding_step != HubspotDealAssignment::DONE_STEP }
+    in_progress = assignments.reject { |a| a.onboarding_step == HubspotDealAssignment::DONE_STEP }
+    @in_progress_count = in_progress.size
+    @remaining_inbound = in_progress.count { |a| a.source == "inbound" }
     @assigned_count = assignments.size
     @done_count = done.size
     window_start = BusinessDays.subtract(today, WINDOW - 1)
@@ -59,7 +61,7 @@ class OnboardingTakt
   end
 
   def remaining
-    remaining_pending + remaining_go + remaining_signed + remaining_inbound
+    remaining_pending + remaining_go + remaining_signed + in_progress_count
   end
 
   # Every onboarding of the campaign: those done and those left.

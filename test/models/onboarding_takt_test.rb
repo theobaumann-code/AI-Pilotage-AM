@@ -40,6 +40,15 @@ class OnboardingTaktTest < ActiveSupport::TestCase
     assert_in_delta 1.0 + 2 + 1, with_inbound.remaining, 1e-9
   end
 
+  test "counts every card in progress with an AM once, whatever its HubSpot stage or close date" do
+    ongoing = ->(id) { Assignment.new(id, "Onboarding en cours", nil, Time.zone.parse("2026-11-16 09:00"), "hubspot") }
+    # go1 at GO and s1 signed: theirs now, they count whole and no longer among the deals without an AM; "gone" left the
+    # followed stages (or was signed before the start) yet is still to onboard.
+    t = takt(assignments: [ done("go3", "2026-11-17"), ongoing.call("go1"), ongoing.call("s1"), ongoing.call("gone") ])
+    assert_equal [ 1, 1, 3 ], [ t.go_count, t.remaining_signed, t.in_progress_count ]
+    assert_in_delta 0.95 + 1 + 3, t.remaining, 1e-9
+  end
+
 test "leaves the excluded deals out, on the board and among the assignments" do
   t = takt(excluded_ids: [ "go1", "s1", "go3" ])
   assert_equal [ 1, 1 ], [ t.go_count, t.remaining_signed ]

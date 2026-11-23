@@ -14,7 +14,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
   end
 
   def column(step)
-    css_select(".kanban-column[data-step='#{step}'] .kanban-card strong").map { |n| n.text.strip }
+    css_select(".kanban-column[data-step='#{step}'] .kanban-card .onboarding-card-name strong").map { |n| n.text.strip }
   end
 
   test "an admin sees every AM's deals by onboarding step, with their sales and AM" do
@@ -151,8 +151,9 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     SalesProBoard.define_singleton_method(:load) { |**| board }
     get onboarding_en_cours_path
     assert_select "#takt [role=alert]", count: 0
-    # 2 deals awaiting a decision at 48,6 % (0,972, rounded up to 1) and 1 GO at 95 % (0,95 rounded up): 1,922, read 2.
-    assert_select ".takt-figure", text: /Restant à onboarder\s*2\s*2 en attente de décision × 48,6 % = 1\s*· 1 GO × 95 % = 1/
+    # 2 deals awaiting a decision at 48,6 % (0,972, rounded up to 1), 1 GO at 95 % (0,95 rounded up) and the 2 cards in
+    # progress with an AM, though not on the board: 3,922, read 4.
+    assert_select ".takt-figure", text: /Restant à onboarder\s*4\s*2 en attente de décision × 48,6 % = 1\s*· 1 GO × 95 % = 1\s*· 0 signé sans AM depuis le [\d\/]+\s*· 2 en cours avec un AM/
     assert_select ".takt-figure", text: /Attribuées à date\s*2 \/ \d+\s/
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured
@@ -236,15 +237,27 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     post inbound_onboarding_en_cours_path, params: { deal_name: "  ", user_id: @am.id }
     assert_equal 0, HubspotDealAssignment.inbound.count
-    post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", sales_name: "Salon", user_id: @am.id }
+    post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", sales_name: "Salon", arr: "-5", user_id: @am.id }
+    assert_equal 0, HubspotDealAssignment.inbound.count, "a negative ARR is refused"
+    post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", sales_name: "Salon", arr: "7500", user_id: @am.id }
     card = HubspotDealAssignment.inbound.sole
-    assert_equal [ "Boulangerie Inbound", "Salon", @am, @admin, nil, "Onboarding à faire" ],
-                 [ card.deal_name, card.sales_name, card.user, card.assigned_by, card.hubspot_deal_id, card.onboarding_step ]
+    assert_equal [ "Boulangerie Inbound", "Salon", 7500, @am, @admin, nil, "Onboarding à faire" ],
+                 [ card.deal_name, card.sales_name, card.arr, card.user, card.assigned_by, card.hubspot_deal_id, card.onboarding_step ]
 
     get onboarding_en_cours_path
     assert_equal [ "Boulangerie Inbound", "Garage Beta" ], column("Onboarding à faire")
     assert_select ".kanban-card .badge", text: "Inbound"
     assert_select ".onboarding-card-sales", text: /Source : Salon/
+    assert_select ".kanban-card", text: /Boulangerie Inbound.*ARR 7 500 €/m
+    assert_select ".inbound-new-panel input[name=arr]"
+
+    get onboarding_en_cours_path(origins: [ "Inbound" ])
+    assert_equal [ [ "Boulangerie Inbound" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
+    get onboarding_en_cours_path(origins: [ "Outbound" ])
+    assert_equal [ [ "Garage Beta" ], [ "Pharmacie Epsilon" ] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
+    get onboarding_en_cours_path(origins: %w[Inbound Outbound])
+    assert_equal [ "Boulangerie Inbound", "Garage Beta" ], column("Onboarding à faire")
+    get onboarding_en_cours_path
     assert_select ".takt-figure", text: /1 Inbound/
 
     delete inbound_onboarding_en_cours_path, params: { assignment_id: @mine.id }

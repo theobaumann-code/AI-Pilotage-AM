@@ -18,10 +18,12 @@ class OnboardingEnCoursController < ApplicationController
     @am_options = assignments.map { |a| a.user.name }.uniq.sort_by { |n| fold(n) }
     @roles = @every_am ? Array(params[:roles]).map(&:to_s).compact_blank : []
     @ams = @every_am ? Array(params[:ams]).map(&:to_s).compact_blank : []
+    @origins = Array(params[:origins]).map(&:to_s) & HubspotDealAssignment::ORIGINS
     @q = params[:q].to_s.strip
     words = fold(@q).split
     shown = assignments.select do |a|
       (@roles.empty? || @roles.include?(a.user.team_label)) && (@ams.empty? || @ams.include?(a.user.name)) &&
+        (@origins.empty? || @origins.include?(a.origin)) &&
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name}").include?(w) })
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
@@ -31,7 +33,8 @@ class OnboardingEnCoursController < ApplicationController
     load_capacity
   end
 
-  # A card for an Inbound account (admins): its company, its source or sales, and its AM; then onboarded like the others.
+  # A card for an Inbound account (admins): its company, its source or sales, its ARR if known, and its AM; then onboarded
+  # like the others.
   def create_inbound
     return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
 
@@ -39,7 +42,8 @@ class OnboardingEnCoursController < ApplicationController
     return respond(false, "Choisissez l'AM de la carte.") unless user
 
     card = HubspotDealAssignment.new(source: "inbound", deal_name: params[:deal_name].to_s.strip.presence,
-                                     sales_name: params[:sales_name].to_s.strip.presence, user: user, assigned_by: current_user)
+                                     sales_name: params[:sales_name].to_s.strip.presence, arr: params[:arr].to_s.strip.presence,
+                                     user: user, assigned_by: current_user)
     if card.save
       respond(true, "Carte Inbound « #{card.deal_name} » créée pour #{user.name}.")
     else

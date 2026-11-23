@@ -32,6 +32,14 @@
           <% recruits.each do |h| %>
             <li>
               <span><strong><%= h.name %></strong> <span class="badge tl"><%= h.role %></span> <small>plafond <%= h.limit %></small></span>
+              <details class="projection-rename">
+                <summary class="button">Renommer</summary>
+                <%= form_with url: update_recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :patch,
+                      class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
+                  <%= text_field_tag :name, h.name, required: true, id: nil, "aria-label": "Nouveau nom de #{h.name}" %>
+                  <%= submit_tag "Enregistrer", class: "button primary" %>
+                <% end %>
+              </details>
               <%= button_to "Retirer", recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :delete, class: "button ghost-danger",
                     form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer #{h.name} ? Ses comptes reviennent à leur #{who} du BO." } } %>
             </li>

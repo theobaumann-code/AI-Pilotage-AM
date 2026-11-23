@@ -4,7 +4,7 @@
 class Projection::Recruit < ApplicationRecord
   AM_ROLES = { User::POSTE_AM_SMALL => :am_small, User::POSTE_AM_MID => :am_mid, User::POSTE_AM_SENIOR => :am_senior }.freeze
   ROLES = { **AM_ROLES, "KAM" => :kam, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
-  CSM_ROLES = { "CSM" => :csm, **AM_ROLES, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
+  CSM_ROLES = { "CSM" => :csm, User::POSTE_USER_CARE_EXPERT => :user_care_expert, **AM_ROLES, "TL AM" => :tl_am, "TL Customer Care" => :tl_csm, "Head of CSM" => :head_csm }.freeze
 
   has_many :moves, class_name: "Projection::Move", dependent: :delete_all
 

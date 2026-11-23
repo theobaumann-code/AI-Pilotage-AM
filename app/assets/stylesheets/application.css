@@ -766,6 +766,11 @@ tfoot .table-footer-row td{background:var(--cream-light);border-color:#ffe7bf;}
 .projection-team-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);}
 .projection-team-list li.is-departing{background:var(--red-bg);}
 .projection-recruit-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.projection-rename{margin-left:auto;}
+.projection-rename summary{list-style:none;cursor:pointer;}
+.projection-rename summary::-webkit-details-marker{display:none;}
+.projection-rename[open]{flex-basis:100%;order:3;}
+.projection-rename[open] summary{display:none;}
 .bulk-bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px;margin-bottom:10px;background:var(--cream-light);border:1px solid var(--border);border-radius:var(--radius-sm);}
 .bulk-scope{display:flex;align-items:center;gap:6px;font-size:13px;}
 .bulk-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}

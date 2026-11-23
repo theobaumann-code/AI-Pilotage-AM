@@ -40,6 +40,21 @@ class UserPosteTest < ActiveSupport::TestCase
     assert_equal 54, user(access: "Admin").account_limit, "an admin without a role has the default"
   end
 
+  test "a User Care Expert follows 40 accounts as CSM, none as AM, and is never anyone's AM" do
+    uce = user(role: "User Care Expert")
+    assert_equal [ :user_care_expert, true ], [ uce.role, uce.read_only? ], "a lecteur by default, like a CSM"
+    assert_equal 0, uce.account_limit
+    assert_equal 40, PortfolioSuivi.new("csm").account_limit(uce.role)
+    assert_equal 0, PortfolioSuivi.new("am").account_limit(uce.role)
+    assert_includes User::CSM_PORTFOLIO_ROLES, :user_care_expert
+    assert_not_includes User::PORTFOLIO_ROLES, :user_care_expert
+
+    uce.update!(access: "Utilisateur")
+    assert_not_includes User.assignable, uce, "even with user access, a User Care Expert is no one's AM"
+    assert_equal [ 40, "User Care Expert" ], [ Projection::Recruit.new(suivi: "csm", role: "User Care Expert").account_limit, Projection::Recruit::CSM_ROLES.key(:user_care_expert) ]
+    assert_not Projection::Recruit.new(suivi: "am", role: "User Care Expert", name: "X").valid?, "no User Care Expert recruit on the AM side"
+  end
+
   test "a lecteur may hold any role" do
     reader = user(role: "TL AM", access: "Lecteur")
     assert reader.read_only?

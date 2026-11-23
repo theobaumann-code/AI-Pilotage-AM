@@ -47,9 +47,14 @@ class User < ApplicationRecord
   POSTE_TL_CSM = "TL Customer Care".freeze
   POSTE_HEAD_CSM = "Head of CSM".freeze
   POSTE_CSM = "CSM".freeze
-  POSTES = [ *POSTES_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM ].freeze
+  # A CSM-only role, like the CSMs: follows accounts as CSM, never as AM.
+  POSTE_USER_CARE_EXPERT = "User Care Expert".freeze
+  # The roles that are never anyone's AM: kept out of the AM lists (see assignable).
+  POSTES_CSM_ONLY = [ POSTE_CSM, POSTE_USER_CARE_EXPERT ].freeze
+  POSTES = [ *POSTES_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM, POSTE_USER_CARE_EXPERT ].freeze
   ROLE_KEYS = { POSTE_AM_SMALL => :am_small, POSTE_AM_MID => :am_mid, POSTE_AM_SENIOR => :am_senior, POSTE_KAM => :kam,
-                POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm, POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm }.freeze
+                POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm, POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm,
+                POSTE_USER_CARE_EXPERT => :user_care_expert }.freeze
   AM_ROLES = %i[am_small am_mid am_senior].freeze
   NO_ROLE_LABEL = "Sans rôle".freeze
 
@@ -58,30 +63,32 @@ class User < ApplicationRecord
   ACCESS_READER = "Lecteur".freeze
   ACCESS_LEVELS = [ ACCESS_ADMIN, ACCESS_USER, ACCESS_READER ].freeze
   # The access pre-filled for a newcomer of that role - only a suggestion: an explicit access always wins.
-  DEFAULT_ACCESS_BY_ROLE = { POSTE_TL_AM => ACCESS_ADMIN, POSTE_HEAD_CSM => ACCESS_ADMIN, POSTE_CSM => ACCESS_READER }.freeze
+  DEFAULT_ACCESS_BY_ROLE = { POSTE_TL_AM => ACCESS_ADMIN, POSTE_HEAD_CSM => ACCESS_ADMIN, POSTE_CSM => ACCESS_READER,
+                             POSTE_USER_CARE_EXPERT => ACCESS_READER }.freeze
 
   # Maximum number of client accounts one person can carry, by role - an unlisted role (AM Small or Mid Market, no
   # role...) gets the default. Used by "Attribution portefeuille".
   DEFAULT_ACCOUNT_LIMIT = 54
-  ACCOUNT_LIMITS = { am_senior: 45, kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4 }.freeze
+  # A User Care Expert is not an AM: no AM account at all, so that one the BO names as AM shows up over their ceiling.
+  ACCOUNT_LIMITS = { am_senior: 45, kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4, user_care_expert: 0 }.freeze
 
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
   PORTFOLIO_ROLES = [ *AM_ROLES, :kam, :tl_am, :tl_csm, :head_csm ].freeze
   # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille"): the CSMs, and every AM and
   # manager, who also follows a few accounts as CSM by default. Never a KAM.
-  CSM_PORTFOLIO_ROLES = [ :csm, *AM_ROLES, :tl_am, :tl_csm, :head_csm ].freeze
+  CSM_PORTFOLIO_ROLES = [ :csm, :user_care_expert, *AM_ROLES, :tl_am, :tl_csm, :head_csm ].freeze
   # Ceiling of CSM accounts, by role - kept apart from ACCOUNT_LIMITS, the AM side. An AM or any other role gets the
   # default; a KAM none at all, so that a KAM the BO names as CSM shows up over their ceiling.
   CSM_DEFAULT_ACCOUNT_LIMIT = 20
-  CSM_ACCOUNT_LIMITS = { csm: 50, kam: 0, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
+  CSM_ACCOUNT_LIMITS = { csm: 50, user_care_expert: 40, kam: 0, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
 
   scope :active, -> { where(active: true) }
   # Admins and KAMs - the managers who can be named "référent" on an at-risk company.
   scope :managers, -> { where(admin: true).or(where(poste: POSTE_KAM)) }
   # Everyone who can own a portfolio or be picked in a table filter/select: active users minus "lecteurs", who only
-  # sign in to consult, and minus CSMs, who are never anyone's AM (they are matched to the BO by e-mail for the CSM
+  # sign in to consult, and minus CSMs and User Care Experts, who are never anyone's AM (they are matched to the BO by e-mail for the CSM
   # portfolios of "Attribution portefeuille") - both would just make those lists longer.
-  scope :assignable, -> { active.where(reader: false).where("users.poste IS NULL OR users.poste <> ?", POSTE_CSM) }
+  scope :assignable, -> { active.where(reader: false).where("users.poste IS NULL OR users.poste NOT IN (?)", POSTES_CSM_ONLY) }
   # Who can be handed an onboarding ("Onboarding en cours", "Pipeline Sales PRO"): the assignable people with a role -
   # someone without a role never takes one.
   scope :onboardable, -> { assignable.where.not(poste: nil) }

@@ -114,6 +114,32 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal "Bob", owner_of(@b1), "removing the recruit gives the account back to the BO's AM"
   end
 
+  test "a recruit can be renamed, keeping their role and accounts" do
+    post recruits_projection_portefeuille_path, params: { name: "Recrue AM 1", role: "AM Senior" }
+    recruit = Projection::Recruit.last
+    bulk("assign", keys: [ key(@b1) ], target: "recruit:#{recruit.id}")
+
+    patch update_recruit_projection_portefeuille_path(recruit_id: recruit.id), params: { name: "  Camille  " }
+    assert_redirected_to projection_portefeuille_path(anchor: "equipe")
+    assert_equal "Recrue AM 1 s'appelle désormais Camille.", flash[:notice]
+    assert_equal [ "Camille", "AM Senior" ], [ recruit.reload.name, recruit.role ]
+    assert_equal "Camille", owner_of(@b1)
+
+    patch update_recruit_projection_portefeuille_path(recruit_id: recruit.id), params: { name: " " }
+    assert flash[:alert].present?
+    assert_equal "Camille", recruit.reload.name, "a blank name is refused"
+  end
+
+  test "a recruit is renamed only within the projection it belongs to" do
+    recruit = Projection::Recruit.create!(name: "Recrue CSM 1", role: "CSM", suivi: "csm")
+    patch update_recruit_projection_portefeuille_path(recruit_id: recruit.id, suivi: "csm"), params: { name: "Dominique" }
+    assert_equal "Dominique", recruit.reload.name
+
+    patch update_recruit_projection_portefeuille_path(recruit_id: recruit.id), params: { name: "Autre" }
+    assert_response :not_found, "not from the AM projection"
+    assert_equal "Dominique", recruit.reload.name
+  end
+
   test "unassigned accounts can be given to a real AM in bulk from the Comptes sans AM table" do
     post bulk_projection_portefeuille_path, params: { bulk_action: "assign", table: "sans_am", all_filtered: "1", target: "user:#{@bob.id}" }
     assert_redirected_to projection_portefeuille_path(anchor: "sans_am")

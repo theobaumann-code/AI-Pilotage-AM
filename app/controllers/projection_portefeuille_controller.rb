@@ -68,6 +68,17 @@ class ProjectionPortefeuilleController < ApplicationController
     end
   end
 
+  # Renames a recruit - e.g. once the person is actually hired - keeping their role and accounts.
+  def update_recruit
+    recruit = Projection::Recruit.for_suivi(@suivi).find(params[:recruit_id])
+    previous = recruit.name
+    if recruit.update(name: params[:name])
+      redirect_to back_path("equipe"), notice: "#{previous} s'appelle désormais #{recruit.name}."
+    else
+      redirect_to back_path("equipe"), alert: recruit.errors.full_messages.to_sentence
+    end
+  end
+
   def destroy_recruit
     recruit = Projection::Recruit.for_suivi(@suivi).find(params[:recruit_id])
     recruit.destroy!

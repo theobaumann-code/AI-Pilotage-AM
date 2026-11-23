@@ -1,7 +1,7 @@
 # The ARR a HubSpot deal is expected to bring, as estimated by Analytics (the source of "KAM Éligible") and written on
 # the deal by its sync: arr_total, the sum of arr_sante (Santé) and arr_prevoyance (Prévoyance), in euros. Below its
 # threshold, a deal is left out of the onboarding follow-up on its own (SalesProBoard::Deal#auto_excluded?): 4 800 €, or
-# 3 000 € for an account with only one of the two risks. A deal not estimated is kept.
+# 3 000 € for an account with only one of the two risks. A deal not estimated, or already handed to an AM, is kept.
 class DealArr
   MIN = 4_800
   MIN_SINGLE_RISK = 3_000

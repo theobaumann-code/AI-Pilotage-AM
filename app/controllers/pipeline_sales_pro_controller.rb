@@ -63,10 +63,15 @@ class PipelineSalesProController < ApplicationController
     end
   end
 
-  # Sets a deal aside: it no longer counts in the TAKT of "Onboarding en cours". HubSpot is not modified.
+  # Sets a deal aside: it no longer counts in the TAKT of "Onboarding en cours". HubSpot is not modified. Refused once
+  # the deal is handed to an AM: its onboarding has started, take it back from the AM first.
   def exclude
     deal_id = params[:deal_id].to_s
     return redirect_back_or_to(pipeline_sales_pro_path, alert: "Deal introuvable.") unless deal_id.match?(/\A\d+\z/)
+    if (assignment = HubspotDealAssignment.includes(:user).find_by(hubspot_deal_id: deal_id))
+      return redirect_back_or_to(pipeline_sales_pro_path,
+                                 alert: "#{params[:deal_name].presence || "Le deal"} est attribué à #{assignment.user.name} : retirez-lui avant de l'exclure.")
+    end
 
     exclusion = decide(deal_id, reinstated: false)
     redirect_back_or_to pipeline_sales_pro_path, notice: "#{exclusion.deal_name || "Le deal"} exclu du suivi de l'onboarding et du TAKT."

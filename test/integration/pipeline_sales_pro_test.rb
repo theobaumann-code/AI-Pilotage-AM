@@ -153,6 +153,19 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_predicate exclusion.reload, :reinstated?, "admins only"
   end
 
+  test "can't exclude a deal already handed to an AM" do
+    sign_in @admin
+    HubspotDealAssignment.create!(hubspot_deal_id: "12", deal_name: "Garage Beta", user: @am, assigned_by: @admin)
+    get pipeline_sales_pro_path(am: [ "" ])
+    assert_select "button[aria-label='Exclure Garage Beta']", count: 0
+    assert_select "button[aria-label='Exclure Pharmacie Epsilon']", count: 1
+
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "12", deal_name: "Garage Beta" }
+    assert_redirected_to pipeline_sales_pro_path
+    assert_equal "Garage Beta est attribué à Claire AM : retirez-lui avant de l'exclure.", flash[:alert]
+    assert_not HubspotDealExclusion.exists?(hubspot_deal_id: "12")
+  end
+
   test "reads each deal's estimated ARR on HubSpot and excludes on its own those under their threshold" do
     @hubspot.define_singleton_method(:deals) do |_pipeline, closed_since:|
       [ { "id" => "21", "dealname" => "Mutuelle Seule", "dealstage" => "go", "arr_total" => "3500", "arr_sante" => "3500", "arr_prevoyance" => "0" },
@@ -189,6 +202,13 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_select ".sales-pro-excluded", text: /Exclu par Admin Hub le/
     post reinstate_pipeline_sales_pro_path, params: { deal_id: "abc" }
     assert_equal 1, HubspotDealExclusion.count
+
+    # Handed to an AM, a deal under its threshold is kept: its onboarding has started.
+    HubspotDealAssignment.create!(hubspot_deal_id: "23", deal_name: "Prévoyance Mini", user: @am, assigned_by: @admin)
+    get pipeline_sales_pro_path(exclusion: "exclues", am: [ "" ])
+    assert_equal [ "Petit Mixte" ], card_names
+    get pipeline_sales_pro_path(am: [ "Claire AM" ])
+    assert_equal [ "Prévoyance Mini" ], card_names
   end
 
   test "a non admin reads the board, with each deal's AM, but can neither assign, exclude nor re-read HubSpot" do

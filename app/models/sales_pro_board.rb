@@ -45,9 +45,10 @@ class SalesProBoard
       exclusion&.reinstated? || false
     end
 
-    # Under its ARR threshold and not reinstated by hand.
+    # Under its ARR threshold, not reinstated by hand, and not handed to an AM yet: once it is, its onboarding has
+    # started and it is kept whatever its estimate.
     def auto_excluded?
-      arr_excluded? && !reinstated?
+      arr_excluded? && !reinstated? && assignment.nil?
     end
 
     # Under its ARR threshold, whatever was decided by hand.

@@ -6,6 +6,9 @@ class SidecareMcpClient
   class Error < StandardError; end
   ORIGIN = "https://www.sidecare.com".freeze
   RESOURCE = "#{ORIGIN}/mcp".freeze
+  # /oauth/authorize sends a visitor without a BO session to the public site's sign-in, not the administrators'
+  # one: the administrator opens the BO first (it asks for the BO sign-in when needed), then authorizes.
+  BO_LOGIN_URL = "#{ORIGIN}/administration/dashboard".freeze
   STATUSES = %w[termination_initiated termination_waiting_for_signature termination_signed_in_analysis
     termination_signed_incomplete termination_signed_sent_to_insurer termination_canceled termination_sent_by_insuree
     terminated_by_insurer termination_in_preparation].freeze

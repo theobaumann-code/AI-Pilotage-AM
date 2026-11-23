@@ -51,6 +51,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_match "Envoyée par l&#39;assuré", @response.body, "BI status codes carry the BO's labels"
     assert_match "Aucune résiliation 2026 en cours", @response.body
     assert_select "button", text: "Connecter MCP SideCare"
+    assert_select "a[href='https://www.sidecare.com/administration/dashboard'][target=_blank]", text: "Se connecter au BO"
     assert_select "[data-controller='live-refresh']", count: 0
   end
 

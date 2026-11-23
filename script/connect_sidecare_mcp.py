@@ -69,7 +69,8 @@ def main():
         query = urllib.parse.urlencode({"client_id": client_id, "redirect_uri": callback, "response_type": "code",
                                        "scope": "mcp:read", "resource": RESOURCE, "state": state,
                                        "code_challenge": challenge, "code_challenge_method": "S256"})
-        print("Ouvrir avec le compte BO de l'administrateur et autoriser la lecture :", flush=True)
+        print("1. Se connecter d'abord au BO administrateur :", ORIGIN + "/administration/dashboard", flush=True)
+        print("2. Puis ouvrir dans le même navigateur et autoriser la lecture :", flush=True)
         print(ORIGIN + "/oauth/authorize?" + query, flush=True)
         deadline = time.monotonic() + 600
         while not result.get("received") and time.monotonic() < deadline:

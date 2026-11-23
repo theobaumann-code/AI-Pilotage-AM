@@ -32,6 +32,8 @@
   <% if current_user.admin? %>
     <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Synchronisation…" } %>
+    <%= link_to "Se connecter au BO", SidecareMcpClient::BO_LOGIN_URL, class: "button", target: "_blank", rel: "noopener",
+          title: "Ouvrir le BO administrateur et s'y connecter avant d'autoriser l'accès MCP" %>
     <%= button_to(@live.connected ? "Reconnecter SideCare" : "Connecter MCP SideCare", sidecare_mcp_connection_path,
           class: "button", form: { style: "display:inline;" }, data: { turbo: false }) %>
     <% if @live.connected %>

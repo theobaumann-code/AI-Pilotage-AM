@@ -420,7 +420,7 @@ body.signed-in{background:var(--canvas);font-size:15px;line-height:1.55;-webkit-
   justify-content:space-between;padding:30px 16px 20px;background:var(--surface);
   border-right:1px solid var(--border);z-index:30;
 }
-.app-sidebar-main{min-width:0;}
+.app-sidebar-main{min-width:0;min-height:0;overflow-y:auto;}
 .app-brand{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:4px 12px 34px;text-decoration:none;color:var(--text);}
 .app-brand:hover{text-decoration:none;}
 .app-brand img{width:142px;height:auto;}
@@ -435,6 +435,17 @@ body.signed-in{background:var(--canvas);font-size:15px;line-height:1.55;-webkit-
 .app-nav-link.active{background:var(--cream);color:var(--burgundy);font-weight:700;}
 .app-nav-link.active i{color:var(--primary-dark);}
 .app-nav-link.active::before{content:"";position:absolute;left:-16px;top:10px;bottom:10px;width:3px;background:var(--primary);border-radius:0 3px 3px 0;}
+/* Short laptop screens: tighten the sidebar so every rubric fits without scrolling. */
+@media(max-height:820px){
+  .app-sidebar{padding-top:18px;padding-bottom:14px;}
+  .app-brand{padding-bottom:14px;}
+  .app-nav-group{padding-top:6px;padding-bottom:4px;}
+  .app-nav-group-secondary{margin-top:10px;}
+  .app-navigation{gap:2px;}
+  .app-nav-link{min-height:34px;padding-top:6px;padding-bottom:6px;}
+  .app-nav-link.active::before{top:7px;bottom:7px;}
+  .app-sidebar-account{padding-top:10px;}
+}
 .app-sidebar-account{display:flex;align-items:center;gap:10px;padding:16px 8px 0;border-top:1px solid var(--border);min-width:0;}
 .app-user-avatar{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);color:var(--burgundy);font-family:var(--font-fraunces);font-size:19px;}
 .app-user-details{display:flex;flex-direction:column;min-width:0;line-height:1.3;}

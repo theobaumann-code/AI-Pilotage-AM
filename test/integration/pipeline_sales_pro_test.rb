@@ -191,7 +191,28 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_equal 1, HubspotDealExclusion.count
   end
 
-  test "refuses an unknown AM or deal, and keeps the page from non admins" do
+  test "a non admin reads the board, with each deal's AM, but can neither assign, exclude nor re-read HubSpot" do
+    sign_in @admin
+    post assign_pipeline_sales_pro_path, params: { deal_id: "12", deal_name: "Garage Beta", user_id: @am.id }, as: :json
+    assert_response :no_content
+
+    sign_in @am
+    get pipeline_sales_pro_path(am: [ "" ])
+    assert_response :success
+    assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
+    assert_select "form.sales-pro-assign", count: 0
+    assert_select "select[name=user_id]", count: 0
+    assert_select ".sales-pro-card", text: /Claire AM/
+    assert_select "button", { text: /Exclure|Réintégrer|Relire HubSpot/, count: 0 }
+    assert_match(/Consultation seule/, response.body)
+
+    post exclude_pipeline_sales_pro_path, params: { deal_id: "12", deal_name: "Garage Beta" }
+    assert_equal 0, HubspotDealExclusion.count
+    post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: "" }
+    assert_equal 1, HubspotDealAssignment.count
+  end
+
+  test "refuses an unknown AM or deal, and keeps the changes from non admins" do
     sign_in @admin
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: 0 }, as: :json
     assert_response :unprocessable_entity
@@ -207,8 +228,6 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     assert_match(/n'a pas de rôle/, assignment.errors.full_messages.to_sentence)
 
     sign_in @am
-    get pipeline_sales_pro_path
-    assert_response :redirect
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: @am.id }
     assert_equal 0, HubspotDealAssignment.count
   end

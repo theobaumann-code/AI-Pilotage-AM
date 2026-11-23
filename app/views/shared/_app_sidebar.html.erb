@@ -6,44 +6,27 @@
     <% end %>
 
     <nav class="app-navigation" aria-label="Navigation principale">
-      <div class="app-nav-group">Espace de travail</div>
+      <div class="app-nav-group">Renouvellement</div>
       <% unless current_user.read_only? %>
-        <%= link_to portfolio_path, class: "app-nav-link #{'active' if current_page?(portfolio_path)}", aria: { current: ("page" if current_page?(portfolio_path)) } do %>
-          <i class="fa-regular fa-folder-open" aria-hidden="true"></i><span>Mon portefeuille</span>
-        <% end %>
+        <%= app_nav_link "Mon portefeuille", portfolio_path, "fa-regular fa-folder-open" %>
       <% end %>
-      <%= link_to pilotage_path, class: "app-nav-link #{'active' if current_page?(pilotage_path)}", aria: { current: ("page" if current_page?(pilotage_path)) } do %>
-        <i class="fa-regular fa-chart-bar" aria-hidden="true"></i><span>Vue globale</span>
-      <% end %>
-      <%= link_to historique_path, class: "app-nav-link #{'active' if current_page?(historique_path)}", aria: { current: ("page" if current_page?(historique_path)) } do %>
-        <i class="fa-regular fa-clock" aria-hidden="true"></i><span>Historique</span>
-      <% end %>
-      <%= link_to autres_statistiques_path, class: "app-nav-link #{'active' if current_page?(autres_statistiques_path)}", aria: { current: ("page" if current_page?(autres_statistiques_path)) } do %>
-        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Autres statistiques</span>
-      <% end %>
+      <%= app_nav_link "Vue globale", pilotage_path, "fa-regular fa-chart-bar" %>
       <%# Temporary rubric, to be removed with BiPendingTermination. %>
-      <%= link_to resiliations_en_attente_path, class: "app-nav-link #{'active' if current_page?(resiliations_en_attente_path)}", aria: { current: ("page" if current_page?(resiliations_en_attente_path)) } do %>
-        <i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Démarches de renouvellement</span>
-      <% end %>
-      <%= link_to onboarding_en_cours_path, class: "app-nav-link #{'active' if current_page?(onboarding_en_cours_path)}", aria: { current: ("page" if current_page?(onboarding_en_cours_path)) } do %>
-        <i class="fa-solid fa-person-walking-arrow-right" aria-hidden="true"></i><span>Onboarding en cours</span>
-      <% end %>
+      <%= app_nav_link "Démarches de renouvellement", resiliations_en_attente_path, "fa-solid fa-file-signature" %>
+      <%= app_nav_link "Autres statistiques", autres_statistiques_path, "fa-solid fa-chart-pie" %>
+      <%= app_nav_link "Historique", historique_path, "fa-regular fa-clock" %>
+
+      <div class="app-nav-group app-nav-group-secondary">Onboarding</div>
+      <%= app_nav_link "Onboarding en cours", onboarding_en_cours_path, "fa-solid fa-person-walking-arrow-right" %>
+      <%# Open to everyone, read-only: only administrators assign, exclude, reinstate or re-read the sources there. %>
+      <%= app_nav_link "Suivi de l'onboarding", pipeline_sales_pro_path, "fa-solid fa-list-check",
+            active_paths: [ pipeline_sales_pro_path, arr_et_primes_path ] %>
+
       <% if current_user.privileged? %>
         <div class="app-nav-group app-nav-group-secondary">Administration</div>
-        <%= link_to gestion_droits_path, class: "app-nav-link #{'active' if current_page?(gestion_droits_path)}", aria: { current: ("page" if current_page?(gestion_droits_path)) } do %>
-          <i class="fa-regular fa-address-card" aria-hidden="true"></i><span>Gestion des droits</span>
-        <% end %>
-        <% attribution_active = current_page?(attribution_portefeuille_path) || current_page?(projection_portefeuille_path) %>
-        <%= link_to attribution_portefeuille_path, class: "app-nav-link #{'active' if attribution_active}", aria: { current: ("page" if attribution_active) } do %>
-          <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>Attribution portefeuille</span>
-        <% end %>
-        <%# Administrators only. %>
-        <% if current_user.admin? %>
-          <% onboarding_active = current_page?(arr_et_primes_path) || current_page?(pipeline_sales_pro_path) %>
-          <%= link_to pipeline_sales_pro_path, class: "app-nav-link #{'active' if onboarding_active}", aria: { current: ("page" if onboarding_active) } do %>
-            <i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Suivi de l'onboarding</span>
-          <% end %>
-        <% end %>
+        <%= app_nav_link "Attribution de portefeuille", attribution_portefeuille_path, "fa-solid fa-scale-balanced",
+              active_paths: [ attribution_portefeuille_path, projection_portefeuille_path ] %>
+        <%= app_nav_link "Gestion des droits", gestion_droits_path, "fa-regular fa-address-card" %>
       <% end %>
     </nav>
   </div>

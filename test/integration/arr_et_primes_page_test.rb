@@ -149,19 +149,20 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
                  rows.drop(1).map { |r| r.values_at(0, 1, 2, 7) }
   end
 
-  test "the page, its export and re-reading Analytics are for administrators only, not a KAM without admin access" do
+  test "everyone reads the page and its export, but only administrators re-read Analytics" do
     kam = User.create!(email: "kam-arr@sidecare.com", name: "Kam Arr", role: "KAM", active: true)
     [ @am, kam ].each do |user|
       sign_in user
       get arr_et_primes_path(annee: 2026)
-      assert_redirected_to root_path
+      assert_response :success
+      assert_select "button", { text: /Relire Analytics/, count: 0 }
       get export_arr_et_primes_path(annee: 2026)
-      assert_redirected_to root_path
+      assert_response :success
       post refresh_arr_et_primes_path(annee: 2026)
       assert_not @analytics.forced
 
       get pilotage_path
-      assert_select "a.app-nav-link", { text: /Suivi de l'onboarding/, count: 0 }, "#{user.name} has no link to it"
+      assert_select "a.app-nav-link", { text: /Suivi de l'onboarding/, count: 1 }, "#{user.name} has a link to it"
     end
 
     sign_in @admin

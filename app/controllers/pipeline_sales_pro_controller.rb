@@ -1,7 +1,8 @@
 # "Suivi de l'onboarding > Pipeline Sales PRO" (SalesProBoard): HubSpot's Sales PRO deals by stage, to follow the Go
-# clients and the signatures, and hand each signed deal to an AM. Same access as the "Détail par deal" tab.
+# clients and the signatures, and hand each signed deal to an AM. Everyone reads it; only administrators assign,
+# exclude, reinstate or re-read HubSpot.
 class PipelineSalesProController < ApplicationController
-  before_action :require_admin!
+  before_action :require_admin!, except: :show
 
   def show
     @period = params[:periode].present? ? params[:periode].to_i : SalesProBoard::DEFAULT_PERIOD

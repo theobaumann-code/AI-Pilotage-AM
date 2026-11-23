@@ -24,6 +24,14 @@ module ApplicationHelper
     "Non démarré" => "statut-notstarted"
   }.freeze
 
+  # A link of the sidebar, marked as the current page when one of `active_paths` is shown (by default, its own).
+  def app_nav_link(label, path, icon, active_paths: [ path ])
+    active = active_paths.any? { |p| current_page?(p) }
+    link_to path, class: "app-nav-link #{"active" if active}", aria: { current: ("page" if active) } do
+      tag.i(class: icon, aria: { hidden: true }) + tag.span(label)
+    end
+  end
+
   # Whole euros, French style: "4 800 €".
   def whole_euros(amount)
     number_to_currency(amount, unit: "€", format: "%n %u", delimiter: " ", precision: 0)

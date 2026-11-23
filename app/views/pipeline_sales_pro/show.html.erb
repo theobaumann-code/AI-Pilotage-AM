@@ -9,9 +9,13 @@
   relus toutes les 5 minutes au plus<%
   if @board&.read_at %> - lecture du <%= l(@board.read_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y à %Hh%M") %><% end %>.
   Les étapes clôturées dans HubSpot ne montrent que les deals clôturés sur la période choisie.
-  Une fois le deal signé (<%= SalesProBoard::STAGES.select { |s| s[:signed] }.map { |s| "« #{s[:label]} »" }.to_sentence %>), attribuez-le à un AM :
+  Une fois le deal signé (<%= SalesProBoard::STAGES.select { |s| s[:signed] }.map { |s| "« #{s[:label]} »" }.to_sentence %>),
+  <%= current_user.privileged? ? "attribuez-le" : "un administrateur l'attribue" %> à un AM :
   l'attribution est enregistrée dans Pilotage AM, HubSpot n'est pas modifié.
 </p>
+<% unless current_user.privileged? %>
+  <p class="section-sub"><i class="fa-solid fa-eye" aria-hidden="true"></i> Consultation seule : attributions et exclusions sont gérées par les administrateurs.</p>
+<% end %>
 <% if @board && (missing = @board.missing_stages).any? %>
   <p class="section-sub" role="alert" style="color:var(--red);">
     Étape<%= "s" if missing.size > 1 %> introuvable<%= "s" if missing.size > 1 %> dans HubSpot : <%= missing.map { |s| "« #{s} »" }.to_sentence %>.
@@ -54,9 +58,11 @@
         <%= select_tag :exclusion, options_for_select(SalesProBoard::EXCLUSIONS.invert, @exclusion), onchange: "this.form.requestSubmit()" %>
       </label>
     <% end %>
-    <%= button_to refresh_pipeline_sales_pro_path(request.query_parameters), class: "button filter-panel-action",
-          form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
-      <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Relire HubSpot
+    <% if current_user.privileged? %>
+      <%= button_to refresh_pipeline_sales_pro_path(request.query_parameters), class: "button filter-panel-action",
+            form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
+        <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Relire HubSpot
+      <% end %>
     <% end %>
   </div>
 
@@ -95,6 +101,14 @@
                   <% date = stage.closed ? (deal.close_date && "Clôturé le #{day.call(deal.close_date)}") : (deal.created_on && "Créé le #{day.call(deal.created_on)}") %>
                   <% if date %><small><%= date %></small><% end %>
                   <%= render "shared/deal_arr", arr: deal.arr %>
+                  <% if !current_user.privileged? %>
+                    <div class="sales-pro-assign">
+                      <label>
+                        <span class="sales-pro-assign-label"><i class="fa-solid fa-user" aria-hidden="true"></i> AM</span>
+                        <span><%= deal.am&.name || "À attribuer" %></span>
+                      </label>
+                    </div>
+                  <% else %>
                   <%= form_with url: assign_pipeline_sales_pro_path, class: "sales-pro-assign", data: { action: "change->deal-assign#save" } do %>
                     <%= hidden_field_tag :deal_id, deal.id, id: nil %>
                     <%= hidden_field_tag :deal_name, deal.name, id: nil %>
@@ -106,6 +120,7 @@
                             include_blank: "À attribuer", id: nil, aria: { label: "AM de #{deal.name}" } %>
                     </label>
                     <noscript><%= submit_tag "Enregistrer", class: "button" %></noscript>
+                  <% end %>
                   <% end %>
                   <% if deal.assignment&.assigned_by %>
                     <small class="sales-pro-assigned-by">
@@ -120,18 +135,22 @@
                       <i class="fa-solid fa-ban" aria-hidden="true"></i>
                       <% if deal.manually_excluded? %><%= by.call("Exclu") %><% else %>Exclu automatiquement : ARR estimé sous <%= whole_euros(deal.arr.threshold) %><%= " (un seul risque)" if deal.arr.single_risk? %><% end %>
                     </small>
-                    <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name }, class: "button sales-pro-exclude",
-                          form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" },
-                          data: ({ turbo_confirm: "Réintégrer « #{deal.name} » malgré son ARR estimé sous #{whole_euros(deal.arr.threshold)} ? Il restera suivi même si l'estimation ne bouge pas." } if deal.auto_excluded?) %>
+                    <% if current_user.privileged? %>
+                      <%= button_to "Réintégrer", reinstate_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name }, class: "button sales-pro-exclude",
+                            form: { class: "sales-pro-exclude-form" }, aria: { label: "Réintégrer #{deal.name}" },
+                            data: ({ turbo_confirm: "Réintégrer « #{deal.name} » malgré son ARR estimé sous #{whole_euros(deal.arr.threshold)} ? Il restera suivi même si l'estimation ne bouge pas." } if deal.auto_excluded?) %>
+                    <% end %>
                   <% else %>
                     <% if deal.reinstated? %>
                       <small class="sales-pro-reinstated">
                         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <%= by.call("Réintégré") %><%= " malgré un ARR estimé sous #{whole_euros(deal.arr.threshold)}" if deal.arr_excluded? %>
                       </small>
                     <% end %>
-                    <%= button_to "Exclure", exclude_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name },
-                          class: "button sales-pro-exclude", form: { class: "sales-pro-exclude-form" }, aria: { label: "Exclure #{deal.name}" },
-                          data: { turbo_confirm: "Exclure « #{deal.name} » ? Il ne comptera plus dans le TAKT de « Onboarding en cours »." } %>
+                    <% if current_user.privileged? %>
+                      <%= button_to "Exclure", exclude_pipeline_sales_pro_path, params: { deal_id: deal.id, deal_name: deal.name },
+                            class: "button sales-pro-exclude", form: { class: "sales-pro-exclude-form" }, aria: { label: "Exclure #{deal.name}" },
+                            data: { turbo_confirm: "Exclure « #{deal.name} » ? Il ne comptera plus dans le TAKT de « Onboarding en cours »." } %>
+                    <% end %>
                   <% end %>
                 </div>
               <% end %>

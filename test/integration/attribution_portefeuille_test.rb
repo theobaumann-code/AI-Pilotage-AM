@@ -50,13 +50,13 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
       sign_out :user
       sign_in user
       get pilotage_path
-      assert_match "Attribution portefeuille", @response.body
+      assert_match "Attribution de portefeuille", @response.body
     end
 
     sign_out :user
     sign_in @am
     get pilotage_path
-    assert_no_match "Attribution portefeuille", @response.body
+    assert_no_match "Attribution de portefeuille", @response.body
   end
 
   test "accounts are clients not fully churned; ARR is that of the produits still alive" do

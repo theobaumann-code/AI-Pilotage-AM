@@ -63,6 +63,12 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_select "#repartition details.repartition-comptes summary", text: "Voir les 2 comptes"
     assert_select "#repartition a[href=?][target=_blank]", "https://www.sidecare.com/administration/company_sets/#{@a2.bi_id}", text: @a2.name
     assert_select "#repartition .badge", text: "Vient de Alice"
+    assert_select "#repartition .repartition-comptes-list th", text: "CSM projeté"
+    assert_select "#repartition .repartition-comptes-list td", text: "Sans CSM", count: 3
+
+    @b1.update!(csm_email: "carla@sidecare.com")
+    get projection_portefeuille_path
+    assert_select "#repartition .repartition-comptes-list td", text: "carla@sidecare.com"
 
     user_pro = account(kind: "user_pro", am_email: "alice@sidecare.com")
     assert_equal "https://www.sidecare.com/administration/user_pros/#{user_pro.bi_id}", user_pro.bo_url

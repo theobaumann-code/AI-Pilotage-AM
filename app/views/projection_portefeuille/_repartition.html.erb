@@ -37,7 +37,7 @@
                 <details class="repartition-comptes">
                   <summary>Voir les <%= pluralize(r[:entries].size, "compte") %></summary>
                   <table class="repartition-comptes-list">
-                    <thead><tr><th>Compte</th><th class="numeric">ARR (€)</th><th>Dans le BO</th></tr></thead>
+                    <thead><tr><th>Compte</th><th class="numeric">ARR (€)</th><th>Dans le BO</th><th><%= other_who %> projeté</th></tr></thead>
                     <tbody>
                       <% r[:entries].each do |e| %>
                         <tr>
@@ -54,6 +54,7 @@
                               <span class="muted-count">Inchangé</span>
                             <% end %>
                           </td>
+                          <%= render "autre_cell", entry: e %>
                         </tr>
                       <% end %>
                     </tbody>

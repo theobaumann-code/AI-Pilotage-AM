@@ -919,3 +919,12 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .inbound-new-panel .modal-body label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--ink-soft);}
 .inbound-new-panel .modal-body input,.inbound-new-panel .modal-body select{width:100%;}
 @media (max-width:640px){.inbound-new{flex:1 1 100%;}.inbound-new > summary{width:100%;}.inbound-new-panel{position:static;width:100%;margin-top:8px;}}
+.repartition-comptes{margin-top:6px;font-size:12px;}
+.repartition-comptes summary{cursor:pointer;color:var(--primary);font-weight:600;width:max-content;}
+.repartition-comptes summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+.repartition-comptes-list{margin-top:6px;border-collapse:collapse;min-width:420px;}
+.repartition-comptes-list th,.repartition-comptes-list td{padding:4px 8px;border-bottom:1px solid var(--border);text-align:left;font-weight:400;}
+.repartition-comptes-list th{font-size:11px;color:var(--text-muted);}
+.repartition-comptes-list td.numeric,.repartition-comptes-list th.numeric{text-align:right;white-space:nowrap;}
+.repartition-comptes-list a{font-weight:600;}
+.repartition-comptes-list small{display:block;color:var(--text-muted);}

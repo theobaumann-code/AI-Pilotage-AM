@@ -33,6 +33,33 @@
               <% if h.departing %><span class="badge ko" style="margin-left:6px;">Sortant</span><% end %>
               <% if h.recruit? %><span class="badge tl" style="margin-left:6px;">Recrue</span><% end %>
               <% if h.team? %><span class="badge kam" style="margin-left:6px;">Équipe</span><% end %>
+              <% if r[:entries].any? %>
+                <details class="repartition-comptes">
+                  <summary>Voir les <%= pluralize(r[:entries].size, "compte") %></summary>
+                  <table class="repartition-comptes-list">
+                    <thead><tr><th>Compte</th><th class="numeric">ARR (€)</th><th>Dans le BO</th></tr></thead>
+                    <tbody>
+                      <% r[:entries].each do |e| %>
+                        <tr>
+                          <td>
+                            <%= link_to e.account.name, e.account.bo_url, target: "_blank", rel: "noopener noreferrer",
+                                  title: "Ouvrir #{e.account.name} dans le BO" %>
+                            <small><%= e.account.kind_label %></small>
+                          </td>
+                          <td class="numeric"><%= eur.call(e.account.arr.to_f) %></td>
+                          <td>
+                            <% if e.moved? %>
+                              <span class="badge ok"><%= e.bo_key == PortfolioProjection::NONE ? "Nouveau" : "Vient de #{@projection.label(e.bo_key)}" %></span>
+                            <% else %>
+                              <span class="muted-count">Inchangé</span>
+                            <% end %>
+                          </td>
+                        </tr>
+                      <% end %>
+                    </tbody>
+                  </table>
+                </details>
+              <% end %>
             </td>
             <td><span class="badge <%= h.user ? role_badge_class(h.user) : "reader" %>"><%= h.role %></span></td>
             <td class="numeric"><%= r[:real_comptes] %></td>

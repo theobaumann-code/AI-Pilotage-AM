@@ -74,6 +74,13 @@ class BiAccount < ApplicationRecord
     KINDS.fetch(kind, kind)
   end
 
+  BO_BASE = "https://www.sidecare.com/administration".freeze
+
+  # The account's page in the BO: bi_id is the company set's id, or the user pro's.
+  def bo_url
+    "#{BO_BASE}/#{set? ? 'company_sets' : 'user_pros'}/#{bi_id}"
+  end
+
   def set?
     kind == "set"
   end

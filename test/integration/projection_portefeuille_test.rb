@@ -56,6 +56,18 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal "Sans AM", owner_of(@free)
   end
 
+  test "each holder's projected accounts drop down in the Répartition projetée, linked to the BO" do
+    bulk("assign", keys: [ key(@a2) ], target: "user:#{@bob.id}")
+    r = rows
+    assert_equal [ @b1.id, @a2.id ], r["Bob"][:entries].map { |e| e.account.id }, "biggest ARR first"
+    assert_select "#repartition details.repartition-comptes summary", text: "Voir les 2 comptes"
+    assert_select "#repartition a[href=?][target=_blank]", "https://www.sidecare.com/administration/company_sets/#{@a2.bi_id}", text: @a2.name
+    assert_select "#repartition .badge", text: "Vient de Alice"
+
+    user_pro = account(kind: "user_pro", am_email: "alice@sidecare.com")
+    assert_equal "https://www.sidecare.com/administration/user_pros/#{user_pro.bi_id}", user_pro.bo_url
+  end
+
   test "bulk-assign checked accounts, and back to the BO" do
     bulk("assign", keys: [ key(@a1), key(@a2) ], target: "user:#{@bob.id}")
     assert_redirected_to projection_portefeuille_path(anchor: "comptes")

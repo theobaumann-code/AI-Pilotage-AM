@@ -124,7 +124,9 @@ class PortfolioProjection
         upsell: projected_accounts.sum { |e| e.account.upsell_amount }, limit: h.projected_limit,
         remaining: h.projected_limit && h.projected_limit - comptes, over: !h.projected_limit.nil? && comptes > h.projected_limit,
         # BO baseline: a recruit has no capacity yet, a leaving AM still has theirs.
-        real_remaining: h.limit && (h.recruit? ? 0 : h.limit) - real_accounts.size }
+        real_remaining: h.limit && (h.recruit? ? 0 : h.limit) - real_accounts.size,
+        # The projected accounts themselves, biggest first, for the holder's drop-down list.
+        entries: projected_accounts.sort_by { |e| [ -e.account.arr.to_f, e.account.name.to_s ] } }
     end
   end
 

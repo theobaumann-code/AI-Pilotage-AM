@@ -247,7 +247,7 @@ GEM
     raabro (1.5.0)
     racc (1.8.1)
     rack (3.2.8)
-    rack-protection (4.2.1)
+    rack-protection (4.2.2)
       base64 (>= 0.1.0)
       logger (>= 1.6.0)
       rack (>= 3.0.0, < 4)
@@ -434,7 +434,7 @@ DEPENDENCIES
   web-console
 
 RUBY VERSION
-   ruby 3.3.12p206
+   ruby 3.3.14p208
 
 BUNDLED WITH
    2.5.22

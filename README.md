@@ -1,6 +1,6 @@
 # Pilotage NRR - SideCare
 
-Application Rails 8.1 / Ruby 3.3.12 / PostgreSQL.
+Application Rails 8.1 / Ruby 3.3.14 / PostgreSQL.
 
 ## Résiliations en attente - vision en direct
 

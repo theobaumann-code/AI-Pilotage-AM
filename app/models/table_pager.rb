@@ -7,6 +7,8 @@ class TablePager
   DEFAULT_PAGE_SIZE = 10
 
   attr_reader :prefix, :page, :page_size, :sort_field, :sort_dir, :total_count, :total_pages
+  # Every record handed in, sorted but not sliced into pages - what an export of the table holds.
+  attr_reader :sorted
 
   def initialize(records, params:, prefix:, sort_procs:, default_sort:, default_dir: "asc")
     @prefix = prefix
@@ -18,6 +20,7 @@ class TablePager
 
     sorted = records.sort_by(&@sort_procs.fetch(@sort_field))
     sorted = sorted.reverse if @sort_dir == "desc"
+    @sorted = sorted
     @total_count = sorted.size
     @total_pages = [ (@total_count.to_f / @page_size).ceil, 1 ].max
     @page = [ [ params[page_param].to_i, 1 ].max, @total_pages ].min

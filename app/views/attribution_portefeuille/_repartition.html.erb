@@ -27,6 +27,7 @@
 <div class="section-card">
   <div class="table-toolbar">
     <h2>Répartition du portefeuille</h2>
+    <div class="table-toolbar-controls"><%= export_link.call("repartition") %></div>
   </div>
   <p class="section-sub" style="margin-top:-8px;">
     La barre représente le nombre de comptes ; le trait bordeaux marque le plafond de la personne. Rouge au-delà du plafond, vert en dessous.
@@ -106,6 +107,7 @@
   <div class="section-card">
     <div class="table-toolbar">
       <h2>Capacité par rôle</h2>
+      <div class="table-toolbar-controls"><%= export_link.call("roles") %></div>
     </div>
     <div class="table-scroll">
       <table class="deals-table">

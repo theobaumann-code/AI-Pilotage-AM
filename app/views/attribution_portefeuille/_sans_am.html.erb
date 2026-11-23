@@ -7,6 +7,7 @@
           <%= preserved_query_fields("sam_q", "sam_page") %>
           <%= live_search_field :sam_q, @sam_q, placeholder: "Rechercher un compte…" %>
         <% end %>
+        <%= export_link.call("sans_am") %>
       </div>
     </div>
     <p class="section-sub" style="margin-top:-8px;">

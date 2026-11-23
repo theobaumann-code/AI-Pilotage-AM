@@ -28,6 +28,7 @@ Rails.application.routes.draw do
   end
   resource :gestion_droits, only: [ :show ], controller: "gestion_droits"
   resource :attribution_portefeuille, only: [ :show ], controller: "attribution_portefeuille" do
+    get :export
     post :sync_bi
     post :force_billed
     post :unforce_billed

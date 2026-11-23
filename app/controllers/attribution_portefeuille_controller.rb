@@ -1,3 +1,5 @@
+require "csv"
+
 # "Attribution portefeuille": how big each person's portfolio is, in number of accounts and ARR, and who is
 # over the account ceiling - the app's version of the "CALCULS PTF" sheet (répartition + capacité). Admins and KAMs.
 #
@@ -15,10 +17,11 @@ class AttributionPortefeuilleController < ApplicationController
   OPEN_UPSELL_STATUTS = [ "Non démarré", "En cours", UpsellDeal::GO_CLIENT ].freeze
   ROLES_ORDER = [ "KAM", *User::POSTES_AM, "TL AM", "CSM", User::POSTE_USER_CARE_EXPERT, "TL Customer Care", "Head of CSM", User::NO_ROLE_LABEL, "Hors outil" ].freeze
 
+  # The page's tables that can be exported ("sans_am" exists only in the BI view).
+  EXPORTS = %w[repartition roles entreprises sans_am].freeze
+
   def show
-    @vue = VUES.include?(params[:vue]) ? params[:vue] : "bi"
-    @annee = AppSetting.instance.annee_en_cours
-    @suivi = @vue == "bi" ? PortfolioSuivi.from_param(params[:suivi]) : PortfolioSuivi.new("am")
+    read_vue
 
     if @vue == "brut"
       @rows = brut_rows
@@ -32,6 +35,29 @@ class AttributionPortefeuilleController < ApplicationController
       load_bi_entreprises
       load_sans_am
     end
+  end
+
+  # One table of the page as CSV, as shown: same view, suivi, filters and sort, every page at once.
+  def export
+    read_vue
+    table = params[:table].to_s
+    return head :not_found unless EXPORTS.include?(table) && !(table == "sans_am" && @vue == "brut")
+
+    case table
+    when "repartition", "roles"
+      @rows = @vue == "brut" ? brut_rows : bi_rows
+      summarize_rows
+    when "entreprises" then @vue == "brut" ? load_entreprises : load_bi_entreprises
+    when "sans_am" then load_sans_am
+    end
+
+    header, lines = send("#{table}_csv")
+    csv = CSV.generate(col_sep: ";") do |out|
+      out << header
+      lines.each { |line| out << line }
+    end
+    filename = [ "attribution", table.dasherize, @vue, (@suivi.key if @vue == "bi"), Date.current.iso8601 ].compact.join("-")
+    send_data "\xEF\xBB\xBF" + csv, filename: "#{filename}.csv", type: "text/csv; charset=utf-8"
   end
 
   # Re-reads the BI right away instead of waiting for the scheduled sync - after a batch of reassignments in the BO.
@@ -63,6 +89,64 @@ class AttributionPortefeuilleController < ApplicationController
   end
 
   private
+
+  def read_vue
+    @vue = VUES.include?(params[:vue]) ? params[:vue] : "bi"
+    @annee = AppSetting.instance.annee_en_cours
+    @suivi = @vue == "bi" ? PortfolioSuivi.from_param(params[:suivi]) : PortfolioSuivi.new("am")
+  end
+
+  # Each export returns [header, lines], with the columns of the table on screen (badges and bars as plain values).
+  def repartition_csv
+    brut = @vue == "brut"
+    header = [ "Nom", "Rôle", "Comptes", ("Clients churnés" if brut), "Plafond", "Restant à attribuer", "Dans le rouge",
+               "ARR (€)", "Panier moyen (€)", "% de l'ARR" ].compact
+    lines = @pager.sorted.map do |r|
+      [ r[:name], r[:role], r[:comptes], *([ r[:churned] ] if brut), r[:limit], r[:remaining], r[:over] ? "Oui" : "Non",
+        r[:arr].round(2), r[:basket].round(2), r[:part].round(1) ]
+    end
+    [ header, lines ]
+  end
+
+  def roles_csv
+    header = [ "Rôle", "Personnes", "Plafond / pers.", "Capacité max", "Comptes", "Restant à attribuer", "Dans le rouge", "ARR (€)" ]
+    lines = @by_role.map do |g|
+      [ g[:role], g[:people], g[:limit], g[:capacity], g[:comptes], g[:capacity] - g[:comptes], g[:over], g[:arr].round(2) ]
+    end
+    [ header, lines ]
+  end
+
+  def entreprises_csv
+    bi = @vue == "bi"
+    header = bi ? [ "Compte", "Type", @suivi.label, "Enjeu ARR (€)", "Source de l'ARR", "Risque couvert",
+                    "Opportunité d'upsell", "Produit d'upsell", "Montant d'upsell (€)" ]
+                : [ "Entreprise", "AM", "Enjeu ARR (€)", "Risque couvert", "Opportunité d'upsell", "Montant d'upsell (€)", "Churné" ]
+    lines = @ent_pager.sorted.map do |r|
+      upsell = r[:upsell] ? "Oui" : "Non"
+      amount = r[:upsell] ? r[:upsell_amount].round(2) : nil
+      if bi
+        [ r[:name], r[:account].kind_label, r[:am_name], r[:arr].round(2), arr_source_csv(r[:account]), r[:risque],
+          upsell, (r[:upsell_produit] if r[:upsell]), amount ]
+      else
+        [ r[:name], r[:am_name], r[:arr].round(2), r[:risque], upsell, amount, r[:churned] ? "Oui" : "Non" ]
+      end
+    end
+    [ header, lines ]
+  end
+
+  def sans_am_csv
+    header = [ "Compte", "SIREN", "Type", "ARR (€)", "Source de l'ARR", "Risque couvert", "Santé standard", "Salariés" ]
+    lines = @sam_pager.sorted.map do |a|
+      [ a.name, a.siren, a.kind_label, a.arr.to_f.round(2), arr_source_csv(a), a.risque, a.has_standard_sante ? "Oui" : "Non",
+        a.employees_count ]
+    end
+    [ header, lines ]
+  end
+
+  # The ARR badge of the page: "Facturé", "Estimé", "Mixte"... or "Facturé forcé".
+  def arr_source_csv(account)
+    account.arr_forced ? "Facturé forcé" : account.arr_source_label&.dig(:compact)
+  end
 
   # Everyone who carries - or could carry - a portfolio: AMs, KAMs and team leads, plus anyone who has
   # accounts (an admin with none isn't a portfolio holder and would only inflate the capacity).

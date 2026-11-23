@@ -293,4 +293,25 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
     get attribution_portefeuille_path(vue: "brut"), params: { ent_page: 2 }
     assert_equal 10, @controller.instance_variable_get(:@ent_pager).records.size
   end
+
+  test "the raw view exports its tables, with its own columns and filters; it has no accounts-without-AM table" do
+    account(@am, name: "Brut Alpha", arr: 5_000)
+    account(@am, name: "Brut Beta", arr: 2_000)
+
+    sign_in @admin
+    get export_attribution_portefeuille_path(vue: "brut", table: "entreprises", ent_q: "alpha")
+    assert_response :success
+    rows = CSV.parse(@response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
+    assert_equal [ "Entreprise", "AM", "Enjeu ARR (€)" ], rows.first.first(3)
+    assert_equal [ [ "Brut Alpha", "AM Attr", "5000.0" ] ], rows.drop(1).map { |r| r.first(3) }
+    assert_match(/attribution-entreprises-brut-\d/, @response.headers["Content-Disposition"])
+
+    get export_attribution_portefeuille_path(vue: "brut", table: "repartition")
+    rows = CSV.parse(@response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
+    assert_includes rows.first, "Clients churnés"
+    assert_equal "2", rows.drop(1).find { |r| r[0] == "AM Attr" }[2]
+
+    get export_attribution_portefeuille_path(vue: "brut", table: "sans_am")
+    assert_response :not_found
+  end
 end

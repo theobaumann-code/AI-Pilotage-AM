@@ -41,7 +41,11 @@
 <% if bi && @last_synced_at.nil? %>
   <p class="notice" style="border-radius:var(--radius-sm);">Lancez une synchronisation pour charger les portefeuilles depuis la BI.</p>
 <% else %>
-  <%= render "repartition", eur: eur, bi: bi %>
-  <%= render "entreprises", eur: eur, bi: bi %>
-  <%= render "sans_am", eur: eur if bi %>
+  <%# The export carries the request's own query (view, suivi, every table's filters and sort): inside a table's
+      frame, that is the frame's request, so the file matches what the table shows right now. %>
+  <% export_link = ->(table) { link_to "Exporter CSV", export_attribution_portefeuille_path(request.query_parameters.merge("table" => table)),
+                                 class: "button", data: { turbo: false } } %>
+  <%= render "repartition", eur: eur, bi: bi, export_link: export_link %>
+  <%= render "entreprises", eur: eur, bi: bi, export_link: export_link %>
+  <%= render "sans_am", eur: eur, export_link: export_link if bi %>
 <% end %>

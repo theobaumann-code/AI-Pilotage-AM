@@ -148,4 +148,53 @@ class AttributionPortefeuilleBiTest < ActionDispatch::IntegrationTest
     post sync_bi_attribution_portefeuille_path
     assert_redirected_to root_path
   end
+
+  def export_csv(**params)
+    get export_attribution_portefeuille_path(**params)
+    assert_response :success
+    assert_equal "text/csv", @response.media_type
+    CSV.parse(@response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ";")
+  end
+
+  test "each table exports as CSV with the filters, suivi and sort in use, every page at once" do
+    account(name: "Sante Seule Bi", am_email: "am-bi@sidecare.com", arr: 8_000, has_sante: true, employees_count: 20)
+    account(name: "Double Bi", am_email: "am-bi@sidecare.com", arr: 3_000, has_sante: true, has_prevoyance: true)
+    account(name: "Orphelin Gros", arr: 90_000, has_sante: true, siren: "123456789")
+    account(name: "Orphelin Petit", arr: 60_000, has_sante: true)
+
+    sign_in @admin
+    get attribution_portefeuille_path
+    assert_match "table=entreprises", @response.body
+    assert_match "table=sans_am", @response.body
+    assert_match "table=repartition", @response.body
+    assert_match "table=roles", @response.body
+
+    rows = export_csv(table: "entreprises", ent_upsell: "1")
+    assert_equal [ "Compte", "Type", "AM", "Enjeu ARR (€)" ], rows.first.first(4)
+    assert_equal [ [ "Sante Seule Bi", "Oui", "Prévoyance" ] ], rows.drop(1).map { |r| [ r[0], r[6], r[7] ] }
+    assert_match(/attribution-entreprises-bi-am-.*\.csv/, @response.headers["Content-Disposition"])
+
+    rows = export_csv(table: "entreprises", ent_sort: "nom", ent_dir: "asc", ent_size: 10, ent_page: 2)
+    assert_equal [ "Double Bi", "Sante Seule Bi" ], rows.drop(1).map(&:first), "sorted as on screen, regardless of the page"
+
+    rows = export_csv(table: "sans_am", sam_q: "gros")
+    assert_equal [ [ "Orphelin Gros", "123456789" ] ], rows.drop(1).map { |r| r.first(2) }
+
+    rows = export_csv(table: "repartition")
+    assert_equal [ "AM Bi", "2", "11000.0" ], rows.drop(1).find { |r| r[0] == "AM Bi" }.values_at(0, 2, 6)
+    assert_equal "Rôle", export_csv(table: "roles").first.first
+
+    rows = export_csv(table: "entreprises", suivi: "csm")
+    assert_equal "CSM", rows.first[2]
+    assert_match(/attribution-entreprises-bi-csm-/, @response.headers["Content-Disposition"])
+
+    get export_attribution_portefeuille_path(table: "inconnu")
+    assert_response :not_found
+  end
+
+  test "AMs can't export" do
+    sign_in @am
+    get export_attribution_portefeuille_path(table: "entreprises")
+    assert_redirected_to root_path
+  end
 end

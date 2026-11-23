@@ -142,4 +142,18 @@ class ArrEtPrimesTest < ActiveSupport::TestCase
     assert_equal [ 1, 2, 3, 5 ], ids[:contract_ids]
     assert_equal [ 11, 12, 30, 99 ], ids[:user_pro_ids]
   end
+
+  test "the ARR retained for the groups of a deal's BO records, every sales and risk of each group, as KAM Éligible reads it" do
+    payload = ArrEtPrimesFixture.payload
+    payload["rollup"]["byContract"] << ArrEtPrimesFixture.contract(6, 13, "Hors équipe", ArrEtPrimesFixture::HEALTH, primes: 1_153.2,
+                                                                   arr: 115.32, source: "invoice")
+    arr = ArrEtPrimes.group_arr(payload, [ 12 ], year: 2026, health_tsa_rate: 0.1532)
+    assert_in_delta 1_000 + 100, arr.sante, 0.01, "health ARR net of TSA, the contract of another sales in the group included"
+    assert_in_delta 500, arr.prevoyance, 0.01
+    assert_in_delta 1_600, arr.total, 0.01
+    assert arr.retained?
+    assert_equal 2026, arr.retained_year
+    assert_nil ArrEtPrimes.group_arr(payload, [ 404 ], year: 2026, health_tsa_rate: 0.1532), "no contract signed in the year"
+    assert_nil ArrEtPrimes.group_arr(payload, [], year: 2026, health_tsa_rate: 0.1532)
+  end
 end

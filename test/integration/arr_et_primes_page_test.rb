@@ -20,6 +20,8 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     @analytics = FakeAnalytics.new(ArrEtPrimesFixture.payload)
     analytics = @analytics
     context = ArrEtPrimesFixture::CONTEXT
+    # configured? is AnalyticsClient's own: kept to be put back, not removed, after the test.
+    @configured = AnalyticsClient.method(:configured?)
     AnalyticsClient.define_singleton_method(:configured?) { true }
     AnalyticsClient.define_singleton_method(:new) { |**| analytics }
     reader = Object.new
@@ -28,7 +30,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
   end
 
   teardown do
-    AnalyticsClient.singleton_class.remove_method(:configured?)
+    AnalyticsClient.define_singleton_method(:configured?, @configured)
     AnalyticsClient.singleton_class.remove_method(:new)
     ArrDealContext.singleton_class.remove_method(:new)
   end

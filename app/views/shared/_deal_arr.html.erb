@@ -1,9 +1,11 @@
-<%# The ARR estimated by Analytics (the source of "KAM Éligible") for one HubSpot deal (DealArr), split by risk. %>
+<%# The ARR of one HubSpot deal (DealArr), split by risk: the one "ARR et primes" retains for its signed contracts, as
+    "KAM Éligible" shows it, or else the one estimated by Analytics and written on the deal. %>
 <% if arr.estimated? %>
   <% risks = arr.risks %>
   <% detail = risks.size == 1 ? "#{risks.keys.first} seule" : risks.map { |label, amount| "#{label} #{whole_euros(amount)}" }.join(" · ") %>
-  <small class="sales-pro-arr <%= "is-below" if arr.below_threshold? %>">
-    <i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR estimé <strong><%= whole_euros(arr.total) %></strong><%= " (#{detail})" if detail.present? %>
+  <% title = arr.retained? ? "ARR HT retenu #{arr.retained_year} sur « ARR et primes » d'Analytics pour les contrats signés du groupe, comme sur KAM Éligible" : "ARR estimé par Analytics et écrit sur le deal HubSpot" %>
+  <small class="sales-pro-arr <%= "is-below" if arr.below_threshold? %>" title="<%= title %>">
+    <i class="fa-solid fa-euro-sign" aria-hidden="true"></i> <%= arr.retained? ? "ARR retenu" : "ARR estimé" %> <strong><%= whole_euros(arr.total) %></strong><%= " (#{detail})" if detail.present? %>
   </small>
 <% else %>
   <small class="sales-pro-arr is-unknown"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR non estimé</small>

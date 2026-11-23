@@ -164,6 +164,34 @@ class ArrEtPrimes
     { contract_ids: collective.map { |c| c["contractId"] }, user_pro_ids: collective.map { |c| c["userProId"] || c["groupId"] } }
   end
 
+  # convertContractPremiumBasis: health premiums carry the TSA in TTC, provident ones never do.
+  def self.convert(contract, basis:, health_tsa_rate:)
+    health = contract["contractType"].to_s.include?("HealthMutual")
+    source_basis = contract["premiumBasis"].presence || "TTC"
+    multiplier = 1 + (contract["healthTsaRate"] || health_tsa_rate).to_f
+    divisor = !health || source_basis == basis ? 1.0 : (basis == "HT" ? multiplier : 1 / multiplier)
+    { primes: contract["primesAnnualisees"].to_f / divisor, arr: contract["arr"].to_f / divisor,
+      factured_primes: contract["facturedPrimes"].to_f / divisor, factured_arr: contract["facturedArr"].to_f / divisor }
+  end
+
+  # The ARR HT this page retains for the BO groups of the given user pros, as "KAM Éligible" reads it for a signed
+  # account (Analytics' kamArrFromContracts): every contract of each group holding one of them, all sales together,
+  # summed per risk. A DealArr marked with the year, or nil when none of them has a contract signed in the year.
+  def self.group_arr(payload, user_pro_ids, year:, health_tsa_rate:)
+    ids = Array(user_pro_ids).map(&:to_i).to_set
+    contracts = Array(payload.dig("rollup", "byContract"))
+    groups = contracts.select { |c| c["userProId"] && ids.include?(c["userProId"].to_i) }.map { |c| [ c["groupType"], c["groupId"] ] }.to_set
+    return nil if groups.empty?
+
+    tsa = health_tsa_rate_for(year, health_tsa_rate)
+    amounts = { "Santé" => 0.0, "Prévoyance" => 0.0 }
+    contracts.select { |c| groups.include?([ c["groupType"], c["groupId"] ]) }.each do |c|
+      risk = c["contractType"].to_s.include?("HealthMutual") ? "Santé" : "Prévoyance"
+      amounts[risk] += convert(c, basis: "HT", health_tsa_rate: tsa)[:arr]
+    end
+    DealArr.new(total: amounts.values.sum, sante: amounts["Santé"], prevoyance: amounts["Prévoyance"], retained_year: year)
+  end
+
   # ---------- Key figures ----------
 
   # The key figures above the table, for the deals shown: the accounts over BIG_ACCOUNT_ARR of retained ARR with no
@@ -328,14 +356,8 @@ class ArrEtPrimes
     (date_from.nil? || date >= date_from.iso8601) && (date_to.nil? || date <= date_to.iso8601)
   end
 
-  # convertContractPremiumBasis: health premiums carry the TSA in TTC, provident ones never do.
   def convert(contract)
-    health = contract["contractType"].to_s.include?("HealthMutual")
-    source_basis = contract["premiumBasis"].presence || "TTC"
-    multiplier = 1 + (contract["healthTsaRate"] || @health_tsa_rate).to_f
-    divisor = !health || source_basis == basis ? 1.0 : (basis == "HT" ? multiplier : 1 / multiplier)
-    { primes: contract["primesAnnualisees"].to_f / divisor, arr: contract["arr"].to_f / divisor,
-      factured_primes: contract["facturedPrimes"].to_f / divisor, factured_arr: contract["facturedArr"].to_f / divisor }
+    self.class.convert(contract, basis: basis, health_tsa_rate: @health_tsa_rate)
   end
 
   def deal_key(sales_name, row)

@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../arr_et_primes_fixture"
 
 # "Onboarding en cours": the HubSpot deals handed to an AM, through their onboarding.
 class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
@@ -186,6 +187,40 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
   ensure
     HubspotClient.define_singleton_method(:configured?, configured) if configured
     HubspotClient.singleton_class.remove_method(:new) if HubspotClient.singleton_class.method_defined?(:new, false)
+    SalesProBoard.define_singleton_method(:load, load) if load
+  end
+
+  test "a signed card shows the ARR ARR et primes retains for its group, as KAM Éligible, over the HubSpot estimate" do
+    hubspot = Object.new
+    def hubspot.deal_arrs(_ids) = { "12" => { "arr_total" => "12000", "arr_sante" => "8000", "arr_prevoyance" => "4000" },
+                                    "16" => { "arr_total" => "900", "arr_sante" => "900" } }
+    analytics = Object.new
+    def analytics.arr_stats(_year) = ArrEtPrimesFixture.payload
+    def analytics.health_tsa_rate = 0.1532
+    links = Object.new
+    def links.read(ids)
+      raise "every HubSpot card asked at once" unless ids == %w[12 16]
+
+      { "16" => [ 12 ], "12" => [ 404 ] }
+    end
+    stubbed = { HubspotClient => hubspot, AnalyticsClient => analytics, DealBoLinks => links }
+    configured = [ HubspotClient, AnalyticsClient ].index_with { |k| k.method(:configured?) }
+    load = SalesProBoard.method(:load)
+    configured.each_key { |k| k.define_singleton_method(:configured?) { true } }
+    stubbed.each { |k, fake| k.define_singleton_method(:new) { |**| fake } }
+    SalesProBoard.define_singleton_method(:load) { |**| raise HubspotClient::Error, "board indisponible" }
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select ".kanban-card", text: /Pharmacie Epsilon.*ARR retenu 1 500 € \(Santé 1 000 € · Prévoyance 500 €\)/m
+    assert_select ".kanban-card", text: /Garage Beta.*ARR estimé 12 000 €/m, message: "not on ARR et primes: the HubSpot estimate stays"
+
+    def analytics.arr_stats(_year) = raise(AnalyticsClient::Error, "Analytics indisponible")
+    get onboarding_en_cours_path
+    assert_response :success
+    assert_select ".kanban-card", text: /Pharmacie Epsilon.*ARR estimé 900 €/m
+  ensure
+    configured&.each { |k, m| k.define_singleton_method(:configured?, m) }
+    stubbed&.each_key { |k| k.singleton_class.remove_method(:new) if k.singleton_class.method_defined?(:new, false) }
     SalesProBoard.define_singleton_method(:load, load) if load
   end
 

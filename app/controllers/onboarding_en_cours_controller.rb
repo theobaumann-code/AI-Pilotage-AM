@@ -119,18 +119,51 @@ class OnboardingEnCoursController < ApplicationController
     @takt_error = "HubSpot illisible, les onboardings restants ne peuvent pas être comptés (#{error.message})."
   end
 
-  # { HubSpot deal id => DealArr } for the HubSpot cards shown, read on HubSpot like the Sales PRO board's and cached as
-  # long; nil without HubSpot, or when it can't be read - the cards then show no ARR.
+  # { HubSpot deal id => DealArr } for the HubSpot cards shown: the ARR "ARR et primes" retains for the account's signed
+  # contracts of the year, as "KAM Éligible" shows it (retained_arrs); otherwise the ARR estimated on HubSpot, read like
+  # the Sales PRO board's and cached as long. Without either, the cards show no ARR.
   def load_arrs(cards)
     ids = cards.filter_map(&:hubspot_deal_id).uniq.sort
-    return if ids.empty? || !HubspotClient.configured?
+    return if ids.empty?
+
+    estimated = hubspot_arrs(ids)
+    retained = retained_arrs(ids)
+    @arrs = (estimated || {}).merge(retained) unless estimated.nil? && retained.empty?
+  end
+
+  def hubspot_arrs(ids)
+    return unless HubspotClient.configured?
 
     raw = Rails.cache.fetch([ "hubspot-deal-arrs-v1", Digest::SHA256.hexdigest(ids.join(",")) ], expires_in: SalesProBoard::CACHE_TTL) do
       HubspotClient.new.deal_arrs(ids)
     end
-    @arrs = raw.transform_values { |properties| DealArr.from(properties) }
+    raw.transform_values { |properties| DealArr.from(properties) }
   rescue HubspotClient::Error
-    @arrs = nil
+    nil
+  end
+
+  # The deals' BO records (DealBoLinks), then their groups' ARR on Analytics' "ARR et primes" of the current year
+  # (ArrEtPrimes.group_arr); only the deals found there. Empty without Analytics, or when it or the BI can't be read.
+  def retained_arrs(ids)
+    return {} unless AnalyticsClient.configured?
+
+    links = DealBoLinks.new.read(ids)
+    return {} if links.empty?
+
+    client = AnalyticsClient.new(email: current_user.email)
+    year = ArrEtPrimes.years.first
+    payload = client.arr_stats(year)
+    tsa = begin
+      client.health_tsa_rate
+    rescue AnalyticsClient::Error
+      nil
+    end
+    links.filter_map do |deal_id, user_pro_ids|
+      arr = ArrEtPrimes.group_arr(payload, user_pro_ids, year: year, health_tsa_rate: tsa)
+      [ deal_id, arr ] if arr
+    end.to_h
+  rescue AnalyticsClient::Error, BigQueryClient::QueryError
+    {}
   end
 
   # The people who take new accounts: the three AM roles, the KAMs and the team leads.

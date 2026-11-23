@@ -218,6 +218,41 @@
   </div>
 </div>
 
+<%# The cards each AM has to start or in progress, with the board's filters. %>
+<div class="section-card" id="onboardings-par-am">
+  <div class="table-toolbar"><h2>Onboardings à démarrer ou en cours par AM</h2></div>
+  <% if @per_am.empty? %>
+    <p class="empty-state">Aucun onboarding à démarrer ni en cours.</p>
+  <% else %>
+    <div class="table-scroll">
+      <table class="deals-table onboarding-per-am-table">
+        <thead><tr>
+          <th>AM</th><th>Rôle</th><th class="numeric">À démarrer</th><th class="numeric">En cours</th><th class="numeric">Total</th>
+        </tr></thead>
+        <tbody>
+          <% @per_am.each do |row| %>
+            <tr>
+              <td><strong><%= row[:user].name %></strong></td>
+              <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:user].team_label %></span></td>
+              <td class="numeric"><%= row[:to_start] %></td>
+              <td class="numeric"><%= row[:in_progress] %></td>
+              <td class="numeric"><strong><%= row[:total] %></strong></td>
+            </tr>
+          <% end %>
+        </tbody>
+        <% if @per_am.size > 1 %>
+          <tfoot><tr class="table-footer-row">
+            <td colspan="2">Total</td>
+            <% %i[to_start in_progress total].each do |key| %>
+              <td class="numeric"><%= @per_am.sum { |row| row[key] } %></td>
+            <% end %>
+          </tr></tfoot>
+        <% end %>
+      </table>
+    </div>
+  <% end %>
+</div>
+
 <%# What the AM projection of "Attribution portefeuille" still lets each AM / KAM take, less their cards to onboard. %>
 <div class="section-card" id="capacite-am">
   <div class="table-toolbar"><h2>Comptes encore attribuables par AM, KAM et Team Leader</h2></div>

@@ -210,6 +210,24 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal 5, AppSetting.instance.reload.onboarding_delay_days
   end
 
+  test "counts each AM's onboardings to start or in progress, with the board's filters" do
+    HubspotDealAssignment.create!(hubspot_deal_id: "17", deal_name: "Cabinet Gamma", user: @am, onboarding_step: "Onboarding en cours")
+    HubspotDealAssignment.create!(hubspot_deal_id: "18", deal_name: "Hôtel Delta", user: @other, onboarding_step: "Onboarding fait",
+                                  **HubspotDealAssignment::CHECKS.keys.index_with(true))
+    sign_in @admin
+    get onboarding_en_cours_path
+    rows = css_select("#onboardings-par-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
+    assert_equal [ [ "Claire AM", "AM", "1", "1", "2" ], [ "Paul AM", "KAM", "0", "1", "1" ] ], rows, "a done card doesn't count"
+    assert_equal %w[1 2 3], css_select("#onboardings-par-am tfoot td.numeric").map { |td| td.text.strip }
+
+    get onboarding_en_cours_path(ams: [ "Paul AM" ])
+    assert_equal [ "Paul AM" ], css_select("#onboardings-par-am tbody td:first-child").map { |td| td.text.strip }
+
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_equal [ "Claire AM" ], css_select("#onboardings-par-am tbody td:first-child").map { |td| td.text.strip }
+  end
+
   test "lists how many accounts each AM / KAM can still take, after their cards to onboard" do
     sign_in @admin
     get onboarding_en_cours_path

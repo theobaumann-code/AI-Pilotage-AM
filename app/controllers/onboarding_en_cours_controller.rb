@@ -27,6 +27,7 @@ class OnboardingEnCoursController < ApplicationController
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name}").include?(w) })
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)
+    load_per_am(shown)
     @assignable = User.onboardable.order(:name) if current_user.privileged?
     load_takt
     load_arrs(shown)
@@ -137,6 +138,16 @@ class OnboardingEnCoursController < ApplicationController
 
   # Per AM / KAM / team lead: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
   # are about to carry). An AM sees their own row.
+  # How many of the cards shown (same filters as the board) each AM has to start or has in progress; the AMs with
+  # neither are left out. Most loaded first.
+  def load_per_am(shown)
+    to_start, in_progress = HubspotDealAssignment::ONBOARDING_STEPS.first(2)
+    @per_am = shown.select { |a| a.onboarding_step.in?([ to_start, in_progress ]) }.group_by(&:user).map do |user, cards|
+      steps = cards.map(&:onboarding_step)
+      { user: user, to_start: steps.count(to_start), in_progress: steps.count(in_progress), total: cards.size }
+    end.sort_by { |row| [ -row[:total], fold(row[:user].name) ] }
+  end
+
   def load_capacity
     pending = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).group(:user_id).count
     rows = PortfolioProjection.new(suivi: PortfolioSuivi.new("am")).rows.select do |r|

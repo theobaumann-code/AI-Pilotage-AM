@@ -88,6 +88,21 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal "Point de contrôle inconnu.", flash[:alert]
   end
 
+  test "the page saves a check in JSON, without reloading, so the next one can be ticked straight after" do
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_select ".onboarding-checks[data-controller=onboarding-checks] [data-onboarding-checks-target=badge]"
+    assert_select ".onboarding-check input[type=checkbox][data-action='onboarding-checks#toggle']"
+    assert_select ".onboarding-check input[onchange]", count: 0
+
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "check_zendesk", value: "1" }, as: :json
+    assert_response :no_content
+    assert @mine.reload.check_zendesk
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "admin", value: "1" }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "Point de contrôle inconnu.", response.parsed_body["error"]
+  end
+
   test "an admin hands a card to another AM, and the Sales PRO board's assignment follows" do
     sign_in @am
     post reassign_onboarding_en_cours_path, params: { assignment_id: @mine.id, user_id: @other.id }

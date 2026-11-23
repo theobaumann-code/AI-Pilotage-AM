@@ -168,16 +168,17 @@
               </div>
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
               <% if (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
-              <%# The checks, all ticked before "Onboarding fait". %>
-              <fieldset class="onboarding-checks">
-                <legend>Points de contrôle <span class="badge <%= a.checks_done? ? "ok" : "reader" %>"><%= a.checks_count %>/<%= HubspotDealAssignment::CHECKS.size %></span></legend>
+              <%# The checks, all ticked before "Onboarding fait". Saved in JSON (onboarding-checks controller): no reload, so
+                  they can be ticked one after the other. %>
+              <fieldset class="onboarding-checks" data-controller="onboarding-checks">
+                <legend>Points de contrôle <span class="badge <%= a.checks_done? ? "ok" : "reader" %>" data-onboarding-checks-target="badge"><%= a.checks_count %>/<%= HubspotDealAssignment::CHECKS.size %></span></legend>
                 <% HubspotDealAssignment::CHECKS.each do |key, label| %>
                   <%= form_with url: check_onboarding_en_cours_path, class: "onboarding-check" do %>
                     <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                     <%= hidden_field_tag :check, key, id: nil %>
                     <%= hidden_field_tag :value, "0", id: nil %>
                     <label>
-                      <%= check_box_tag :value, "1", a.public_send(key), id: nil, disabled: !movable, onchange: "this.form.requestSubmit()" %>
+                      <%= check_box_tag :value, "1", a.public_send(key), id: nil, disabled: !movable, data: { action: "onboarding-checks#toggle" } %>
                       <%= label %>
                     </label>
                   <% end %>

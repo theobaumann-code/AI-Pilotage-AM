@@ -34,7 +34,7 @@
               <% if h.recruit? %><span class="badge tl" style="margin-left:6px;">Recrue</span><% end %>
               <% if h.team? %><span class="badge kam" style="margin-left:6px;">Équipe</span><% end %>
               <% if r[:entries].any? %>
-                <details class="repartition-comptes">
+                <details class="repartition-comptes" <%= "open" if params[:proj_open] == h.key %>>
                   <summary>Voir les <%= pluralize(r[:entries].size, "compte") %></summary>
                   <table class="repartition-comptes-list">
                     <thead><tr><th>Compte</th><th class="numeric">ARR (€)</th><th>Dans le BO</th><th><%= other_who %> projeté</th></tr></thead>
@@ -54,7 +54,7 @@
                               <span class="muted-count">Inchangé</span>
                             <% end %>
                           </td>
-                          <%= render "autre_cell", entry: e %>
+                          <%= render "autre_editable_cell", entry: e, holder: h %>
                         </tr>
                       <% end %>
                     </tbody>

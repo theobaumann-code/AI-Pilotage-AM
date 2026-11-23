@@ -928,3 +928,9 @@ a.sales-pro-card-name:hover{color:var(--primary);}
 .repartition-comptes-list td.numeric,.repartition-comptes-list th.numeric{text-align:right;white-space:nowrap;}
 .repartition-comptes-list a{font-weight:600;}
 .repartition-comptes-list small{display:block;color:var(--text-muted);}
+.autre-edit summary{list-style:none;cursor:pointer;width:max-content;border-bottom:1px dashed var(--text-muted);}
+.autre-edit summary::-webkit-details-marker{display:none;}
+.autre-edit summary:hover{color:var(--primary);border-color:var(--primary);}
+.autre-edit summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+.autre-edit-form{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;}
+.autre-edit-form select{max-width:220px;}

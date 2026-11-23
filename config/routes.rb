@@ -54,6 +54,7 @@ Rails.application.routes.draw do
   end
   resource :projection_portefeuille, only: [ :show, :destroy ], controller: "projection_portefeuille" do
     post :bulk
+    post :assign_other
     get :export
     post :toggle_departure
     post :recruits, action: :create_recruit

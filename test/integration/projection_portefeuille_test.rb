@@ -64,14 +64,39 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_select "#repartition a[href=?][target=_blank]", "https://www.sidecare.com/administration/company_sets/#{@a2.bi_id}", text: @a2.name
     assert_select "#repartition .badge", text: "Vient de Alice"
     assert_select "#repartition .repartition-comptes-list th", text: "CSM projeté"
-    assert_select "#repartition .repartition-comptes-list td", text: "Sans CSM", count: 3
+    assert_select "#repartition .repartition-comptes-list details.autre-edit summary", text: "Sans CSM", count: 3
 
     @b1.update!(csm_email: "carla@sidecare.com")
     get projection_portefeuille_path
-    assert_select "#repartition .repartition-comptes-list td", text: "carla@sidecare.com"
+    assert_select "#repartition .repartition-comptes-list details.autre-edit summary", text: "carla@sidecare.com"
 
     user_pro = account(kind: "user_pro", am_email: "alice@sidecare.com")
     assert_equal "https://www.sidecare.com/administration/user_pros/#{user_pro.bi_id}", user_pro.bo_url
+  end
+
+  test "the other side's holder is changed from the Répartition projetée, in that side's projection" do
+    csm_labels = -> { PortfolioProjection.new(suivi: PortfolioSuivi.new("csm")).labels_of(key(@a2)) }
+    # @a2 has no CSM and is too small for "Comptes sans CSM": the CSM projection doesn't track it yet.
+    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "user:#{@bob.id}", proj_open: "user:#{@alice.id}" }
+    assert_redirected_to projection_portefeuille_path(proj_open: "user:#{@alice.id}", anchor: "repartition")
+    assert_match "CSM projeté mis à jour", flash[:notice]
+    assert_equal({ bo: "Sans CSM", projected: "Bob" }, csm_labels.call)
+
+    follow_redirect!
+    assert_select "#repartition details.repartition-comptes[open]", count: 1
+    assert_select "#repartition details.autre-edit summary", text: "Bob"
+    assert_equal "Alice", owner_of(@a2), "the AM projection doesn't move"
+
+    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "revert" }
+    assert_equal "Sans CSM", csm_labels.call[:projected]
+
+    # On the CSM page, the AM side is changed the same way.
+    post assign_other_projection_portefeuille_path, params: { suivi: "csm", key: key(@b1), target: "user:#{@alice.id}" }
+    assert_redirected_to projection_portefeuille_path(suivi: "csm", anchor: "repartition")
+    assert_equal "Alice", owner_of(@b1)
+
+    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "" }
+    assert_equal "Destinataire introuvable.", flash[:alert]
   end
 
   test "bulk-assign checked accounts, and back to the BO" do

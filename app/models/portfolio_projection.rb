@@ -143,7 +143,9 @@ class PortfolioProjection
 
   def apply!(keys, action:, target: nil, by: nil)
     by_key = @entries.index_by(&:account_key)
-    selected = Array(keys).uniq.filter_map { |k| by_key[k] }
+    # An active account this projection doesn't track yet (no holder in the BO, too small for "Comptes sans AM") can
+    # still be given to someone - e.g. its CSM, chosen from the AM side's "Répartition projetée".
+    selected = Array(keys).uniq.filter_map { |k| by_key[k] || untracked_entry(k) }
     raise Error, "Aucun compte sélectionné." if selected.empty?
 
     recipient = nil
@@ -168,6 +170,11 @@ class PortfolioProjection
   end
 
   private
+
+  def untracked_entry(account_key)
+    account = @active_accounts.find { |a| key_of(a) == account_key }
+    account && build_entry(account, nil)
+  end
 
   def holder_email(account)
     @suivi.email_of(account)

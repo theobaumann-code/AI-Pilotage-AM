@@ -12,7 +12,7 @@ class ProjectionPortefeuilleController < ApplicationController
 
   # Query params kept across a bulk action, so the page comes back with the same filters / sort / page.
   KEPT_PARAMS = %w[suivi pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_others_open pc_modified pc_sm pc_sort pc_dir pc_page
-                   pc_size ps_q ps_risques_open ps_others_open ps_sm ps_sort ps_dir ps_page ps_size].freeze
+                   pc_size ps_q ps_risques_open ps_others_open ps_sm ps_sort ps_dir ps_page ps_size proj_sort proj_dir proj_open].freeze
   KEPT_ARRAY_PARAMS = %i[pc_concerned pc_movements pc_owners pc_bo pc_risques pc_others ps_risques ps_others].freeze
 
   # The movements an account can show in "Comptes en projection" (see #movements for the whole list).
@@ -44,6 +44,23 @@ class ProjectionPortefeuilleController < ApplicationController
     redirect_to back_path(params[:table]), notice: notice
   rescue PortfolioProjection::Error => error
     redirect_to back_path(params[:table]), alert: error.message
+  end
+
+  # From an account in "Répartition projetée": changes who follows it on the other side (its CSM on the AM page, its
+  # AM on the CSM page) in that side's projection - target "revert" gives it back to the BO's - then comes back to
+  # this page, with the holder's list still open (proj_open).
+  def assign_other
+    other = PortfolioProjection.new(suivi: @suivi.other)
+    action = params[:target] == "revert" ? "revert" : "assign"
+    result = other.apply!([ params[:key].to_s ], action: action, target: params[:target].presence, by: current_user)
+    if result[:done] > 0
+      account = other.active_accounts.find { |a| PortfolioProjection.key_of(a) == params[:key] }
+      redirect_to back_path("repartition"), notice: "#{account&.name || "Compte"} : #{other_who} projeté mis à jour."
+    else
+      redirect_to back_path("repartition"), alert: "Une recrue ne peut recevoir qu'un compte qui a déjà un #{other_who} dans le BO."
+    end
+  rescue PortfolioProjection::Error => error
+    redirect_to back_path("repartition"), alert: error.message
   end
 
   def toggle_departure
@@ -123,7 +140,12 @@ class ProjectionPortefeuilleController < ApplicationController
     send_data "\xEF\xBB\xBF" + csv, filename: filename, type: "text/csv; charset=utf-8"
   end
 
-  helper_method :movement_label, :status_label, :who, :other_who, :other_labels
+  helper_method :movement_label, :status_label, :who, :other_who, :other_labels, :other_targets
+
+  # Who can be given an account on the other side, from "Répartition projetée".
+  def other_targets
+    other_projection.assignable_holders
+  end
 
   # The other side: "CSM" on the AM projection, "AM" on the CSM one.
   def other_who

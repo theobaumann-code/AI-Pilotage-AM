@@ -33,4 +33,15 @@ class BiAccountTest < ActiveSupport::TestCase
     account(contracts_count: 0)
     assert_equal [ live ], BiAccount.active.to_a
   end
+
+  test "an account is onboarding while every contract it has is signed but not yet taken up by the ops" do
+    onboarding = account(contracts_count: 2, onboarding_contracts_count: 2)
+    upsold = account(contracts_count: 2, onboarding_contracts_count: 1)
+    empty = account(contracts_count: 0)
+
+    assert onboarding.onboarding?
+    assert_not upsold.onboarding?, "an existing client signing one more contract is no new account"
+    assert_not empty.onboarding?
+    assert_includes BiAccount.active, onboarding, "an onboarding account counts in the portfolios"
+  end
 end

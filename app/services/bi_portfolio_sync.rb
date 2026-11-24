@@ -2,8 +2,9 @@
 # BO and its CSM, its ARR and the risks it is covered for - into bi_accounts, which "Attribution portefeuille" reads for the
 # next campaign. A full replace each run: an account reassigned in the BO shows up under its new AM on the next
 # sync, one that lost its AM drops into "Comptes sans AM". The query itself lives in bi_portfolio_query.sql and
-# returns one row per account and contract; the ARR of a contract is its invoicing of the reference quarter when it
-# was signed before June 1st of that year (contract_reference in the query), otherwise what the Analytics engine
+# returns one row per account and contract - those of a client signed but not yet taken up by the ops included, counted
+# apart (onboarding_contracts_count) - and the BO user pros each account is made of (user_pro_ids); the ARR of a
+# contract is its invoicing of the reference quarter when it was signed before June 1st of that year (contract_reference in the query), otherwise what the Analytics engine
 # (AnalyticsArr) chooses.
 class BiPortfolioSync
   QUERY_PATH = Rails.root.join("app/services/bi_portfolio_query.sql")
@@ -97,6 +98,8 @@ class BiPortfolioSync
     attrs.merge(forced ? invoice : engine).merge(
       bi_id: first["account_id"],
       contracts_count: results.size,
+      onboarding_contracts_count: contracts.count { |row| row["onboarding"] },
+      user_pro_ids: first["user_pro_ids"].to_s.split(",").map(&:to_i),
       has_sante: contract_results.any? { |r| r[:risque] == "sante" },
       has_prevoyance: contract_results.any? { |r| r[:risque] == "prevoyance" },
       has_standard_sante: contract_results.any? { |r| r[:risque] == "sante" && r[:standard] },

@@ -10,8 +10,9 @@ class BiAccount < ApplicationRecord
   SANS_AM_MIN_ARR = 2_000
   SANS_AM_MIN_ARR_WITHOUT_STANDARD = 5_000
 
-  # A client the AM still has to look after: at least one active health or provident contract. Accounts whose
-  # contracts are all terminated are left out of the AMs' portfolios altogether.
+  # A client the AM still has to look after: at least one active health or provident contract, those of a client
+  # signed and still onboarding included (onboarding?). Accounts whose contracts are all terminated are left out of the
+  # AMs' portfolios altogether.
   scope :active, -> { where("contracts_count > 0") }
   # suivi: "am" or "csm" (or a PortfolioSuivi) - whose portfolio the account is or isn't in. The column comes from
   # this fixed list, never from the suivi's own text.
@@ -83,6 +84,11 @@ class BiAccount < ApplicationRecord
 
   def set?
     kind == "set"
+  end
+
+  # A new client: signed, but none of its contracts taken up by the ops yet (BiPortfolioSync) - an onboarding in progress.
+  def onboarding?
+    contracts_count.positive? && onboarding_contracts_count == contracts_count
   end
 
   def risque

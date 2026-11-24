@@ -171,6 +171,23 @@ class BiPortfolioSyncTest < ActiveSupport::TestCase
     end
   end
 
+  test "counts the contracts of a client still onboarding, and keeps the user pros each account is made of" do
+    provident = { "contract_type" => "CompanyProvidentInsuranceInternalContract", "risque" => "prevoyance" }
+    client = FakeClient.new([ bi_row(1, 10, "onboarding" => true, "user_pro_ids" => "7,8,9"),
+                              bi_row(1, 11, "onboarding" => true, "user_pro_ids" => "7,8,9").merge(engine_row(11)).merge(provident),
+                              bi_row(2, 20, "onboarding" => false, "user_pro_ids" => "12"),
+                              bi_row(3, nil, "user_pro_ids" => "15") ])
+    BiPortfolioSync.new(client: client).sync!
+
+    onboarding = BiAccount.find_by!(bi_id: 1)
+    assert_equal [ 2, 2, [ 7, 8, 9 ] ], [ onboarding.contracts_count, onboarding.onboarding_contracts_count, onboarding.user_pro_ids ]
+    assert onboarding.onboarding?
+    assert onboarding.arr.positive?, "valued by the engine like any other contract"
+    assert_equal [ 1, 0, [ 12 ] ], BiAccount.find_by!(bi_id: 2).slice(:contracts_count, :onboarding_contracts_count, :user_pro_ids).values
+    assert_equal [ 0, [ 15 ] ], BiAccount.find_by!(bi_id: 3).slice(:onboarding_contracts_count, :user_pro_ids).values
+    assert_match "ic.subscription_status IN (4, 5) AND ic.operation_status = 0", client.sql
+  end
+
   test "the BigQuery client refuses to run unconfigured" do
     error = assert_raises(BigQueryClient::QueryError) { BigQueryClient.new(credentials_json: nil, project_id: "p") }
     assert_match(/non configurée/, error.message)

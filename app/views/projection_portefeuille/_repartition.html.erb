@@ -44,7 +44,7 @@
                           <td>
                             <%= link_to e.account.name, e.account.bo_url, target: "_blank", rel: "noopener noreferrer",
                                   title: "Ouvrir #{e.account.name} dans le BO" %>
-                            <small><%= e.account.kind_label %></small>
+                            <small><%= e.account.kind_label %></small><%= onboarding_badge(e.account) %>
                           </td>
                           <td class="numeric"><%= eur.call(e.account.arr.to_f) %></td>
                           <td>

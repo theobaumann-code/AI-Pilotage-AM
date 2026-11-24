@@ -282,6 +282,24 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Claire AM" ], css_select("#capacite-am tbody tr td:first-child").map { |td| td.text.strip }, "an AM sees their own row"
   end
 
+  test "a card whose signed account the projection already gives its AM counts once, among the projected accounts" do
+    BiAccount.create!(kind: "set", bi_id: 2256, name: "Groupe Beta", am_email: @am.email, contracts_count: 2,
+                      onboarding_contracts_count: 2, user_pro_ids: [ 501, 502 ], arr: 6_000, synced_at: Time.current)
+    links = Object.new
+    def links.read(_ids) = { "12" => [ 502 ], "16" => [ 501 ] }
+    DealBoLinks.define_singleton_method(:new) { |**| links }
+    sign_in @admin
+    get onboarding_en_cours_path
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 + 1 déjà projeté", "53" ]
+    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ], "an account projected to another AM doesn't excuse the card"
+
+    get projection_portefeuille_path
+    assert_select ".badge", text: "En onboarding"
+  ensure
+    DealBoLinks.singleton_class.remove_method(:new) if DealBoLinks.singleton_class.method_defined?(:new, false)
+  end
+
   test "an admin creates an Inbound card, which counts in the TAKT, and can delete it" do
     sign_in @am
     post inbound_onboarding_en_cours_path, params: { deal_name: "Boulangerie Inbound", user_id: @am.id }

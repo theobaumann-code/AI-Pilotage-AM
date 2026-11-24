@@ -258,7 +258,8 @@
   <div class="table-toolbar"><h2>Comptes encore attribuables par AM, KAM et Team Leader</h2></div>
   <p class="section-sub">
     Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
-    ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille).
+    ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille). Une carte dont le client signé est
+    déjà dans le portefeuille de son AM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
   </p>
   <% if @capacity.empty? %>
     <p class="empty-state">Personne dans la projection.</p>
@@ -277,7 +278,8 @@
               <td class="numeric"><%= row[:limit] %></td>
               <td class="numeric"><%= row[:comptes] %></td>
               <td class="numeric"><%= row[:remaining] %></td>
-              <td class="numeric"><%= row[:onboarding] %></td>
+              <td class="numeric"><%= row[:onboarding] %><% if row[:projected_cards].positive? %>
+                <small class="muted-count" title="Cartes dont le compte est déjà parmi les comptes projetés">+ <%= row[:projected_cards] %> déjà projeté<%= "s" if row[:projected_cards] > 1 %></small><% end %></td>
               <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
             </tr>
           <% end %>

@@ -169,8 +169,6 @@ class OnboardingEnCoursController < ApplicationController
   # The people who take new accounts: the three AM roles, the KAMs and the team leads.
   CAPACITY_POSTES = [ *User::POSTES_AM, User::POSTE_KAM, User::POSTE_TL_AM, User::POSTE_TL_CSM ].freeze
 
-  # Per AM / KAM / team lead: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
-  # are about to carry). An AM sees their own row.
   # How many of the cards shown (same filters as the board) each AM has to start or has in progress; the AMs with
   # neither are left out. Most loaded first.
   def load_per_am(shown)
@@ -181,17 +179,44 @@ class OnboardingEnCoursController < ApplicationController
     end.sort_by { |row| [ -row[:total], fold(row[:user].name) ] }
   end
 
+  # Per AM / KAM / team lead: the accounts the AM projection still lets them take, less their cards not yet onboarded (accounts they
+  # are about to carry). An AM sees their own row.
+  # A card whose account the projection already gives its AM (an account signed is in the BO, hence in the
+  # projection, long before its onboarding is done) is counted once, among the projected accounts: it is left out of
+  # the cards to add (onboarding) and shown apart (projected_cards).
   def load_capacity
-    pending = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).group(:user_id).count
-    rows = PortfolioProjection.new(suivi: PortfolioSuivi.new("am")).rows.select do |r|
+    projection = PortfolioProjection.new(suivi: PortfolioSuivi.new("am"))
+    cards = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).to_a
+    projected = projected_cards(cards, projection)
+    pending = cards.reject { |c| projected.include?(c.id) }.group_by(&:user_id).transform_values(&:size)
+    already = cards.select { |c| projected.include?(c.id) }.group_by(&:user_id).transform_values(&:size)
+    rows = projection.rows.select do |r|
       user = r[:holder].user
       user && !r[:holder].departing && user.poste.in?(CAPACITY_POSTES) && (@every_am || user == current_user)
     end
     @capacity = rows.map do |r|
       user = r[:holder].user
       { user: user, role: user.poste, limit: r[:limit], comptes: r[:comptes], remaining: r[:remaining],
-        onboarding: pending[user.id].to_i, available: r[:remaining].to_i - pending[user.id].to_i }
+        onboarding: pending[user.id].to_i, projected_cards: already[user.id].to_i,
+        available: r[:remaining].to_i - pending[user.id].to_i }
     end.sort_by { |row| [ -row[:available], fold(row[:user].name) ] }
+  end
+
+  # Ids of the HubSpot cards whose BO account (DealBoLinks: the deal's user pros, within an account's user_pro_ids)
+  # the projection already puts in the card's AM's portfolio. Empty when the BI can't be read: every card then counts.
+  def projected_cards(cards, projection)
+    entries_by_user_pro = projection.entries.each_with_object({}) do |entry, by_id|
+      entry.account.user_pro_ids.each { |id| by_id[id] = entry }
+    end
+    ids = cards.filter_map(&:hubspot_deal_id).uniq.sort
+    return Set.new if ids.empty? || entries_by_user_pro.empty?
+
+    links = DealBoLinks.new.read(ids)
+    cards.select do |card|
+      links.fetch(card.hubspot_deal_id.to_s, []).any? { |id| entries_by_user_pro[id]&.key == "user:#{card.user_id}" }
+    end.to_set(&:id)
+  rescue BigQueryClient::QueryError
+    Set.new
   end
 
   EmptyBoard = Struct.new(:deals, :go_stage_ids, :signed_stage_ids, :pending_stage_ids) do

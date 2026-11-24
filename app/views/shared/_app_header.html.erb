@@ -1,0 +1,21 @@
+<%# SideCare shell header (AppShell in SideCare Analytics): logo + "SideCare / Pilotage AM" on the left, the signed-in
+    person and "Déconnexion" on the right. %>
+<header class="sc-header">
+  <div class="sc-header-inner">
+    <%= link_to root_path, class: "sc-brand", aria: { label: "SideCare Pilotage AM · accueil" } do %>
+      <span class="sc-brand-mark"><img src="/favicon.ico" alt="" width="32" height="32"></span>
+      <span>
+        <span class="sc-brand-name">SideCare</span>
+        <span class="sc-brand-app ui-overline">Pilotage AM</span>
+      </span>
+    <% end %>
+    <div class="sc-account">
+      <%# The role and access stay readable under the name (a TL sees "TL AM · Admin"). %>
+      <span class="sc-account-name"><%= current_user.name %><small><%= current_user.profile_label %></small></span>
+      <span class="sc-avatar app-user-avatar" title="<%= current_user.email %>" aria-hidden="true"><%= user_initials(current_user) %></span>
+      <%= button_to destroy_user_session_path, method: :delete, form_class: "sc-logout" do %>
+        <span class="sc-logout-long">Déconnexion</span><span class="sc-logout-short" aria-hidden="true">Sortir</span>
+      <% end %>
+    </div>
+  </div>
+</header>

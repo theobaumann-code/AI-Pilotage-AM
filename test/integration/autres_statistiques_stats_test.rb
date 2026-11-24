@@ -338,8 +338,8 @@ class AutresStatistiquesStatsTest < ActionDispatch::IntegrationTest
 
     get autres_statistiques_path
     blocks = renewal_card(@response.body).split('<div class="risque-block">').drop(1)
-    assert_match(/color:var\(--red\)">\s*<strong>2\.0 %/, blocks[0], "2% is under the 5% objective")
-    assert_match(/color:var\(--text\)">\s*<strong>7\.0 %/, blocks[1], "7% beats it")
+    assert_match(/color:var\(--sc-danger-text\)">\s*<strong>2\.0 %/, blocks[0], "2% is under the 5% objective")
+    assert_match(/color:var\(--sc-text\)">\s*<strong>7\.0 %/, blocks[1], "7% beats it")
   end
 
   test "renewal by risque has its own Assureur filter that only moves this card, next to the churn one" do

@@ -41,7 +41,7 @@
               <div class="bar-fill" style="width:<%= width.call(rate) %>%;background:<%= color %>;"></div>
               <div class="risque-limit" style="left:<%= width.call(target) %>%;"></div>
             </div>
-            <span class="risque-value" style="color:<%= bad.call(rate) ? "var(--red)" : "var(--text)" %>">
+            <span class="risque-value" style="color:<%= bad.call(rate) ? "var(--sc-danger-text)" : "var(--sc-text)" %>">
               <strong><%= pct.call(rate) %></strong> <small><%= eur.call(r[amount_key]) %></small>
             </span>
           </div>

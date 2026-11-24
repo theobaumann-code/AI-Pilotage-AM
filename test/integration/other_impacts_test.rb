@@ -156,7 +156,7 @@ class OtherImpactsTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get portfolio_path(user_id: @am.id)
     assert_response :success
-    assert_match(/<button type="button" class="button primary" onclick="document.getElementById\('other-impact-dialog'\).showModal\(\)">\+ Autre impact<\/button>/, @response.body)
+    assert_match(/<button type="button" class="ui-button" onclick="document.getElementById\('other-impact-dialog'\).showModal\(\)">\+ Autre impact<\/button>/, @response.body)
 
     dialog = @response.body[/<dialog id="other-impact-dialog".*?<\/dialog>/m]
     assert dialog, "the pop-up is on the page"
@@ -256,7 +256,7 @@ class OtherImpactsTest < ActionDispatch::IntegrationTest
     get portfolio_path(user_id: @am.id)
     table = @response.body[/id="evo-table-frame">.*?<\/turbo-frame>/m]
 
-    headers = table.scan(/<th class="[^"]*">(?:<a[^>]*>)?([^<]+)/).flatten
+    headers = table.scan(/<th[^>]*class="[^"]*"[^>]*>(?:<a[^>]*>)?([^<]+)/).flatten
     assert_equal headers.index("Autre impact") + 1, headers.index("ARR final"), "right before ARR final"
 
     alpha_row = table[/<tr id="#{dom_id_for(@alpha)}">.*?<\/tr>/m]

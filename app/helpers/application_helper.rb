@@ -24,11 +24,69 @@ module ApplicationHelper
     "Non démarré" => "statut-notstarted"
   }.freeze
 
-  # A link of the sidebar, marked as the current page when one of `active_paths` is shown (by default, its own).
-  def app_nav_link(label, path, icon, active_paths: [ path ])
-    active = active_paths.any? { |p| current_page?(p) }
-    link_to path, class: "app-nav-link #{"active" if active}", aria: { current: ("page" if active) } do
-      tag.i(class: icon, aria: { hidden: true }) + tag.span(label)
+  # The sidebar's rubrics, grouped as in SideCare's AppShell. Each item: its label, its path, and the paths that
+  # mark it as the current page (by default, its own). Access rules: "Mon portefeuille" is hidden from read-only
+  # users, the Administration group is for privileged users only.
+  NavItem = Struct.new(:label, :path, :active_paths, keyword_init: true)
+
+  def app_nav_groups
+    @app_nav_groups ||= begin
+      item = ->(label, path, active_paths = [ path ]) { NavItem.new(label: label, path: path, active_paths: active_paths) }
+      renouvellement = []
+      renouvellement << item.call("Mon portefeuille", portfolio_path) unless current_user.read_only?
+      renouvellement << item.call("Vue globale", pilotage_path)
+      # Temporary rubric, to be removed with BiPendingTermination.
+      renouvellement << item.call("Démarches de renouvellement", resiliations_en_attente_path)
+      renouvellement << item.call("Autres statistiques", autres_statistiques_path)
+      renouvellement << item.call("Historique", historique_path)
+      groups = [
+        [ "Renouvellement", renouvellement ],
+        # "Suivi de l'onboarding" is open to everyone, read-only: only administrators assign, exclude, reinstate or
+        # re-read the sources there.
+        [ "Onboarding", [
+          item.call("Onboarding en cours", onboarding_en_cours_path),
+          item.call("Suivi de l'onboarding", pipeline_sales_pro_path, [ pipeline_sales_pro_path, arr_et_primes_path ])
+        ] ]
+      ]
+      if current_user.privileged?
+        groups << [ "Administration", [
+          item.call("Attribution de portefeuille", attribution_portefeuille_path, [ attribution_portefeuille_path, projection_portefeuille_path ]),
+          item.call("Gestion des droits", gestion_droits_path)
+        ] ]
+      end
+      groups
+    end
+  end
+
+  def app_nav_active?(nav_item)
+    nav_item.active_paths.any? { |p| current_page?(p) }
+  end
+
+  # The mobile menu button names the current rubric.
+  def app_nav_active_label
+    app_nav_groups.flat_map(&:last).find { |i| app_nav_active?(i) }&.label || "Pilotage AM"
+  end
+
+  # A link of the sidebar, marked as the current page (aria-current) when one of its active paths is shown.
+  def app_nav_link(nav_item)
+    active = app_nav_active?(nav_item)
+    link_to nav_item.label, nav_item.path, class: "sc-nav-link app-nav-link#{" active" if active}", aria: { current: ("page" if active) }
+  end
+
+  # Initials of the signed-in person for the header's round avatar ("Jeanne Martin" -> "JM").
+  def user_initials(user)
+    initials = user.name.to_s.split(/\s+/).first(2).map { |part| part[0] }.join.upcase
+    initials.presence || "SC"
+  end
+
+  # SideCare page header: eyebrow (the nav group), H1 (the nav label) and one sentence. An optional block goes to
+  # the right of the title (page filters or actions).
+  def page_header(eyebrow:, title:, lede: nil, &block)
+    aside = capture(&block) if block
+    tag.header(class: "ui-page-header") do
+      text = safe_join([ tag.p(eyebrow, class: "ui-eyebrow"), tag.h1(title, class: "ui-page-title"),
+        (tag.p(lede, class: "ui-lede") if lede.present?) ].compact)
+      safe_join([ tag.div(text), aside ].compact)
     end
   end
 
@@ -124,7 +182,7 @@ module ApplicationHelper
     arrow = if pager.sorted_by?(field)
       content_tag(:i, "", class: "fa-regular #{pager.sort_dir == "asc" ? "fa-arrow-up-short-wide" : "fa-arrow-down-wide-short"} sort-arrow")
     end
-    content_tag(:th, class: classes) do
+    content_tag(:th, class: classes, scope: "col") do
       link_to(path, data: table_reload_data) { safe_join([ label, arrow ]) }
     end
   end
@@ -133,10 +191,10 @@ module ApplicationHelper
     content_tag(:div, class: "pagination-bar") do
       safe_join([
         link_to("‹ Précédent", table_query_path(pager.page_param => pager.page - 1),
-          class: "button page-btn#{" disabled" if pager.page <= 1}", data: table_reload_data),
+          class: "ui-button-secondary ui-button-sm page-btn#{" disabled" if pager.page <= 1}", data: table_reload_data),
         content_tag(:span, "Page #{pager.page} / #{pager.total_pages} (#{pluralize(pager.total_count, "résultat")})", class: "page-info"),
         link_to("Suivant ›", table_query_path(pager.page_param => pager.page + 1),
-          class: "button page-btn#{" disabled" if pager.page >= pager.total_pages}", data: table_reload_data)
+          class: "ui-button-secondary ui-button-sm page-btn#{" disabled" if pager.page >= pager.total_pages}", data: table_reload_data)
       ])
     end
   end
@@ -144,7 +202,7 @@ module ApplicationHelper
   # Auto-submits the enclosing form shortly after the user stops typing, so a table's search box filters
   # live (inside its turbo-frame) without waiting for Enter or a button click.
   def live_search_field(name, value, placeholder: "Rechercher une entreprise…")
-    search_field_tag(name, value, placeholder: placeholder, class: "table-search",
+    search_field_tag(name, value, placeholder: placeholder, class: "ui-control table-search", "aria-label": placeholder.delete_suffix("…"),
       oninput: "clearTimeout(this._debounce); this._debounce = setTimeout(() => this.form.requestSubmit(), 350);")
   end
 

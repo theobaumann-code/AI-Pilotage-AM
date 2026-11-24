@@ -1,11 +1,11 @@
-<% content_for :title, "Projection portefeuille - Pilotage NRR" %>
+<% content_for :title, "Attribution de portefeuille · Projection" %>
 <%# Every filter, sort and action here reloads the whole page (no turbo-frames): those reloads are "replace" visits to
     this same page, and this keeps the page where it was instead of jumping back to the top. %>
 <% keep_scroll_on_table_reloads %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% delta = ->(n) { n.zero? ? "" : (n > 0 ? "+#{n}" : n.to_s) } %>
 
-<h1 class="section-title">Attribution portefeuille</h1>
+<%= page_header eyebrow: "Administration", title: "Attribution de portefeuille" %>
 
 <%= render "attribution_portefeuille/view_switch", annee: @annee, current: "projection", suivi: @suivi %>
 
@@ -16,16 +16,16 @@
 </p>
 
 <% if @last_synced_at.nil? %>
-  <p class="notice" style="border-radius:var(--radius-sm);">Aucune donnée BI synchronisée : lancez une synchronisation depuis l'onglet « Attribution · données BI ».</p>
+  <p class="ui-alert ui-alert-info" role="status">Aucune donnée BI synchronisée : lancez une synchronisation depuis l'onglet « Attribution · données BI ».</p>
 <% else %>
   <div class="summary-cards">
     <div class="card"><div class="label">Comptes attribués (BO → projeté)</div><div class="value"><%= @totals[:real_comptes] %> → <%= @totals[:comptes] %></div></div>
     <div class="card"><div class="label">ARR en portefeuille projeté</div><div class="value"><%= eur.call(@totals[:arr]) %></div></div>
-    <div class="card"><div class="label">À réattribuer</div><div class="value" style="color:<%= @reserve[:count] > 0 ? "var(--burgundy)" : "var(--green)" %>"><%= @reserve[:count] %></div><small><%= eur.call(@reserve[:arr]) %></small></div>
+    <div class="card"><div class="label">À réattribuer</div><div class="value" style="color:<%= @reserve[:count] > 0 ? "var(--sc-secondary)" : "var(--sc-success-text)" %>"><%= @reserve[:count] %></div><small><%= eur.call(@reserve[:arr]) %></small></div>
     <div class="card"><div class="label">Plus accompagnés</div><div class="value"><%= @dropped[:count] %></div><small><%= eur.call(@dropped[:arr]) %></small></div>
     <div class="card"><div class="label">Résiliés (hors étude)</div><div class="value"><%= @terminated[:count] %></div><small><%= eur.call(@terminated[:arr]) %></small></div>
-    <div class="card"><div class="label">Capacité restante projetée</div><div class="value" style="color:<%= @totals[:remaining] < 0 ? "var(--red)" : "var(--green)" %>"><%= @totals[:remaining] %></div></div>
-    <div class="card"><div class="label">Dans le rouge</div><div class="value" style="color:<%= @over.any? ? "var(--red)" : "var(--green)" %>"><%= @over.size %></div></div>
+    <div class="card"><div class="label">Capacité restante projetée</div><div class="value" style="color:<%= @totals[:remaining] < 0 ? "var(--sc-danger-text)" : "var(--sc-success-text)" %>"><%= @totals[:remaining] %></div></div>
+    <div class="card"><div class="label">Dans le rouge</div><div class="value" style="color:<%= @over.any? ? "var(--sc-danger-text)" : "var(--sc-success-text)" %>"><%= @over.size %></div></div>
   </div>
 
   <div class="bi-sync-bar">
@@ -35,8 +35,8 @@
       <% end %>
     </span>
     <span style="display:flex;gap:8px;flex-wrap:wrap;">
-      <%= link_to "Exporter le plan de mouvements", export_projection_portefeuille_path(suivi: @suivi), class: "button", data: { turbo: false } %>
-      <%= button_to "Réinitialiser la projection #{who}", projection_portefeuille_path(suivi: @suivi), method: :delete, class: "button ghost-danger",
+      <%= link_to "Exporter le plan de mouvements", export_projection_portefeuille_path(suivi: @suivi), class: "ui-button-secondary", data: { turbo: false } %>
+      <%= button_to "Réinitialiser la projection #{who}", projection_portefeuille_path(suivi: @suivi), method: :delete, class: "ui-button-secondary is-danger",
             form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Effacer tous les #{who} sortants, recrues, équipes et mouvements de la projection #{who} ?" } } %>
     </span>
   </div>

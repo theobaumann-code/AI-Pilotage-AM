@@ -1,4 +1,4 @@
-<% content_for :title, "Suivi de l'onboarding - Pilotage NRR" %>
+<% content_for :title, "Suivi de l'onboarding · Détail par deal" %>
 <%# Filtering, sorting and paging reload the page where it was rather than from the top. %>
 <% keep_scroll_on_table_reloads %>
 <%# Amounts and rates worded as in Analytics' ArrByDealTable: "12 345€", "12,5%". %>
@@ -7,7 +7,7 @@
 <% day = ->(d) { d ? l(Date.iso8601(d), format: "%d/%m/%Y") : "-" } %>
 <% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
 
-<h1 class="section-title">Suivi de l'onboarding</h1>
+<%= page_header eyebrow: "Onboarding", title: "Suivi de l'onboarding" %>
 <%= render "shared/onboarding_tabs" %>
 <p class="section-sub">
   Deals signés dans l'année, chiffres de SideCare Analytics (Performance › ARR et primes), relus toutes les 30 minutes au plus<%
@@ -55,7 +55,7 @@
     <% end %>
   <% end %>
   <% if current_user.privileged? && @arr %>
-    <%= button_to refresh_arr_et_primes_path(request.query_parameters), class: "button filter-panel-action",
+    <%= button_to refresh_arr_et_primes_path(request.query_parameters), class: "ui-button-secondary filter-panel-action",
           form: { class: "filter-panel-action-form" }, data: { turbo_submits_with: "Lecture…" } do %>
       <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Relire Analytics
     <% end %>
@@ -123,7 +123,7 @@
         <%= live_search_field :q, @q, placeholder: "Filtrer (groupe, commercial, AM, risque, assureur, identifiant BO)…" %>
       <% end %>
       <% if @arr %>
-        <%= link_to "Export CSV", export_arr_et_primes_path(request.query_parameters), class: "button", data: { turbo: false } %>
+        <%= link_to "Export CSV", export_arr_et_primes_path(request.query_parameters), class: "ui-button-secondary", data: { turbo: false } %>
       <% end %>
     </div>
   </div>
@@ -132,7 +132,7 @@
     <p class="empty-state" role="alert"><%= @error %></p>
   <% else %>
     <% if @context_error %>
-      <p class="section-sub" role="alert" style="color:var(--red);"><%= @context_error %></p>
+      <p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @context_error %></p>
     <% end %>
     <% basis = @arr.basis %>
     <% if @date_from || @date_to %>
@@ -204,13 +204,13 @@
                 </td>
                 <td class="numeric" title="Salariés visibles / salariés déclarés">
                   <% if (visibility = d.visibility_rate) %>
-                    <span style="font-weight:600;<%= "color:var(--green);" if visibility >= 1 %>"><%= pct.call(visibility) %></span>
+                    <span style="font-weight:600;<%= "color:var(--sc-success-text);" if visibility >= 1 %>"><%= pct.call(visibility) %></span>
                   <% else %>
                     <span class="muted-count">-</span>
                   <% end %>
                 </td>
                 <td class="numeric"><%= d.unestimable? ? "-" : eur.call(d.primes) %></td>
-                <td class="numeric" style="font-weight:600;color:var(--burgundy);"><%= d.unestimable? ? "-" : eur.call(d.arr) %></td>
+                <td class="numeric" style="font-weight:600;color:var(--sc-secondary);"><%= d.unestimable? ? "-" : eur.call(d.arr) %></td>
                 <% by_risk = ArrEtPrimes::RISKS.filter_map { |risk| (r = d.affiliation_rate(risk)) && "#{risk} #{pct.call(r)}" } %>
                 <td class="numeric" title="Salariés affiliés à ce jour / salariés visibles">
                   <% if (affiliation = d.affiliation_rate) %>

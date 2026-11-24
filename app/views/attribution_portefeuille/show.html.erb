@@ -1,9 +1,9 @@
-<% content_for :title, "Attribution portefeuille - Pilotage NRR" %>
+<% content_for :title, "Attribution de portefeuille" %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% bi = @vue == "bi" %>
 <% keep_scroll_on_table_reloads %>
 
-<h1 class="section-title">Attribution portefeuille</h1>
+<%= page_header eyebrow: "Administration", title: "Attribution de portefeuille" %>
 
 <%= render "attribution_portefeuille/view_switch", annee: @annee, current: @vue, suivi: @suivi %>
 
@@ -17,7 +17,7 @@
         <strong>Aucune donnée BI synchronisée pour l'instant.</strong>
       <% end %>
     </span>
-    <%= button_to "Synchroniser maintenant", sync_bi_attribution_portefeuille_path, class: "button", form: { style: "display:inline;" },
+    <%= button_to "Synchroniser maintenant", sync_bi_attribution_portefeuille_path, class: "ui-button-secondary", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Synchronisation…" } %>
   </div>
   <% if @suivi.csm? %>
@@ -39,12 +39,12 @@
 <% end %>
 
 <% if bi && @last_synced_at.nil? %>
-  <p class="notice" style="border-radius:var(--radius-sm);">Lancez une synchronisation pour charger les portefeuilles depuis la BI.</p>
+  <p class="ui-alert ui-alert-info" role="status">Lancez une synchronisation pour charger les portefeuilles depuis la BI.</p>
 <% else %>
   <%# The export carries the request's own query (view, suivi, every table's filters and sort): inside a table's
       frame, that is the frame's request, so the file matches what the table shows right now. %>
   <% export_link = ->(table) { link_to "Exporter CSV", export_attribution_portefeuille_path(request.query_parameters.merge("table" => table)),
-                                 class: "button", data: { turbo: false } } %>
+                                 class: "ui-button-secondary", data: { turbo: false } } %>
   <%= render "repartition", eur: eur, bi: bi, export_link: export_link %>
   <%= render "entreprises", eur: eur, bi: bi, export_link: export_link %>
   <%= render "sans_am", eur: eur, export_link: export_link if bi %>

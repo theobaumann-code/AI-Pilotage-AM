@@ -30,12 +30,12 @@ class HistoriqueQuery
   end
 
   STATUT_COLORS = {
-    "Nouveau contrat" => "var(--primary)",
-    "En cours" => "var(--amber)",
-    "Augmenté" => "var(--green)",
-    "Augmentation particulière" => "var(--burgundy)",
-    "Churné" => "var(--red)",
-    "Churné (subi)" => "var(--text-muted)"
+    "Nouveau contrat" => "var(--sc-primary)",
+    "En cours" => "var(--sc-warning)",
+    "Augmenté" => "var(--sc-success)",
+    "Augmentation particulière" => "var(--sc-secondary)",
+    "Churné" => "var(--sc-danger)",
+    "Churné (subi)" => "var(--sc-chart-slate)"
   }.freeze
 
   def initialize(current_year:, produit: nil, noms: [], statuts: [], ams: [], assureurs: [], years: [],

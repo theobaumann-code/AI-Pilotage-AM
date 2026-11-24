@@ -5,10 +5,11 @@
 # The Équipe / AM filters at the top of the page narrow *every* report to the companies those AMs own (and,
 # for upsells, to the upsells effectively theirs) - see #load_scope.
 class AutresStatistiquesController < ApplicationController
-  # The first five colors are SideCare's brand and semantic tokens; the remaining shades extend them
-  # for charts with many categories while keeping enough contrast against a white card.
-  PALETTE = [ "#ff7b44", "#6d092a", "#3ac26e", "#ffa656", "#3a99ff", "#99536a", "#e85f2a",
-             "#1f9c53", "#3f3f3f", "#b97829", "#76618f", "#2f9e8f", "#c94f4f", "#5a7d9a" ].freeze
+  # Category colors of the SideCare design system (bordeaux, orange, then the --sc-chart-* series and the semantic
+  # tones), as CSS variables: the donut writes them in style="" so the palette follows the tokens.
+  PALETTE = [ "var(--sc-secondary)", "var(--sc-primary)", "var(--sc-chart-blue)", "var(--sc-chart-violet)", "var(--sc-chart-teal)",
+             "var(--sc-chart-pink)", "var(--sc-chart-slate)", "var(--sc-success)", "var(--sc-warning)", "var(--sc-highlight)",
+             "var(--sc-danger)", "var(--sc-text-strong)" ].freeze
 
   def show
     load_scope
@@ -68,8 +69,8 @@ class AutresStatistiquesController < ApplicationController
     nouveau = scope.where(statut_renouvellement: "Nouveau contrat").count
     augmentation = scope.where(statut_renouvellement: [ "Augmenté", "Augmentation particulière" ]).count
     [
-      { label: "Nouveau contrat", value: nouveau, color: "var(--primary)" },
-      { label: "Augmentation", value: augmentation, color: "var(--burgundy)" }
+      { label: "Nouveau contrat", value: nouveau, color: "var(--sc-primary)" },
+      { label: "Augmentation", value: augmentation, color: "var(--sc-secondary)" }
     ]
   end
 
@@ -161,7 +162,7 @@ class AutresStatistiquesController < ApplicationController
   def churn_reasons_by_produit
     churned = @active_deals.select { |d| d.statut_renouvellement == ProduitDeal::CHURNED }
     reasons = [ PilotageController::NOT_QUALIFIED ] + ProduitDeal::CHURN_REASONS
-    colors = { PilotageController::NOT_QUALIFIED => "#c9c9c9" }
+    colors = { PilotageController::NOT_QUALIFIED => "var(--sc-border-strong)" }
     ProduitDeal::CHURN_REASONS.each_with_index { |reason, i| colors[reason] = PALETTE[i % PALETTE.size] }
 
     ProduitDeal::PRODUITS.index_with do |produit|
@@ -268,9 +269,9 @@ class AutresStatistiquesController < ApplicationController
   # figure isn't tied to any AM, so it drops out as soon as an Équipe/AM filter narrows the page.
   def accompagnement_split
     accompagne = @active_deals.reject(&:churned?).sum { |d| d.arr.to_f }
-    slices = [ { label: "Accompagné", value: accompagne, color: "var(--primary)" } ]
+    slices = [ { label: "Accompagné", value: accompagne, color: "var(--sc-primary)" } ]
     unless @filter_active
-      slices << { label: "Non accompagné", value: AppSetting.instance.arr_non_accompagne.to_f, color: "var(--burgundy)" }
+      slices << { label: "Non accompagné", value: AppSetting.instance.arr_non_accompagne.to_f, color: "var(--sc-secondary)" }
     end
     slices
   end

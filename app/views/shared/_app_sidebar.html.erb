@@ -1,41 +1,29 @@
-<aside class="app-sidebar">
-  <div class="app-sidebar-main">
-    <%= link_to portfolio_path, class: "app-brand", aria: { label: "SideCare — accueil Pilotage AM" } do %>
-      <%= image_tag "sidecare.svg", alt: "SideCare", width: 142, height: 26 %>
-      <span>Pilotage AM</span>
+<%# SideCare shell sidebar (AppShell in SideCare Analytics): 264px, glued to the window's left edge on desktop; on
+    a phone, a button naming the current rubric opens the same navigation in a modal <dialog> (app-menu controller,
+    which copies the navigation into it so it's written once). Who sees which rubric: see app_nav_groups. %>
+<aside class="sc-sidebar" data-controller="app-menu">
+  <button class="sc-menu-button" type="button" aria-expanded="false" aria-controls="sc-mobile-navigation"
+          data-app-menu-target="button" data-action="app-menu#toggle">
+    <span><%= app_nav_active_label %></span><span aria-hidden="true">Menu ☰</span>
+  </button>
+  <nav class="sc-nav" aria-label="Navigation principale" data-app-menu-target="nav">
+    <% app_nav_groups.each do |label, items| %>
+      <div class="sc-nav-group">
+        <p class="ui-overline"><%= label %></p>
+        <ul>
+          <% items.each do |item| %>
+            <li><%= app_nav_link item %></li>
+          <% end %>
+        </ul>
+      </div>
     <% end %>
-
-    <nav class="app-navigation" aria-label="Navigation principale">
-      <div class="app-nav-group">Renouvellement</div>
-      <% unless current_user.read_only? %>
-        <%= app_nav_link "Mon portefeuille", portfolio_path, "fa-regular fa-folder-open" %>
-      <% end %>
-      <%= app_nav_link "Vue globale", pilotage_path, "fa-regular fa-chart-bar" %>
-      <%# Temporary rubric, to be removed with BiPendingTermination. %>
-      <%= app_nav_link "Démarches de renouvellement", resiliations_en_attente_path, "fa-solid fa-file-signature" %>
-      <%= app_nav_link "Autres statistiques", autres_statistiques_path, "fa-solid fa-chart-pie" %>
-      <%= app_nav_link "Historique", historique_path, "fa-regular fa-clock" %>
-
-      <div class="app-nav-group app-nav-group-secondary">Onboarding</div>
-      <%= app_nav_link "Onboarding en cours", onboarding_en_cours_path, "fa-solid fa-person-walking-arrow-right" %>
-      <%# Open to everyone, read-only: only administrators assign, exclude, reinstate or re-read the sources there. %>
-      <%= app_nav_link "Suivi de l'onboarding", pipeline_sales_pro_path, "fa-solid fa-list-check",
-            active_paths: [ pipeline_sales_pro_path, arr_et_primes_path ] %>
-
-      <% if current_user.privileged? %>
-        <div class="app-nav-group app-nav-group-secondary">Administration</div>
-        <%= app_nav_link "Attribution de portefeuille", attribution_portefeuille_path, "fa-solid fa-scale-balanced",
-              active_paths: [ attribution_portefeuille_path, projection_portefeuille_path ] %>
-        <%= app_nav_link "Gestion des droits", gestion_droits_path, "fa-regular fa-address-card" %>
-      <% end %>
-    </nav>
-  </div>
-
-  <div class="app-sidebar-account">
-    <span class="app-user-avatar" aria-hidden="true"><%= current_user.name.to_s.first&.upcase %></span>
-    <span class="app-user-details"><strong><%= current_user.name %></strong><small><%= current_user.profile_label %></small></span>
-    <%= button_to destroy_user_session_path, method: :delete, class: "app-signout", title: "Se déconnecter", aria: { label: "Se déconnecter" } do %>
-      <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
-    <% end %>
-  </div>
+  </nav>
+  <dialog class="sc-dialog" id="sc-mobile-navigation" aria-labelledby="sc-mobile-navigation-title"
+          data-app-menu-target="dialog" data-action="click->app-menu#backdrop keydown->app-menu#trap close->app-menu#closed">
+    <div class="sc-dialog-head">
+      <h2 id="sc-mobile-navigation-title">Navigation</h2>
+      <button class="sc-dialog-close" type="button" data-action="app-menu#close">Fermer ×</button>
+    </div>
+    <div data-app-menu-target="slot"></div>
+  </dialog>
 </aside>

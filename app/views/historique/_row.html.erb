@@ -22,7 +22,7 @@
       <% if r.churned? %>
         —
       <% else %>
-        <span style="color:<%= r.taux.to_f >= 0 ? "var(--green)" : "var(--red)" %>"><%= r.taux.to_f >= 0 ? "+" : "" %><%= r.taux.to_f %>%</span>
+        <span style="color:<%= r.taux.to_f >= 0 ? "var(--sc-success-text)" : "var(--sc-danger-text)" %>"><%= r.taux.to_f >= 0 ? "+" : "" %><%= r.taux.to_f %>%</span>
       <% end %>
     <% end %>
   </td>

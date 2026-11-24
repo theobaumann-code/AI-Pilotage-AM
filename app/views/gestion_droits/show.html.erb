@@ -1,12 +1,12 @@
-<% content_for :title, "Gestion des droits — Pilotage NRR" %>
+<% content_for :title, "Gestion des droits" %>
 
-<h1 class="section-title">Gestion des droits</h1>
+<%= page_header eyebrow: "Administration", title: "Gestion des droits" %>
 <p class="section-sub">Le <strong>rôle</strong> est la fonction de la personne dans l'organisation (AM, KAM, TL AM…) ; l'<strong>accès</strong> décide de ce qu'elle peut faire sur le site (Admin, Utilisateur, Lecteur). Les deux se règlent séparément.</p>
 
 <div class="toolbar">
   <div class="spacer"></div>
   <details>
-    <summary class="button">+ Nouvel AM</summary>
+    <summary class="ui-button-secondary">+ Nouvel AM</summary>
     <div class="modal-box" style="margin:12px 0 0;">
       <%= form_with model: User.new, url: users_path do |f| %>
         <div class="modal-body">
@@ -29,8 +29,8 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="button ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
-          <%= f.submit "Ajouter l'AM", class: "button primary" %>
+          <button type="button" class="ui-button-secondary" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+          <%= f.submit "Ajouter l'AM", class: "ui-button" %>
         </div>
       <% end %>
     </div>
@@ -63,7 +63,7 @@
             <%= sortable_th(@am_pager, :arr_final, "ARR final") %>
             <%= sortable_th(@am_pager, :nrr, "NRR %") %>
             <%= sortable_th(@am_pager, :statut, "Statut") %>
-            <th></th>
+            <th scope="col"></th>
           </tr>
         </thead>
         <tbody>
@@ -82,8 +82,8 @@
                 </td>
                 <td class="numeric"><%= s.count %></td>
                 <td class="numeric"><%= number_to_currency(s.arr_initial, unit: "€", format: "%n %u", precision: 0) %></td>
-                <td class="numeric" style="color:var(--red)"><%= number_to_currency(s.churned, unit: "€", format: "%n %u", precision: 0) %></td>
-                <td class="numeric" style="color:var(--green)"><%= number_to_currency(s.upsold, unit: "€", format: "%n %u", precision: 0) %></td>
+                <td class="numeric" style="color:var(--sc-danger-text)"><%= number_to_currency(s.churned, unit: "€", format: "%n %u", precision: 0) %></td>
+                <td class="numeric" style="color:var(--sc-success-text)"><%= number_to_currency(s.upsold, unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="numeric"><%= number_to_currency(s.renewed_arr, unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="numeric"><%= number_to_currency(s.arr_final, unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="nrr-cell numeric"><%= number_with_precision(s.nrr, precision: 1) %>%</td>
@@ -134,8 +134,8 @@
           <p class="section-sub" style="margin:0;">Changer le rôle propose l'accès habituel de ce rôle ; il reste modifiable.</p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="button ghost-burgundy" onclick="document.getElementById('edit-am-panel').style.display='none';">Annuler</button>
-          <%= submit_tag "Enregistrer", class: "button primary" %>
+          <button type="button" class="ui-button-secondary" onclick="document.getElementById('edit-am-panel').style.display='none';">Annuler</button>
+          <%= submit_tag "Enregistrer", class: "ui-button" %>
         </div>
       <% end %>
     </div>

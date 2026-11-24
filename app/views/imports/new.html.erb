@@ -1,7 +1,7 @@
-<% content_for :title, "Import CSV — Pilotage NRR" %>
+<% content_for :title, "Import en masse (CSV)" %>
 
-<h1 class="section-title">Import en masse (CSV)</h1>
-<p class="section-sub">Importez plusieurs contrats en une fois, ou mettez à jour des contrats existants.</p>
+<%= page_header eyebrow: "Renouvellement", title: "Import en masse (CSV)",
+      lede: "Importez plusieurs contrats en une fois, ou mettez à jour des contrats existants." %>
 
 <div class="section-card">
   <%= form_with url: preview_import_path, method: :post, multipart: true, data: { turbo: false } do %>
@@ -20,10 +20,10 @@
       </label>
     </div>
     <div class="modal-row">
-      <%= link_to import_template_path(type: "produit"), class: "button" do %>
+      <%= link_to import_template_path(type: "produit"), class: "ui-button-secondary" do %>
         <i class="fa-solid fa-download"></i> Télécharger le modèle (Produits)
       <% end %>
-      <%= link_to import_template_path(type: "upsell"), class: "button" do %>
+      <%= link_to import_template_path(type: "upsell"), class: "ui-button-secondary" do %>
         <i class="fa-solid fa-download"></i> Télécharger le modèle (Upsells)
       <% end %>
     </div>
@@ -32,7 +32,7 @@
         <textarea name="csv_text" rows="8" style="width:100%;font-family:monospace;"><%= @csv_text if @csv_text.present? %></textarea>
       </label>
     </div>
-    <button type="submit" class="button primary">Analyser</button>
+    <button type="submit" class="ui-button">Analyser</button>
   <% end %>
 
   <div class="hint-box" style="margin-top:20px;">
@@ -66,17 +66,17 @@
       <table class="deals-table">
         <thead>
           <tr>
-            <th>Statut</th>
-            <th>AM</th>
-            <th>Entreprise</th>
-            <th>Produit</th>
+            <th scope="col">Statut</th>
+            <th scope="col">AM</th>
+            <th scope="col">Entreprise</th>
+            <th scope="col">Produit</th>
             <% if @result.deal_type == "upsell" %>
-              <th>Nb salariés</th>
-              <th>% de chance</th>
-              <th>Statut signature</th>
+              <th scope="col">Nb salariés</th>
+              <th scope="col">% de chance</th>
+              <th scope="col">Statut signature</th>
             <% else %>
-              <th>ARR</th>
-              <th>Statut renouvellement</th>
+              <th scope="col">ARR</th>
+              <th scope="col">Statut renouvellement</th>
             <% end %>
           </tr>
         </thead>
@@ -102,7 +102,7 @@
               <td><span class="badge warn">MàJ</span></td>
               <td><%= u.am_name %><% if u.existing_am_name != u.am_name %> <span class="badge warn">réaffecté</span><% end %></td>
               <td><%= u.company_name %></td>
-              <td colspan="<%= @result.deal_type == "upsell" ? 4 : 3 %>" style="color:var(--text-muted)"><%= u.attrs.size %> champ(s) modifié(s)</td>
+              <td colspan="<%= @result.deal_type == "upsell" ? 4 : 3 %>" style="color:var(--sc-text-secondary)"><%= u.attrs.size %> champ(s) modifié(s)</td>
             </tr>
           <% end %>
           <% if @result.to_create.empty? && @result.to_update.empty? %>
@@ -113,10 +113,10 @@
     </div>
 
     <% @result.warnings.each do |w| %>
-      <p style="color:var(--amber);font-size:13px;">⚠ <%= w %></p>
+      <p style="color:var(--sc-warning-text);font-size:13px;">⚠ <%= w %></p>
     <% end %>
     <% @result.errors.each do |e| %>
-      <p style="color:var(--red);font-size:13px;"><%= e %></p>
+      <p style="color:var(--sc-danger-text);font-size:13px;"><%= e %></p>
     <% end %>
 
     <% if @result.valid_for_apply? %>
@@ -124,7 +124,7 @@
         <%= hidden_field_tag :deal_type, @deal_type %>
         <%= hidden_field_tag :csv_text, @csv_text %>
         <%= hidden_field_tag :return_to, @return_to if @return_to.present? %>
-        <button type="submit" class="button primary">Confirmer l'import</button>
+        <button type="submit" class="ui-button">Confirmer l'import</button>
       <% end %>
     <% end %>
   </div>

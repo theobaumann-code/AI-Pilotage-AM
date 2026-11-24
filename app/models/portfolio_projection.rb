@@ -109,9 +109,10 @@ class PortfolioProjection
     @holders.select { |h| !h.departing && h.key.start_with?("user:", "team:", recruits ? "recruit:" : "user:") }
   end
 
-  # Per holder: real (BO) and projected accounts / ARR, against their ceiling.
+  # Per holder: real (BO) and projected accounts / ARR, against their ceiling. Accounts terminated or left to reassign
+  # in the projection are counted on neither side - not even in their BO holder's portfolio.
   def rows
-    real = @entries.group_by(&:bo_key)
+    real = @entries.reject { |e| e.key.in?([ TERMINATED, RESERVE ]) }.group_by(&:bo_key)
     projected = @entries.group_by(&:key)
     @holders.map do |h|
       real_accounts = real.fetch(h.key, [])

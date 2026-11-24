@@ -119,6 +119,13 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     bulk("reserve", all_filtered: "1", pc_owners: [ "Alice" ])
     assert_equal [ "À réattribuer", "À réattribuer", "Bob" ], [ owner_of(@a1), owner_of(@a2), owner_of(@b1) ]
     assert_equal 2, @controller.instance_variable_get(:@reserve)[:count]
+    assert_equal [ 0, 0 ], [ rows["Alice"][:real_comptes], rows["Alice"][:real_arr] ], "accounts to reassign count on neither side"
+    assert_equal [ "Compte Proj 3" ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name },
+                 "hidden from the accounts table by default"
+    get projection_portefeuille_path(pc_owners: [ "À réattribuer" ])
+    assert_equal 2, @controller.instance_variable_get(:@pc_total)[:count]
+    get projection_portefeuille_path(pc_movements: [ "Retiré à l'AM" ])
+    assert_equal 2, @controller.instance_variable_get(:@pc_total)[:count]
 
     bulk("drop", all_filtered: "1", pc_owners: [ "À réattribuer" ])
     assert_equal "Non accompagné", owner_of(@a1)
@@ -236,8 +243,10 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
       get projection_portefeuille_path(params)
       @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }.sort
     }
-    assert_equal [ "Compte Proj 1", "Compte Proj 2", "Compte Proj 4" ], names.call(pc_concerned: [ "Alice" ]),
-      "Alice's accounts in the BO (kept or lost) and the one she gains"
+    assert_equal [ "Compte Proj 1", "Compte Proj 4" ], names.call(pc_concerned: [ "Alice" ]),
+      "Alice's accounts in the BO (kept or lost) and the one she gains - the one to reassign isn't counted"
+    assert_equal [ "Compte Proj 1", "Compte Proj 2", "Compte Proj 4" ],
+      names.call(pc_concerned: [ "Alice" ], pc_owners: [ "À réattribuer", "Bob", "Alice" ]), "unless asked for"
     assert_equal [ "Compte Proj 1", "Compte Proj 3" ], names.call(pc_concerned: [ "Bob" ])
     assert_equal [ "Compte Proj 1" ], names.call(pc_movements: [ "Réattribué" ])
     assert_equal [ "Compte Proj 2" ], names.call(pc_movements: [ "Retiré à l'AM" ])
@@ -274,7 +283,8 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     bulk("terminate", keys: [ key(@a1) ])
     assert_match "1 compte mis à jour", flash[:notice]
     r = rows
-    assert_equal [ 2, 1, 4_000.0 ], [ r["Alice"][:real_comptes], r["Alice"][:comptes], r["Alice"][:arr] ], "out of Alice's projected portfolio"
+    assert_equal [ 1, 1, 4_000.0, 4_000.0 ], [ r["Alice"][:real_comptes], r["Alice"][:comptes], r["Alice"][:real_arr], r["Alice"][:arr] ],
+                 "out of Alice's portfolio, on the BO side too"
     assert_equal [ 1, 10_000.0 ], @controller.instance_variable_get(:@terminated).values_at(:count, :arr)
     assert_equal 0, @controller.instance_variable_get(:@reserve)[:count], "not in the reserve either"
     listed = @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }

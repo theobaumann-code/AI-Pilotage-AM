@@ -267,6 +267,11 @@ class ProjectionPortefeuilleController < ApplicationController
     unless @pc_movements.include?(TERMINATED_MOVEMENT)
       rows = rows.reject { |e| e.key == PortfolioProjection::TERMINATED }
     end
+    # Accounts to reassign aren't counted either: listed only when asked for (AM projeté = À réattribuer, or the
+    # Mouvement that put them there), to give them to someone.
+    unless @pc_owners.include?(projection.label(PortfolioProjection::RESERVE)) || (@pc_movements & [ removed_movement, "#{who} sortant" ]).any?
+      rows = rows.reject { |e| e.key == PortfolioProjection::RESERVE }
+    end
     rows = rows.select { |e| e.account.name.to_s.downcase.include?(@pc_q.downcase) } if @pc_q.present?
     # An AM is concerned by an account they hold in the BO or are given in the projection - gained or lost.
     rows = rows.select { |e| (@pc_concerned & [ projection.label(e.bo_key), projection.label(e.key) ]).any? } if @pc_concerned.present?

@@ -133,8 +133,10 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_in_delta 3420, data["signedArr"], 0.001
     assert_in_delta 5130, data["projectedArr"], 0.001
     assert_equal %w[byAccountManager campaignYear fetchedAt projectedArr schemaVersion signedArr], data.keys.sort
-    assert_equal [ { "accountManager" => "Export reader", "projectedArr" => 5130.0, "signedArr" => 3420.0 } ],
-      data["byAccountManager"].map { |row| row.merge("projectedArr" => row["projectedArr"].round(3), "signedArr" => row["signedArr"].round(3)) }
+    assert_equal [ { "accountManager" => "Export reader", "projectedArr" => 5130.0, "signedArr" => 3420.0,
+      "projectedByRisk" => { "health" => 0.0, "provident" => 5130.0 } } ],
+      data["byAccountManager"].map { |row| row.merge("projectedArr" => row["projectedArr"].round(3), "signedArr" => row["signedArr"].round(3),
+        "projectedByRisk" => row["projectedByRisk"].transform_values { |value| value.round(3) }) }
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_equal before, UpsellDeal.order(:id).pluck(:id, :arr, :probabilite_signature, :updated_at)
   end
@@ -155,6 +157,20 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_not data.key?("inProgressRows")
   end
 
+  test "active rows list every product still followed, with its churn probability, zero included" do
+    @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "Generali",
+      statut_renouvellement: "En cours", taux: 5, arr: 300, risque_churn: 0)
+    @company.produit_deals.create!(produit: "Prévoyance", college: "Non cadre", assureur: "Generali",
+      statut_renouvellement: "Churné", taux: 0, arr: 50, risque_churn: 100)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_not response.parsed_body.key?("activeRows")
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_active: "true" }, headers: auth
+    assert_response :success
+    rows = response.parsed_body["activeRows"]
+    assert_equal [ "Augmenté", "En cours", "Nouveau contrat" ], rows.map { |row| row["status"] }.sort
+    assert_equal [ 0.0 ], rows.map { |row| row["churnRiskPercent"] }.uniq
+  end
+
   test "cross-sell per AM follows an upsell reassigned to another AM" do
     other = User.create!(name: "Autre AM", email: "autre-am@example.com")
     @company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 100, statut_signature: "Signé", probabilite_signature: 100)
@@ -164,6 +180,17 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     rows = response.parsed_body["byAccountManager"].to_h { |row| [ row["accountManager"], row["projectedArr"].round(3) ] }
     assert_equal({ "Autre AM" => 3420.0, "Export reader" => 3420.0 }, rows)
     assert_in_delta rows.values.sum, response.parsed_body["projectedArr"], 0.001
+  end
+
+  test "cross-sell per AM splits a Mutuelle/Prévoyance upsell like its per-employee rates" do
+    @company.upsell_deals.create!(produit: "Mutuelle/Prévoyance", nombre_salaries: 100, statut_signature: "Signé", probabilite_signature: 100)
+    @company.upsell_deals.create!(produit: "Mutuelle", nombre_salaries: 10, statut_signature: "En cours", probabilite_signature: 50)
+    get "/api/internal/cross-sell", params: { campaign_year: 2026 }, headers: auth
+    row = response.parsed_body["byAccountManager"].sole
+    mutuelle = UpsellDeal.rate_per_employee_for("Mutuelle")
+    assert_in_delta mutuelle * 100 + mutuelle * 10 * 0.5, row["projectedByRisk"]["health"], 0.01
+    assert_in_delta UpsellDeal.rate_per_employee_for("Prévoyance") * 100, row["projectedByRisk"]["provident"], 0.01
+    assert_in_delta row["projectedArr"], row["projectedByRisk"].values.sum, 0.01
   end
 
   private

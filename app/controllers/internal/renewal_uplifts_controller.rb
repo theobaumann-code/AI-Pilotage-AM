@@ -14,8 +14,10 @@ module Internal
       include_new_contracts = params[:include_new_contracts] == "true"
       include_churn = params[:include_churn] == "true"
       include_churn_risk = params[:include_churn_risk] == "true"
+      include_active = params[:include_active] == "true"
       deals = ProduitDeal.includes(:company).order(:id).to_a
       at_risk = include_churn_risk ? deals.reject(&:churned?).select { |deal| deal.risque_churn.to_f.positive? } : []
+      active = include_active ? deals.reject(&:churned?) : []
       unless include_in_progress
         deals = deals.select { |deal| [ "Augmenté", *("Nouveau contrat" if include_new_contracts),
           *(ProduitDeal::CHURNED_STATUSES if include_churn) ].include?(deal.statut_renouvellement) }
@@ -40,6 +42,11 @@ module Internal
       # probability, like the projected ARR here (risk_adjusted_final_arr).
       if include_churn_risk
         data[:churnRiskRows] = at_risk.map { |deal| renewal_row(deal).merge(churnRiskPercent: deal.risque_churn.to_f) }
+      end
+      # Every product the AM still follows, whatever its status, with its churn probability (0 included): until the
+      # campaign's year end, Analytics' NRR takes the AM's view over a termination letter recorded in the BO.
+      if include_active
+        data[:activeRows] = active.map { |deal| renewal_row(deal).merge(churnRiskPercent: deal.risque_churn.to_f) }
       end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
@@ -67,7 +74,11 @@ module Internal
       # like "Mon portefeuille". Analytics' NRR adds it to that AM's book when filtered on an AM or a team.
       by_am = summary.upsell_deals.group_by { |deal| (deal.user || deal.company.user)&.name.to_s }
         .map { |name, deals| { accountManager: name, projectedArr: deals.sum(&:projection).to_f,
-          signedArr: deals.select(&:signed?).sum(&:upsell_amount).to_f } }
+          signedArr: deals.select(&:signed?).sum(&:upsell_amount).to_f,
+          projectedByRisk: {
+            health: deals.sum { |deal| deal.projection.to_f * health_share(deal.produit) },
+            provident: deals.sum { |deal| deal.projection.to_f * (1 - health_share(deal.produit)) }
+          } } }
         .reject { |row| row[:projectedArr].zero? && row[:signedArr].zero? }
         .sort_by { |row| row[:accountManager] }
       response.headers["Cache-Control"] = "no-store"
@@ -76,6 +87,12 @@ module Internal
     end
 
     private
+
+    # Part of an upsell's ARR that is health: a "Mutuelle/Prévoyance" upsell splits like its per-employee rates.
+    def health_share(produit)
+      total = UpsellDeal.rate_per_employee_for(produit)
+      total.positive? ? UpsellDeal.rate_per_employee_for("Mutuelle") * (produit.to_s.include?("Mutuelle") ? 1 : 0) / total : 0.0
+    end
 
     def renewal_row(deal)
       { id: deal.id.to_s, clientName: deal.company.name, product: deal.produit,

@@ -49,15 +49,24 @@ class ProjectionPortefeuilleController < ApplicationController
   # From an account in "Répartition projetée": changes who follows it on the other side (its CSM on the AM page, its
   # AM on the CSM page) in that side's projection - target "revert" gives it back to the BO's - then comes back to
   # this page, with the holder's list still open (proj_open).
-  def assign_other
-    other = PortfolioProjection.new(suivi: @suivi.other)
-    action = params[:target] == "revert" ? "revert" : "assign"
-    result = other.apply!([ params[:key].to_s ], action: action, target: params[:target].presence, by: current_user)
+  # side "own": the account's holder in this page's projection instead (its AM on the AM page, its CSM on the CSM
+  # one), which can also be taken off them ("reserve": to reassign).
+  def assign_holder
+    own = params[:side] == "own"
+    projection = own ? PortfolioProjection.new(suivi: @suivi) : PortfolioProjection.new(suivi: @suivi.other)
+    role = own ? who : other_who
+    target = params[:target].to_s
+    action = if target == "revert" then "revert"
+    elsif target == "reserve" && own then "reserve"
+    else "assign"
+    end
+    result = projection.apply!([ params[:key].to_s ], action: action, target: target.presence, by: current_user)
     if result[:done] > 0
-      account = other.active_accounts.find { |a| PortfolioProjection.key_of(a) == params[:key] }
-      redirect_to back_path("repartition"), notice: "#{account&.name || "Compte"} : #{other_who} projeté mis à jour."
+      account = projection.active_accounts.find { |a| PortfolioProjection.key_of(a) == params[:key] }
+      redirect_to back_path("repartition"), notice: "#{account&.name || "Compte"} : #{role} projeté mis à jour."
     else
-      redirect_to back_path("repartition"), alert: "Une recrue ne peut recevoir qu'un compte qui a déjà un #{other_who} dans le BO."
+      redirect_to back_path("repartition"),
+        alert: "Un compte sans #{role} dans le BO ne peut aller ni à une recrue, ni dans « À réattribuer »."
     end
   rescue PortfolioProjection::Error => error
     redirect_to back_path("repartition"), alert: error.message

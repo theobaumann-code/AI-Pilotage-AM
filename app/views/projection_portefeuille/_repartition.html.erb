@@ -37,8 +37,11 @@
               <% if r[:entries].any? %>
                 <details class="repartition-comptes" <%= "open" if params[:proj_open] == h.key %>>
                   <summary>Voir les <%= pluralize(r[:entries].size, "compte") %></summary>
+                  <%# AM then CSM on both pages: this page's holder first on the AM one, second on the CSM one. %>
+                  <% sides = @suivi.csm? ? %w[other own] : %w[own other] %>
                   <table class="repartition-comptes-list">
-                    <thead><tr><th scope="col">Compte</th><th scope="col" class="numeric">ARR (€)</th><th scope="col">Dans le BO</th><th scope="col"><%= other_who %> projeté</th></tr></thead>
+                    <thead><tr><th scope="col">Compte</th><th scope="col" class="numeric">ARR (€)</th><th scope="col">Dans le BO</th>
+                      <% sides.each do |side| %><th scope="col"><%= side == "own" ? who : other_who %> projeté</th><% end %></tr></thead>
                     <tbody>
                       <% r[:entries].each do |e| %>
                         <tr>
@@ -55,7 +58,7 @@
                               <span class="muted-count">Inchangé</span>
                             <% end %>
                           </td>
-                          <%= render "autre_editable_cell", entry: e, holder: h %>
+                          <% sides.each do |side| %><%= render "holder_editable_cell", entry: e, holder: h, side: side %><% end %>
                         </tr>
                       <% end %>
                     </tbody>

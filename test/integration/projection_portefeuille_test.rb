@@ -77,7 +77,7 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
   test "the other side's holder is changed from the Répartition projetée, in that side's projection" do
     csm_labels = -> { PortfolioProjection.new(suivi: PortfolioSuivi.new("csm")).labels_of(key(@a2)) }
     # @a2 has no CSM and is too small for "Comptes sans CSM": the CSM projection doesn't track it yet.
-    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "user:#{@bob.id}", proj_open: "user:#{@alice.id}" }
+    post assign_holder_projection_portefeuille_path, params: { key: key(@a2), target: "user:#{@bob.id}", proj_open: "user:#{@alice.id}" }
     assert_redirected_to projection_portefeuille_path(proj_open: "user:#{@alice.id}", anchor: "repartition")
     assert_match "CSM projeté mis à jour", flash[:notice]
     assert_equal({ bo: "Sans CSM", projected: "Bob" }, csm_labels.call)
@@ -87,15 +87,43 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_select "#repartition details.autre-edit summary", text: "Bob"
     assert_equal "Alice", owner_of(@a2), "the AM projection doesn't move"
 
-    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "revert" }
+    post assign_holder_projection_portefeuille_path, params: { key: key(@a2), target: "revert" }
     assert_equal "Sans CSM", csm_labels.call[:projected]
 
     # On the CSM page, the AM side is changed the same way.
-    post assign_other_projection_portefeuille_path, params: { suivi: "csm", key: key(@b1), target: "user:#{@alice.id}" }
+    post assign_holder_projection_portefeuille_path, params: { suivi: "csm", key: key(@b1), target: "user:#{@alice.id}" }
     assert_redirected_to projection_portefeuille_path(suivi: "csm", anchor: "repartition")
     assert_equal "Alice", owner_of(@b1)
 
-    post assign_other_projection_portefeuille_path, params: { key: key(@a2), target: "" }
+    post assign_holder_projection_portefeuille_path, params: { key: key(@a2), target: "" }
+    assert_equal "Destinataire introuvable.", flash[:alert]
+  end
+
+  test "this page's own holder is changed from the Répartition projetée too, AM column first then CSM" do
+    @b1.update!(csm_email: "alice@sidecare.com")
+    csm_owner = -> { PortfolioProjection.new(suivi: PortfolioSuivi.new("csm")).labels_of(key(@b1))[:projected] }
+
+    get projection_portefeuille_path(suivi: "csm")
+    assert_equal [ "AM projeté", "CSM projeté" ], css_select("#repartition .repartition-comptes-list").first.css("th").map(&:text).last(2)
+    assert_select "#repartition details.autre-edit summary", text: "Alice"
+
+    # On the CSM page, "own" is the CSM: @b1 goes from Alice to Bob in the CSM projection, its AM stays Bob.
+    post assign_holder_projection_portefeuille_path, params: { suivi: "csm", side: "own", key: key(@b1), target: "user:#{@bob.id}" }
+    assert_redirected_to projection_portefeuille_path(suivi: "csm", anchor: "repartition")
+    assert_match "CSM projeté mis à jour", flash[:notice]
+    assert_equal "Bob", csm_owner.call
+    assert_equal "Bob", owner_of(@b1)
+
+    post assign_holder_projection_portefeuille_path, params: { suivi: "csm", side: "own", key: key(@b1), target: "reserve" }
+    assert_equal "À réattribuer", csm_owner.call
+
+    # The AM page shows its own column first.
+    get projection_portefeuille_path
+    assert_equal [ "AM projeté", "CSM projeté" ], css_select("#repartition .repartition-comptes-list").first.css("th").map(&:text).last(2)
+    post assign_holder_projection_portefeuille_path, params: { side: "own", key: key(@a1), target: "user:#{@bob.id}" }
+    assert_equal "Bob", owner_of(@a1)
+    # "reserve" is only for this page's side.
+    post assign_holder_projection_portefeuille_path, params: { key: key(@a1), target: "reserve" }
     assert_equal "Destinataire introuvable.", flash[:alert]
   end
 

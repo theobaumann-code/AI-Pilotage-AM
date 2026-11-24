@@ -1,0 +1,27 @@
+<%# "Répartition projetée": who follows the account, changed by clicking the name. side "own": its holder in this page's
+    projection (the AM on the AM page, the CSM on the CSM one); "other": the other side's (see _autre_cell), in that
+    side's projection. holder: whose list the account is in, reopened after the change. %>
+<% own = side == "own" %>
+<% role = own ? who : other_who %>
+<% labels = own ? { bo: @projection.label(entry.bo_key), projected: @projection.label(entry.key) } : other_labels(entry) %>
+<% targets = own ? @targets : other_targets %>
+<td>
+  <details class="autre-edit">
+    <summary title="Changer le <%= role %> projeté de <%= entry.account.name %>"><%= labels[:projected] %></summary>
+    <%= form_with url: assign_holder_projection_portefeuille_path, method: :post, class: "autre-edit-form", data: { turbo_action: "replace" } do %>
+      <%= preserved_query_fields(:proj_open) %>
+      <%= hidden_field_tag :proj_open, holder.key, id: nil %>
+      <%= hidden_field_tag :key, entry.account_key, id: nil %>
+      <%= hidden_field_tag :side, side, id: nil %>
+      <% others = { "BO" => [ [ "Revenir au BO (#{labels[:bo]})", "revert" ] ] } %>
+      <% others["Autre"] = [ [ "Retirer (à réattribuer)", "reserve" ] ] if own %>
+      <%= select_tag :target, grouped_options_for_select(
+            { "#{role} de l'outil" => targets.select(&:user).map { |h| [ h.name, h.key ] },
+              "Recrues fictives" => targets.select(&:recruit?).map { |h| [ "#{h.name} (recrue)", h.key ] },
+              "Équipes" => targets.select(&:team?).map { |h| [ "#{h.name} (équipe)", h.key ] } }.merge(others).reject { |_, v| v.empty? }),
+            include_blank: "Choisir un #{role}…", required: true, id: nil, "aria-label": "Nouveau #{role} de #{entry.account.name}" %>
+      <%= submit_tag "Changer", class: "ui-button" %>
+    <% end %>
+  </details>
+  <% if labels[:bo] != labels[:projected] %><small>BO : <%= labels[:bo] %></small><% end %>
+</td>

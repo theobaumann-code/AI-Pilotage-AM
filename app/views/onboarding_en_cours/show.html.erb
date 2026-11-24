@@ -136,7 +136,7 @@
     </div>
   </div>
 
-  <div class="kanban onboarding-kanban" data-controller="<%= "kanban" if movable %>">
+  <div class="kanban onboarding-kanban" data-controller="<%= "kanban" if movable %>" style="--step-count: <%= HubspotDealAssignment::ONBOARDING_STEPS.size %>">
     <% HubspotDealAssignment::ONBOARDING_STEPS.each_with_index do |step, index| %>
       <% cards = @columns.fetch(step, []) %>
       <section class="kanban-column <%= "is-won" if index == HubspotDealAssignment::ONBOARDING_STEPS.size - 1 %>" aria-label="<%= step %>"

@@ -132,9 +132,38 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_equal 1, data["schemaVersion"]
     assert_in_delta 3420, data["signedArr"], 0.001
     assert_in_delta 5130, data["projectedArr"], 0.001
-    assert_equal %w[campaignYear fetchedAt projectedArr schemaVersion signedArr], data.keys.sort
+    assert_equal %w[byAccountManager campaignYear fetchedAt projectedArr schemaVersion signedArr], data.keys.sort
+    assert_equal [ { "accountManager" => "Export reader", "projectedArr" => 5130.0, "signedArr" => 3420.0 } ],
+      data["byAccountManager"].map { |row| row.merge("projectedArr" => row["projectedArr"].round(3), "signedArr" => row["signedArr"].round(3)) }
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_equal before, UpsellDeal.order(:id).pluck(:id, :arr, :probabilite_signature, :updated_at)
+  end
+
+  test "churn risk rows list products still there that the AM sees at risk, with the probability" do
+    risky = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "Generali",
+      statut_renouvellement: "En cours", taux: 7, arr: 300, risque_churn: 70)
+    @company.produit_deals.create!(produit: "Prévoyance", college: "Non cadre", assureur: "Generali",
+      statut_renouvellement: "Churné", taux: 0, arr: 50, risque_churn: 100)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_not response.parsed_body.key?("churnRiskRows")
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_churn_risk: "true" }, headers: auth
+    assert_response :success
+    data = response.parsed_body
+    assert_equal [ risky.id.to_s ], data["churnRiskRows"].map { |row| row["id"] }
+    assert_equal 70.0, data["churnRiskRows"].first["churnRiskPercent"]
+    assert_equal [ @deal.id.to_s ], data["rows"].map { |row| row["id"] }, "confirmed rows are unchanged"
+    assert_not data.key?("inProgressRows")
+  end
+
+  test "cross-sell per AM follows an upsell reassigned to another AM" do
+    other = User.create!(name: "Autre AM", email: "autre-am@example.com")
+    @company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 100, statut_signature: "Signé", probabilite_signature: 100)
+    @company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 100, statut_signature: "Signé", probabilite_signature: 100, user: other)
+    get "/api/internal/cross-sell", params: { campaign_year: 2026 }, headers: auth
+    assert_response :success
+    rows = response.parsed_body["byAccountManager"].to_h { |row| [ row["accountManager"], row["projectedArr"].round(3) ] }
+    assert_equal({ "Autre AM" => 3420.0, "Export reader" => 3420.0 }, rows)
+    assert_in_delta rows.values.sum, response.parsed_body["projectedArr"], 0.001
   end
 
   private

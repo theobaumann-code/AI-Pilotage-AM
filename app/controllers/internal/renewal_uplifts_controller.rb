@@ -1,6 +1,6 @@
 module Internal
   # Narrow server-to-server export. Session users cannot access it without the
-  # dedicated read token; it cannot update deals. Cross-sell exposes totals only.
+  # dedicated read token; it cannot update deals. Cross-sell exposes totals, overall and per AM.
   class RenewalUpliftsController < ActionController::API
     include ActionController::HttpAuthentication::Token::ControllerMethods
     before_action :authenticate_reader!
@@ -13,12 +13,13 @@ module Internal
       include_in_progress = params[:include_in_progress] == "true"
       include_new_contracts = params[:include_new_contracts] == "true"
       include_churn = params[:include_churn] == "true"
-      deals = ProduitDeal.includes(:company).order(:id)
+      include_churn_risk = params[:include_churn_risk] == "true"
+      deals = ProduitDeal.includes(:company).order(:id).to_a
+      at_risk = include_churn_risk ? deals.reject(&:churned?).select { |deal| deal.risque_churn.to_f.positive? } : []
       unless include_in_progress
-        deals = deals.where(statut_renouvellement: [ "Augmenté", *("Nouveau contrat" if include_new_contracts),
-          *(ProduitDeal::CHURNED_STATUSES if include_churn) ])
+        deals = deals.select { |deal| [ "Augmenté", *("Nouveau contrat" if include_new_contracts),
+          *(ProduitDeal::CHURNED_STATUSES if include_churn) ].include?(deal.statut_renouvellement) }
       end
-      deals = deals.to_a
       response.headers["Cache-Control"] = "no-store"
       data = {
         schemaVersion: 1, campaignYear: year, priceYear: year + 1,
@@ -34,6 +35,11 @@ module Internal
       # Churn card here.
       if include_churn
         data[:churnRows] = deals.select(&:churned?).map { |deal| renewal_row(deal) }
+      end
+      # Products still there that the AM sees at risk: Analytics' NRR weighs their upcoming churn by this
+      # probability, like the projected ARR here (risk_adjusted_final_arr).
+      if include_churn_risk
+        data[:churnRiskRows] = at_risk.map { |deal| renewal_row(deal).merge(churnRiskPercent: deal.risque_churn.to_f) }
       end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
@@ -56,10 +62,17 @@ module Internal
       return head :service_unavailable unless year
       return render json: { error: "campaign_mismatch" }, status: :conflict unless params[:campaign_year].to_s == year.to_s
 
-      summary = PortfolioSummary.new(Company.includes(:upsell_deals))
+      summary = PortfolioSummary.new(Company.includes(:user, upsell_deals: :user))
+      # Each upsell counts for the AM carrying it: the one it was reassigned to, else the company's owner -
+      # like "Mon portefeuille". Analytics' NRR adds it to that AM's book when filtered on an AM or a team.
+      by_am = summary.upsell_deals.group_by { |deal| (deal.user || deal.company.user)&.name.to_s }
+        .map { |name, deals| { accountManager: name, projectedArr: deals.sum(&:projection).to_f,
+          signedArr: deals.select(&:signed?).sum(&:upsell_amount).to_f } }
+        .reject { |row| row[:projectedArr].zero? && row[:signedArr].zero? }
+        .sort_by { |row| row[:accountManager] }
       response.headers["Cache-Control"] = "no-store"
       render json: { schemaVersion: 1, campaignYear: year, fetchedAt: Time.current.iso8601,
-        projectedArr: summary.upsold.to_f, signedArr: summary.upsold_actual.to_f }
+        projectedArr: summary.upsold.to_f, signedArr: summary.upsold_actual.to_f, byAccountManager: by_am }
     end
 
     private

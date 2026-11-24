@@ -26,7 +26,7 @@
     <% end %>
     <% if overrides %>
       <br><small class="muted-count">estimé <%= eur.call(account.arr_variants.dig("engine", "arr")) %></small>
-      <%= button_to "Rétablir l'estimé", unforce_billed_attribution_portefeuille_path, params: { account_id: account.id }, class: "button",
+      <%= button_to "Rétablir l'estimé", unforce_billed_attribution_portefeuille_path, params: { account_id: account.id }, class: "ui-button-secondary",
             form: { style: "margin-top:4px;", data: { turbo_frame: "_top", turbo_action: "replace" } } %>
     <% end %>
   <% elsif overrides && account.arr_forcable? %>
@@ -37,7 +37,7 @@
                     turbo_confirm: "Appliquer la facturation réelle à #{account.name} : #{eur.call(account.invoice_arr)} au lieu de #{eur.call(account.arr)} ?" } do |f| %>
         <%= hidden_field_tag :account_id, account.id, id: nil %>
         <%= text_field_tag :reason, nil, id: nil, placeholder: "Motif (facultatif)", maxlength: 255, style: "width:140px;" %>
-        <%= f.submit "Appliquer", class: "button" %>
+        <%= f.submit "Appliquer", class: "ui-button-secondary" %>
       <% end %>
     </details>
   <% end %>

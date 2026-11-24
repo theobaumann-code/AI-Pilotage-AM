@@ -1,9 +1,9 @@
-<% content_for :title, "Onboarding en cours - Pilotage NRR" %>
+<% content_for :title, "Onboarding en cours" %>
 <% keep_scroll_on_table_reloads %>
 <% day = ->(t) { l(t.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") } %>
 <% movable = !current_user.read_only? %>
 
-<h1 class="section-title">Onboarding en cours</h1>
+<%= page_header eyebrow: "Onboarding", title: "Onboarding en cours" %>
 <p class="section-sub">
   Les deals signés du pipeline HubSpot « Sales PRO » une fois attribués à un AM (Suivi de l'onboarding › Pipeline Sales PRO),
   de l'onboarding à faire à l'onboarding fait. Un deal ne passe en « Onboarding fait » qu'une fois ses
@@ -24,7 +24,7 @@
   <div class="table-toolbar">
     <h2>TAKT des onboardings <span class="badge <%= { done: "ok", ahead: "ok", late: "ko", overdue: "ko" }[t.status] %>"><%= status_label %></span></h2>
   </div>
-  <% if @takt_error %><p class="section-sub" role="alert" style="color:var(--red);"><%= @takt_error %></p><% end %>
+  <% if @takt_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @takt_error %></p><% end %>
   <div class="takt-figures">
     <div class="takt-figure">
       <span class="takt-label">Restant à onboarder</span>
@@ -92,7 +92,7 @@
           <%= number_field_tag :onboarding_pending_conversion_rate, @setting.onboarding_pending_conversion_rate.to_f, min: 0, max: 100, step: 0.1, id: nil %></label>
         <label>Taux de conversion des GO (%)
           <%= number_field_tag :onboarding_go_conversion_rate, @setting.onboarding_go_conversion_rate, min: 0, max: 100, id: nil %></label>
-        <%= submit_tag "Enregistrer", class: "button" %>
+        <%= submit_tag "Enregistrer", class: "ui-button-secondary" %>
       <% end %>
     </details>
   <% end %>
@@ -115,7 +115,7 @@
           "Mon portefeuille"; it counts in the TAKT. The action sits with the board it adds to, right of its filters. %>
       <% if @assignable %>
         <details class="inbound-new">
-          <summary class="button primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nouvelle carte Inbound</summary>
+          <summary class="ui-button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nouvelle carte Inbound</summary>
           <div class="modal-box inbound-new-panel">
             <div class="modal-header"><h3>Nouvelle carte Inbound</h3></div>
             <%= form_with url: inbound_onboarding_en_cours_path do %>
@@ -126,8 +126,8 @@
                 <label>AM <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name), include_blank: "Choisir…", required: true, id: nil %></label>
               </div>
               <div class="modal-footer">
-                <button type="button" class="ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
-                <button type="submit" class="primary">Créer la carte</button>
+                <button type="button" class="ui-button-secondary" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+                <button type="submit" class="ui-button">Créer la carte</button>
               </div>
             <% end %>
           </div>
@@ -227,7 +227,7 @@
     <div class="table-scroll">
       <table class="deals-table onboarding-per-am-table">
         <thead><tr>
-          <th>AM</th><th>Rôle</th><th class="numeric">À démarrer</th><th class="numeric">En cours</th><th class="numeric">Total</th>
+          <th scope="col">AM</th><th scope="col">Rôle</th><th scope="col" class="numeric">À démarrer</th><th scope="col" class="numeric">En cours</th><th scope="col" class="numeric">Total</th>
         </tr></thead>
         <tbody>
           <% @per_am.each do |row| %>
@@ -266,8 +266,8 @@
     <div class="table-scroll">
       <table class="deals-table capacity-table">
         <thead><tr>
-          <th>Nom</th><th>Rôle</th><th class="numeric">Plafond</th><th class="numeric">Comptes projetés</th>
-          <th class="numeric">Restant projection</th><th class="numeric">Cartes en onboarding</th><th class="numeric">Encore attribuables</th>
+          <th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col" class="numeric">Plafond</th><th scope="col" class="numeric">Comptes projetés</th>
+          <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric">Cartes en onboarding</th><th scope="col" class="numeric">Encore attribuables</th>
         </tr></thead>
         <tbody>
           <% @capacity.each do |row| %>

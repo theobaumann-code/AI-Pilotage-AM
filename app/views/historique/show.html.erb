@@ -1,15 +1,14 @@
-<% content_for :title, "Historique — Pilotage NRR" %>
+<% content_for :title, "Historique" %>
 <% content_for :page_class, "history-page" %>
 
-<h1 class="section-title">Historique</h1>
-<p class="section-sub">Taux de renouvellement par contrat client, année après année.</p>
+<%= page_header eyebrow: "Renouvellement", title: "Historique", lede: "Taux de renouvellement par contrat client, année après année." %>
 
 <div class="toolbar">
   <span class="badge">Année en cours : <%= @current_year %></span>
 
   <% if current_user.privileged? %>
     <details>
-      <summary class="button">Modifier l'année en cours</summary>
+      <summary class="ui-button-secondary">Modifier l'année en cours</summary>
       <div class="modal-box" style="margin:12px 0 0;">
         <%= form_with url: app_setting_path, method: :patch do %>
           <div class="modal-body">
@@ -18,8 +17,8 @@
             </label>
           </div>
           <div class="modal-footer">
-            <button type="button" class="button ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
-            <button type="submit" class="button primary">Enregistrer</button>
+            <button type="button" class="ui-button-secondary" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+            <button type="submit" class="ui-button">Enregistrer</button>
           </div>
         <% end %>
       </div>
@@ -27,32 +26,32 @@
   <% end %>
 
   <details>
-    <summary class="button ghost-burgundy"><i class="fa-solid fa-trash-can"></i> Corbeille<% if @trash_batches.any? %><span class="badge warn" style="margin-left:6px;"><%= @trash_batches.size %></span><% end %></summary>
+    <summary class="ui-button-secondary"><i class="fa-solid fa-trash-can"></i> Corbeille<% if @trash_batches.any? %><span class="badge warn" style="margin-left:6px;"><%= @trash_batches.size %></span><% end %></summary>
     <div class="modal-box" style="margin:12px 0 0;max-width:520px;">
       <% if current_user.privileged? && @archivable_years.any? %>
-        <p style="margin:0 0 8px;font-size:12px;color:var(--text-muted);">Déplacer une année archivée vers la corbeille (réversible) :</p>
+        <p style="margin:0 0 8px;font-size:12px;color:var(--sc-text-secondary);">Déplacer une année archivée vers la corbeille (réversible) :</p>
         <% @archivable_years.each do |y| %>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;">
             <span>Année <%= y %></span>
-            <%= button_to "Mettre à la corbeille", trash_batches_path(year: y), method: :post, class: "button ghost-danger",
+            <%= button_to "Mettre à la corbeille", trash_batches_path(year: y), method: :post, class: "ui-button-secondary is-danger",
                   form: { data: { turbo_confirm: "Déplacer l'année #{y} vers la corbeille ? Rien n'est perdu : restaurable à tout moment." } } %>
           </div>
         <% end %>
-        <hr style="margin:12px 0;border-color:var(--border);">
+        <hr style="margin:12px 0;border-color:var(--sc-border);">
       <% end %>
       <% if @trash_batches.empty? %>
         <div class="empty-state">Corbeille vide.</div>
       <% else %>
         <% @trash_batches.each do |batch| %>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--sc-border);">
             <div>
               <strong>Année <%= batch.year %></strong>
-              <div style="font-size:12px;color:var(--text-muted);">supprimée le <%= batch.deleted_at.strftime("%d/%m/%Y %H:%M") %></div>
+              <div style="font-size:12px;color:var(--sc-text-secondary);">supprimée le <%= batch.deleted_at.strftime("%d/%m/%Y %H:%M") %></div>
             </div>
             <% if current_user.privileged? %>
               <div style="display:flex;gap:8px;flex-shrink:0;">
-                <%= button_to "Restaurer", restore_trash_batch_path(batch), method: :patch, class: "button" %>
-                <%= button_to "Supprimer définitivement", trash_batch_path(batch), method: :delete, class: "button ghost-danger",
+                <%= button_to "Restaurer", restore_trash_batch_path(batch), method: :patch, class: "ui-button-secondary" %>
+                <%= button_to "Supprimer définitivement", trash_batch_path(batch), method: :delete, class: "ui-button-secondary is-danger",
                       form: { data: { turbo_confirm: "Supprimer définitivement l'année #{batch.year} ? Cette action est irréversible." } } %>
               </div>
             <% end %>
@@ -65,7 +64,7 @@
   <div class="spacer"></div>
 
   <% if current_user.privileged? %>
-    <%= button_to "Clôturer l'année en cours et passer à la suivante →", year_closure_path, method: :post, class: "button primary",
+    <%= button_to "Clôturer l'année en cours et passer à la suivante →", year_closure_path, method: :post, class: "ui-button",
           form: { data: { turbo_confirm: "Clôturer l'année #{@current_year} ? Les produits renouvelés seront reconduits (nouvelle base ARR, taux remis à zéro), les contrats churnés et les upsells seront retirés du portefeuille actif. Tout reste consultable dans l'historique." } } %>
   <% end %>
 </div>
@@ -102,7 +101,7 @@
       <% end %>
     </div>
 
-    <button type="submit" class="button primary">Filtrer</button>
+    <button type="submit" class="ui-button">Filtrer</button>
   <% end %>
 
   <div class="section-card" style="margin-top:20px;">
@@ -156,11 +155,11 @@
       <% max_abs = [1.0, *@assureur_chart.map { |e| e[:avg].nil? ? 0 : e[:avg].abs }].max %>
       <% @assureur_chart.each do |e| %>
         <% pct = e[:avg].nil? ? 0 : [e[:avg].abs / max_abs * 100, 100].min %>
-        <% color = e[:avg].nil? ? "var(--track-bg)" : (e[:avg] >= 0 ? "var(--green)" : "var(--red)") %>
+        <% color = e[:avg].nil? ? "var(--sc-border-strong)" : (e[:avg] >= 0 ? "var(--sc-success)" : "var(--sc-danger)") %>
         <div style="display:grid;grid-template-columns:160px 1fr 110px;align-items:center;gap:10px;font-size:13px;margin-bottom:8px;">
           <span><%= e[:assureur] %></span>
           <div class="progress-track"><div class="progress-fill" style="width:<%= pct %>%;background:<%= color %>;"></div></div>
-          <span style="text-align:right;color:var(--text-muted);"><%= e[:avg].nil? ? "—" : "#{e[:avg] >= 0 ? "+" : ""}#{number_with_precision(e[:avg], precision: 1)}%" %> (<%= e[:count] %>)</span>
+          <span style="text-align:right;color:var(--sc-text-secondary);"><%= e[:avg].nil? ? "—" : "#{e[:avg] >= 0 ? "+" : ""}#{number_with_precision(e[:avg], precision: 1)}%" %> (<%= e[:count] %>)</span>
         </div>
       <% end %>
     <% end %>

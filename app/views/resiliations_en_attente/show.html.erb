@@ -1,7 +1,7 @@
-<% content_for :title, "Démarches de renouvellement - Pilotage NRR" %>
+<% content_for :title, "Démarches de renouvellement" %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
 
-<h1 class="section-title">Démarches de renouvellement</h1>
+<%= page_header eyebrow: "Renouvellement", title: "Démarches de renouvellement" %>
 
 <div class="bi-sync-bar" data-controller="<%= "live-refresh" if @live.connected %>">
   <span>
@@ -25,19 +25,19 @@
     <% end %>
   </span>
   <% if @live.connected && !current_user.read_only? %>
-    <%= button_to "Actualiser maintenant", refresh_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
+    <%= button_to "Actualiser maintenant", refresh_resiliations_en_attente_path, class: "ui-button-secondary", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Actualisation…" } %>
   <% end %>
   <%# The BI import and the MCP connection stay with the administrators. %>
   <% if current_user.admin? %>
-    <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "button", form: { style: "display:inline;" },
+    <%= button_to "Synchroniser la BI", sync_resiliations_en_attente_path, class: "ui-button-secondary", form: { style: "display:inline;" },
           data: { turbo_submits_with: "Synchronisation…" } %>
-    <%= link_to "Se connecter au BO", SidecareMcpClient::BO_LOGIN_URL, class: "button", target: "_blank", rel: "noopener",
+    <%= link_to "Se connecter au BO", SidecareMcpClient::BO_LOGIN_URL, class: "ui-button-secondary", target: "_blank", rel: "noopener",
           title: "Ouvrir le BO administrateur et s'y connecter avant d'autoriser l'accès MCP" %>
     <%= button_to(@live.connected ? "Reconnecter SideCare" : "Connecter MCP SideCare", sidecare_mcp_connection_path,
-          class: "button", form: { style: "display:inline;" }, data: { turbo: false }) %>
+          class: "ui-button-secondary", form: { style: "display:inline;" }, data: { turbo: false }) %>
     <% if @live.connected %>
-      <%= button_to "Déconnecter", sidecare_mcp_connection_path, method: :delete, class: "button", form: { style: "display:inline;" } %>
+      <%= button_to "Déconnecter", sidecare_mcp_connection_path, method: :delete, class: "ui-button-secondary", form: { style: "display:inline;" } %>
     <% end %>
   <% end %>
 </div>
@@ -130,7 +130,7 @@
       <% end %>
     </div>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">
+  <p class="section-sub">
     <strong><%= @total[:count] %></strong> produit<%= "s" if @total[:count] > 1 %>, dont <strong><%= @total[:signed] %></strong> déjà résilié<%= "s" if @total[:signed] > 1 %>
     et <strong><%= @total[:missing_letter] %></strong> sans lettre éditée.
     Produits cochés « A résilier » ou au statut « Nouveau contrat », et upsells « En cours » ou « Signé ». Pour chacun,
@@ -150,12 +150,12 @@
           <%= sortable_th(@pager, :am, "AM") %>
           <%= sortable_th(@pager, :risque, "Risque") %>
           <%= sortable_th(@pager, :college, "Collège") %>
-          <th>Suivi</th>
+          <th scope="col">Suivi</th>
           <%= sortable_th(@pager, :statut, "Statut de résiliation") %>
-          <th>Résiliation BO</th>
+          <th scope="col">Résiliation BO</th>
           <%= sortable_th(@pager, :cree_le, "Créée le") %>
           <%= sortable_th(@pager, :date_effet, "Date d'effet") %>
-          <th>Exclusion</th>
+          <th scope="col">Exclusion</th>
         </tr>
       </thead>
       <tbody>
@@ -177,13 +177,13 @@
                 <% end %>
               </td>
               <td><%= d.effective_user.name %></td>
-              <td><%= d.produit %><br><small style="color:var(--text-muted);"><%= d.assureur %></small></td>
+              <td><%= d.produit %><br><small style="color:var(--sc-text-secondary);"><%= d.assureur %></small></td>
               <%# An upsell's collège is only a default: its letters are matched on the risk alone. %>
               <% upsell = d.is_a?(UpsellDeal) %>
               <td><%= upsell ? "-" : d.college %></td>
               <td>
                 <% if upsell %>
-                  <span class="badge kam">Upsell</span><br><small style="color:var(--text-muted);"><%= d.statut_signature %></small>
+                  <span class="badge kam">Upsell</span><br><small style="color:var(--sc-text-secondary);"><%= d.statut_signature %></small>
                 <% else %>
                   <% if d.a_resilier %><span class="badge ko">A résilier</span><% end %>
                   <% if d.statut_renouvellement == "Nouveau contrat" %><span class="badge reader">Nouveau contrat</span><% end %>
@@ -192,18 +192,18 @@
               <% if t %>
                 <td>
                   <span class="badge <%= t.signed? ? "ok" : (t.canceled? ? "ko" : "kam") %>"><%= t.status_label %></span>
-                  <% if t.signed? %><br><small style="color:var(--text-muted);"><%= ResiliationsEnAttenteController::LETTER_SIGNED %></small><% end %>
-                  <% if t.canceled? %><br><small style="color:var(--text-muted);"><%= ResiliationsEnAttenteController::LETTER_MISSING %></small><% end %>
+                  <% if t.signed? %><br><small style="color:var(--sc-text-secondary);"><%= ResiliationsEnAttenteController::LETTER_SIGNED %></small><% end %>
+                  <% if t.canceled? %><br><small style="color:var(--sc-text-secondary);"><%= ResiliationsEnAttenteController::LETTER_MISSING %></small><% end %>
                 </td>
                 <td>
                   <%= link_to t.name.presence || "Résiliation n° #{t.bi_id}", t.bo_url, target: "_blank", rel: "noopener",
                         title: "Ouvrir la résiliation dans le BO" %>
                   <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:10px;"></i>
-                  <br><small style="color:var(--text-muted);"><%= t.type_label %> · <%= t.product_label %></small>
+                  <br><small style="color:var(--sc-text-secondary);"><%= t.type_label %> · <%= t.product_label %></small>
                   <%# The other letters of the same risk and collège in the group, set aside by the signed / latest one. %>
                   <% if r[:others].any? %>
                     <details style="margin-top:4px;">
-                      <summary style="cursor:pointer;font-size:12px;color:var(--text-muted);">
+                      <summary style="cursor:pointer;font-size:12px;color:var(--sc-text-secondary);">
                         <%= r[:others].size %> autre<%= "s" if r[:others].size > 1 %> résiliation<%= "s" if r[:others].size > 1 %> écartée<%= "s" if r[:others].size > 1 %>
                       </summary>
                       <% r[:others].each do |o| %>
@@ -226,7 +226,7 @@
                           BiPendingTermination.bo_company_url(kind, id), target: "_blank", rel: "noopener" %>
                     <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:10px;"></i>
                   <% else %>
-                    <small style="color:var(--text-muted);">Entreprise introuvable dans le BO</small>
+                    <small style="color:var(--sc-text-secondary);">Entreprise introuvable dans le BO</small>
                   <% end %>
                 </td>
                 <td>-</td>
@@ -236,16 +236,16 @@
                 <% if (x = r[:exclusion]) %>
                   <span class="badge reader"><%= ResiliationsEnAttenteController::LETTER_EXCLUDED %></span>
                   <% if x.reason %><br><small><%= x.reason %></small><% end %>
-                  <br><small style="color:var(--text-muted);"><%= [ x.user&.name, day.call(x.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
+                  <br><small style="color:var(--sc-text-secondary);"><%= [ x.user&.name, day.call(x.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
                   <% unless current_user.read_only? %>
-                    <%= button_to "Réintégrer", reinstate_resiliations_en_attente_path, params: { deal_id: d.id }, class: "button",
+                    <%= button_to "Réintégrer", reinstate_resiliations_en_attente_path, params: { deal_id: d.id }, class: "ui-button-secondary",
                           form: { style: "margin-top:4px;" } %>
                   <% end %>
                 <% elsif !current_user.read_only? %>
                   <%= form_with url: exclude_resiliations_en_attente_path, style: "display:flex;gap:4px;" do |f| %>
                     <%= hidden_field_tag :deal_id, d.id, id: nil %>
                     <%= text_field_tag :reason, nil, id: nil, placeholder: "Motif (facultatif)", maxlength: 255, style: "width:140px;" %>
-                    <%= f.submit "Exclure", class: "button" %>
+                    <%= f.submit "Exclure", class: "ui-button-secondary" %>
                   <% end %>
                 <% end %>
               </td>

@@ -14,7 +14,7 @@
               "Équipes" => other_targets.select(&:team?).map { |h| [ "#{h.name} (équipe)", h.key ] },
               "BO" => [ [ "Revenir au BO (#{labels[:bo]})", "revert" ] ] }.reject { |_, v| v.empty? }),
             include_blank: "Choisir un #{other_who}…", required: true, id: nil, "aria-label": "Nouveau #{other_who} de #{entry.account.name}" %>
-      <%= submit_tag "Changer", class: "button primary" %>
+      <%= submit_tag "Changer", class: "ui-button" %>
     <% end %>
   </details>
   <% if labels[:bo] != labels[:projected] %><small>BO : <%= labels[:bo] %></small><% end %>

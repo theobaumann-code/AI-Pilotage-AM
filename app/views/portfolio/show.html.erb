@@ -1,7 +1,8 @@
-<% content_for :title, "Mon portefeuille — Pilotage NRR" %>
+<% content_for :title, "Mon portefeuille" %>
 
-<h1 class="section-title">Mon portefeuille</h1>
-<p class="section-sub">Vue consolidée par client, puis le détail par produit : renouvellement/churn d'un côté, upsells de l'autre.</p>
+<%# Home page: the eyebrow greets the person (SideCare design system, "En-tête de page"). %>
+<%= page_header eyebrow: "Bonjour #{current_user.name.to_s.split.first}", title: "Mon portefeuille",
+      lede: "Vue consolidée par client, puis le détail par produit : renouvellement et churn d’un côté, upsells de l’autre." %>
 
 <div class="toolbar">
   <% if @viewable_ams %>
@@ -14,18 +15,18 @@
   <% end %>
   <div class="spacer"></div>
   <% if current_user.privileged? %>
-    <%= link_to "Import en masse (CSV)", new_import_path, class: "button" %>
+    <%= link_to "Import en masse (CSV)", new_import_path, class: "ui-button-secondary" %>
   <% end %>
   <details>
-    <summary class="button primary">+ Nouveau produit</summary>
+    <summary class="ui-button">+ Nouveau produit</summary>
     <%= render "deals/new_produit_form", companies: @selectable_companies, ams: @viewable_ams %>
   </details>
   <details>
-    <summary class="button primary">+ Nouvel upsell</summary>
+    <summary class="ui-button">+ Nouvel upsell</summary>
     <%= render "deals/new_upsell_form", companies: @selectable_companies, ams: @viewable_ams %>
   </details>
   <% if current_user.privileged? %>
-    <button type="button" class="button primary" onclick="document.getElementById('other-impact-dialog').showModal()">+ Autre impact</button>
+    <button type="button" class="ui-button" onclick="document.getElementById('other-impact-dialog').showModal()">+ Autre impact</button>
   <% end %>
 </div>
 
@@ -46,7 +47,7 @@
         <% end %>
       </div>
     </div>
-    <p class="section-sub" style="margin-top:-8px;">Vue consolidée par client (tous produits confondus) : churn et taux de renouvellement de chaque produit + upsells signés.</p>
+    <p class="section-sub">Vue consolidée par client (tous produits confondus) : churn et taux de renouvellement de chaque produit + upsells signés.</p>
     <div class="table-scroll">
       <table class="deals-table client-evo-table">
         <thead>
@@ -59,7 +60,7 @@
             <%= sortable_th(@evo_pager, :other_impact, "Autre impact", col_class: "col-arr") %>
             <%= sortable_th(@evo_pager, :final_arr, "ARR final", col_class: "col-final") %>
             <%= sortable_th(@evo_pager, :evolution_pct, "Évolution ARR", col_class: "col-evolution") %>
-            <th class="col-action"></th>
+            <th scope="col" class="col-action"></th>
           </tr>
         </thead>
         <tbody>
@@ -89,7 +90,7 @@
           <%= render "shared/range_filter", min_name: "ren_taux_min", max_name: "ren_taux_max", min: @ren_taux_min, max: @ren_taux_max, legend: "Taux (%)" %>
           <%= render "shared/checklist_filter", param_name: "ren_statuts", options: ProduitDeal::STATUTS_RENOUVELLEMENT, selected: @ren_statuts, legend: "Statut" %>
         <% end %>
-        <%= link_to "Exporter CSV", export_produits_portfolio_path(user_id: params[:user_id], ren_q: @ren_q, ren_produits: @ren_produits, ren_assureurs: @ren_assureurs, ren_taux_min: @ren_taux_min, ren_taux_max: @ren_taux_max, ren_statuts: @ren_statuts), class: "button", data: { turbo: false } %>
+        <%= link_to "Exporter CSV", export_produits_portfolio_path(user_id: params[:user_id], ren_q: @ren_q, ren_produits: @ren_produits, ren_assureurs: @ren_assureurs, ren_taux_min: @ren_taux_min, ren_taux_max: @ren_taux_max, ren_statuts: @ren_statuts), class: "ui-button-secondary", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">
@@ -109,7 +110,7 @@
             <%= sortable_th(@ren_pager, :risque_churn, "% risque churn", col_class: "col-taux") %>
             <%= sortable_th(@ren_pager, :a_resilier, "A résilier") %>
             <%= sortable_th(@ren_pager, :final_arr, "ARR final", col_class: "col-final") %>
-            <th class="col-action"></th>
+            <th scope="col" class="col-action"></th>
           </tr>
         </thead>
         <tbody>
@@ -165,7 +166,7 @@
             <%= sortable_th(@ups_pager, :projection, "Projection upsell (€)", col_class: "col-projection") %>
             <%= sortable_th(@ups_pager, :statut_signature, "Statut de signature", col_class: "col-signed") %>
             <%= sortable_th(@ups_pager, :bonus_verse, "Bonus versé", col_class: "col-bonus") %>
-            <th class="col-action"></th>
+            <th scope="col" class="col-action"></th>
           </tr>
         </thead>
         <tbody>

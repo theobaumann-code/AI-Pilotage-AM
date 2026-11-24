@@ -31,7 +31,7 @@
               "aria-label": "Montant impacté en euros", onchange: "this.form.requestSubmit()" %>
       <% end %>
     <% else %>
-      <span style="color:<%= impact.amount.negative? ? "var(--red)" : "inherit" %>"><%= number_to_currency(impact.amount, unit: "€", format: "%n %u", precision: 0) %></span>
+      <span style="color:<%= impact.amount.negative? ? "var(--sc-danger-text)" : "inherit" %>"><%= number_to_currency(impact.amount, unit: "€", format: "%n %u", precision: 0) %></span>
     <% end %>
   </td>
   <td>

@@ -1,18 +1,18 @@
-<% content_for :title, "Vue globale — Pilotage NRR" %>
+<% content_for :title, "Vue globale" %>
 
-<h1 class="section-title">Vue globale</h1>
-<p class="section-sub">Vue consolidée pour suivre l'atteinte de l'objectif NRR (<%= PortfolioSummary::NRR_TARGET %>%) sur chaque portefeuille.</p>
+<%= page_header eyebrow: "Renouvellement", title: "Vue globale",
+      lede: "Vue consolidée pour suivre l’atteinte de l’objectif NRR (#{PortfolioSummary::NRR_TARGET} %) sur chaque portefeuille." %>
 
 <% if current_user.privileged? %>
   <div class="toolbar">
     <div class="spacer"></div>
-    <%= link_to "Import en masse (CSV)", new_import_path(return_to: "pilotage"), class: "button" %>
+    <%= link_to "Import en masse (CSV)", new_import_path(return_to: "pilotage"), class: "ui-button-secondary" %>
     <details>
-      <summary class="button primary">+ Nouveau produit</summary>
+      <summary class="ui-button">+ Nouveau produit</summary>
       <%= render "deals/new_produit_form", companies: @selectable_companies, ams: @active_ams, return_to: "pilotage" %>
     </details>
     <details>
-      <summary class="button primary">+ Nouvel upsell</summary>
+      <summary class="ui-button">+ Nouvel upsell</summary>
       <%= render "deals/new_upsell_form", companies: @selectable_companies, ams: @active_ams, return_to: "pilotage" %>
     </details>
   </div>
@@ -55,7 +55,7 @@
   <% if current_user.admin? %>
     <div class="metric-card-actions">
     <details>
-      <summary class="button">Modifier</summary>
+      <summary class="ui-button-secondary">Modifier</summary>
       <div class="modal-box" style="margin:12px 0 0;">
         <%= form_with url: app_setting_path, method: :patch do %>
           <div class="modal-body">
@@ -72,14 +72,14 @@
             </div>
           </div>
           <div class="modal-footer">
-            <button type="button" class="button ghost-burgundy" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
-            <button type="submit" class="button primary">Enregistrer</button>
+            <button type="button" class="ui-button-secondary" onclick="this.closest('details').removeAttribute('open')">Annuler</button>
+            <button type="submit" class="ui-button">Enregistrer</button>
           </div>
         <% end %>
       </div>
     </details>
     <details>
-      <summary class="button">Détail du churn non accompagné (<%= @non_accompagne_churn_entries.size %>)</summary>
+      <summary class="ui-button-secondary">Détail du churn non accompagné (<%= @non_accompagne_churn_entries.size %>)</summary>
       <div class="modal-box" style="margin:12px 0 0;">
         <div class="modal-body">
           <% if @non_accompagne_churn_entries.empty? %>
@@ -98,7 +98,7 @@
               </div>
             <% end %>
           <% end %>
-          <div class="modal-row" style="border-top:1px solid var(--border);padding-top:14px;">
+          <div class="modal-row" style="border-top:1px solid var(--sc-border);padding-top:14px;">
             <%= form_with model: NonAccompagneChurnEntry.new, url: non_accompagne_churn_entries_path,
                   html: { style: "display:flex;gap:8px;align-items:flex-end;flex:1;" } do |f| %>
               <label style="flex:1;">Entreprise (ou « Autre »)
@@ -107,7 +107,7 @@
               <label style="width:130px;">Montant (€)
                 <%= f.number_field :amount, step: "0.01", min: 0, required: true %>
               </label>
-              <%= f.submit "Ajouter", class: "button primary" %>
+              <%= f.submit "Ajouter", class: "ui-button" %>
             <% end %>
           </div>
         </div>
@@ -121,7 +121,7 @@
   <div class="table-toolbar">
     <h2>Entreprises à risque</h2>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">Toute entreprise avec au moins un produit à renouveler portant un % de risque de churn.</p>
+  <p class="section-sub">Toute entreprise avec au moins un produit à renouveler portant un % de risque de churn.</p>
   <%= turbo_frame_tag "rque-table-frame" do %>
     <div class="table-toolbar">
       <div class="table-toolbar-controls">
@@ -142,7 +142,7 @@
         <% end %>
         <%= link_to "Exporter CSV", export_risque_pilotage_path(risque_q: @risque_q, risque_ams: @risque_ams,
               risque_roles: @risque_roles, risque_produits: @risque_produits, risque_assureurs: @risque_assureurs, risque_referents: @risque_referents, risque_statuts: @risque_statuts,
-              risque_manque_offres: (@risque_manque_offres ? "1" : nil)), class: "button", data: { turbo: false } %>
+              risque_manque_offres: (@risque_manque_offres ? "1" : nil)), class: "ui-button-secondary", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">
@@ -155,9 +155,9 @@
             <%= sortable_th(@rque_pager, :count, "Nb produits à risque") %>
             <%= sortable_th(@rque_pager, :arr_at_risk, "ARR à risque (€)") %>
             <%= sortable_th(@rque_pager, :max_risque, "% risque max") %>
-            <th>Manque d'offres</th>
+            <th scope="col">Manque d'offres</th>
             <%= sortable_th(@rque_pager, :last_note_at, "Dernier commentaire") %>
-            <th>Commentaires</th>
+            <th scope="col">Commentaires</th>
           </tr>
         </thead>
         <tbody>
@@ -181,7 +181,7 @@
                   <% end %>
                 </td>
                 <td class="numeric"><%= r[:count] %></td>
-                <td class="numeric" style="color:var(--red)"><%= number_to_currency(r[:arr_at_risk], unit: "€", format: "%n %u", precision: 0) %></td>
+                <td class="numeric" style="color:var(--sc-danger-text)"><%= number_to_currency(r[:arr_at_risk], unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="numeric"><%= r[:max_risque] %>%</td>
                 <td>
                   <%= form_with model: r[:company], url: company_path(r[:company], return_to: request.fullpath), method: :patch do |f| %>
@@ -226,7 +226,7 @@
           <%= render "shared/checklist_filter", param_name: "produit_statuts", options: ProduitDeal::STATUTS_RENOUVELLEMENT, selected: @produit_statuts, legend: "Statut" %>
         <% end %>
         <%= link_to "Exporter CSV", export_produits_pilotage_path(produit_q: @produit_q, produit_ams: @produit_ams,
-              produit_roles: @produit_roles, produit_produits: @produit_produits, produit_assureurs: @produit_assureurs, produit_taux_min: @produit_taux_min, produit_taux_max: @produit_taux_max, produit_statuts: @produit_statuts), class: "button", data: { turbo: false } %>
+              produit_roles: @produit_roles, produit_produits: @produit_produits, produit_assureurs: @produit_assureurs, produit_taux_min: @produit_taux_min, produit_taux_max: @produit_taux_max, produit_statuts: @produit_statuts), class: "ui-button-secondary", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">
@@ -247,7 +247,7 @@
             <%= sortable_th(@gprod_pager, :risque_churn, "% risque churn", col_class: "col-taux") %>
             <%= sortable_th(@gprod_pager, :a_resilier, "A résilier") %>
             <%= sortable_th(@gprod_pager, :final_arr, "ARR final", col_class: "col-final") %>
-            <th class="col-action"></th>
+            <th scope="col" class="col-action"></th>
           </tr>
         </thead>
         <tbody>
@@ -276,7 +276,7 @@
     <div class="card"><div class="label">Nb upsells</div><div class="value"><%= @global_upsells.size %></div></div>
     <div class="card"><div class="label">Montant ARR upsellé total</div><div class="value"><%= number_to_currency(@upsell_montant_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
     <div class="card"><div class="label">ARR projeté (selon % de chance)</div><div class="value"><%= number_to_currency(@upsell_projection_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
-    <div class="card"><div class="label">ARR upsellé à date (Signé)</div><div class="value" style="color:var(--green)"><%= number_to_currency(@upsell_signed_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
+    <div class="card"><div class="label">ARR upsellé à date (Signé)</div><div class="value" style="color:var(--sc-success-text)"><%= number_to_currency(@upsell_signed_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
   </div>
   <%= turbo_frame_tag "gups-table-frame" do %>
     <div class="table-toolbar">
@@ -291,7 +291,7 @@
           <%= render "shared/checklist_filter", param_name: "upsell_statuts", options: UpsellDeal::STATUTS_SIGNATURE, selected: @upsell_statuts, legend: "Statut" %>
         <% end %>
         <%= link_to "Exporter CSV", export_upsells_pilotage_path(upsell_q: @upsell_q, upsell_ams: @upsell_ams,
-              upsell_roles: @upsell_roles, upsell_produits: @upsell_produits, upsell_statuts: @upsell_statuts), class: "button", data: { turbo: false } %>
+              upsell_roles: @upsell_roles, upsell_produits: @upsell_produits, upsell_statuts: @upsell_statuts), class: "ui-button-secondary", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">
@@ -308,7 +308,7 @@
             <%= sortable_th(@ups_pager, :projection, "Projection upsell (€)", col_class: "col-projection") %>
             <%= sortable_th(@ups_pager, :statut_signature, "Statut de signature", col_class: "col-signed") %>
             <%= sortable_th(@ups_pager, :bonus_verse, "Bonus versé", col_class: "col-bonus") %>
-            <th class="col-action"></th>
+            <th scope="col" class="col-action"></th>
           </tr>
         </thead>
         <tbody>
@@ -342,10 +342,10 @@
   <div class="table-toolbar">
     <h2>Produits churnés (tous AM)</h2>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">Chaque produit au statut « Churné » : qualifie la raison du churn et ajoute un commentaire.</p>
+  <p class="section-sub">Chaque produit au statut « Churné » : qualifie la raison du churn et ajoute un commentaire.</p>
   <div class="summary-cards">
     <div class="card"><div class="label">Nb produits churnés</div><div class="value"><%= @global_churned.size %></div></div>
-    <div class="card"><div class="label">ARR churné</div><div class="value" style="color:var(--red)"><%= number_to_currency(@churn_arr_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
+    <div class="card"><div class="label">ARR churné</div><div class="value" style="color:var(--sc-danger-text)"><%= number_to_currency(@churn_arr_total, unit: "€", format: "%n %u", precision: 0) %></div></div>
   </div>
   <%= turbo_frame_tag "gchurn-table-frame" do %>
     <div class="table-toolbar">
@@ -361,7 +361,7 @@
           <%= render "shared/checklist_filter", param_name: "churn_raisons", options: [PilotageController::NOT_QUALIFIED] + ProduitDeal::CHURN_REASONS, selected: @churn_raisons, legend: "Raison" %>
         <% end %>
         <%= link_to "Exporter CSV", export_churn_pilotage_path(churn_q: @churn_q, churn_ams: @churn_ams,
-              churn_roles: @churn_roles, churn_produits: @churn_produits, churn_assureurs: @churn_assureurs, churn_raisons: @churn_raisons), class: "button", data: { turbo: false } %>
+              churn_roles: @churn_roles, churn_produits: @churn_produits, churn_assureurs: @churn_assureurs, churn_raisons: @churn_raisons), class: "ui-button-secondary", data: { turbo: false } %>
       </div>
     </div>
     <div class="table-scroll">
@@ -378,7 +378,7 @@
             <% end %>
             <%= sortable_th(@gchurn_pager, :arr, "ARR churné (€)", col_class: "col-arr") %>
             <%= sortable_th(@gchurn_pager, :churn_reason, "Raison du churn") %>
-            <th>Commentaire</th>
+            <th scope="col">Commentaire</th>
           </tr>
         </thead>
         <tbody>

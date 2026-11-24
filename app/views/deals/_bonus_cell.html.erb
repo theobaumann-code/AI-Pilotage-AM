@@ -3,7 +3,7 @@
     none to pay yet. Locals: deal, url (the row's own PATCH url). %>
 <td class="col-bonus" style="text-align:center;">
   <% if deal.signed_by_sales? %>
-    <small style="color:var(--text-muted);" title="Upsell signé par un sales : aucun bonus CSM à verser">Pas de bonus CSM</small>
+    <small style="color:var(--sc-text-secondary);" title="Upsell signé par un sales : aucun bonus CSM à verser">Pas de bonus CSM</small>
   <% elsif current_user.privileged? && deal.bonus_csm_du? %>
     <%= form_with model: deal, scope: :deal, url: url, method: :patch do |f| %>
       <%= f.check_box :bonus_verse, onchange: "this.form.requestSubmit()",

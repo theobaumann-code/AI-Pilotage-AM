@@ -10,7 +10,7 @@
         <%= export_link.call("sans_am") %>
       </div>
     </div>
-    <p class="section-sub" style="margin-top:-8px;">
+    <p class="section-sub">
       <strong><%= @sam_total[:count] %></strong> compte<%= "s" if @sam_total[:count] > 1 %> sans <%= @suivi.csm? ? "CSM" : "responsable AM" %> · ARR <strong><%= eur.call(@sam_total[:arr]) %></strong>.
       Company sets et entreprises hors set de plus de <%= number_with_delimiter(BiAccount::SANS_AM_MIN_ARR, delimiter: " ") %> € d'ARR sans <%= @suivi.label %> ;
       sous <%= number_with_delimiter(BiAccount::SANS_AM_MIN_ARR_WITHOUT_STANDARD, delimiter: " ") %> €, seulement ceux qui ont au moins un produit santé standard (toute offre hors « sur mesure »).
@@ -23,7 +23,7 @@
             <%= sortable_th(@sam_pager, :type, "Type") %>
             <%= sortable_th(@sam_pager, :arr, "ARR (€)", col_class: "col-arr") %>
             <%= sortable_th(@sam_pager, :risque, "Risque couvert") %>
-            <th>Santé standard</th>
+            <th scope="col">Santé standard</th>
             <%= sortable_th(@sam_pager, :nombre_salaries, "Salariés") %>
           </tr>
         </thead>
@@ -35,7 +35,7 @@
               <tr>
                 <td>
                   <strong><%= a.name %></strong>
-                  <% if a.siren.present? %><br><small style="color:var(--text-muted);">SIREN <%= a.siren %></small><% end %>
+                  <% if a.siren.present? %><br><small style="color:var(--sc-text-secondary);">SIREN <%= a.siren %></small><% end %>
                 </td>
                 <td><%= a.kind_label %><%= " · #{pluralize(a.user_pros_count, "entreprise")}" if a.set? %></td>
                 <%= render "attribution_portefeuille/arr_cell", account: a, eur: eur, overrides: @arr_overrides %>

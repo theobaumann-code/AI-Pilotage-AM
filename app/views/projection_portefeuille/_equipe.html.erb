@@ -5,7 +5,7 @@
   <div class="table-toolbar">
     <h2>Équipe projetée</h2>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">
+  <p class="section-sub">
     Un <%= who %> « sortant » ne compte plus de capacité et ses comptes du BO passent dans « À réattribuer ».
     Une recrue est fictive : elle peut reprendre des comptes qui ont déjà un <%= who %> dans le BO, jamais des comptes sans <%= who %>.
   </p>
@@ -18,7 +18,7 @@
             <span><strong><%= h.name %></strong> <span class="badge <%= role_badge_class(h.user) %>"><%= h.role %></span>
               <% if h.departing %><span class="badge ko">Sortant</span><% end %></span>
             <%= button_to (h.departing ? "Réintégrer" : "Marquer sortant"), toggle_departure_projection_portefeuille_path(user_id: h.user.id, suivi: @suivi),
-                  class: "button #{h.departing ? "" : "ghost-danger"}", form: { style: "display:inline;", data: { turbo_action: "replace" } } %>
+                  class: "ui-button-secondary ui-button-sm#{" is-danger" unless h.departing}", form: { style: "display:inline;", data: { turbo_action: "replace" } } %>
           </li>
         <% end %>
       </ul>
@@ -33,14 +33,14 @@
             <li>
               <span><strong><%= h.name %></strong> <span class="badge tl"><%= h.role %></span> <small>plafond <%= h.limit %></small></span>
               <details class="projection-rename">
-                <summary class="button">Renommer</summary>
+                <summary class="ui-button-secondary">Renommer</summary>
                 <%= form_with url: update_recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :patch,
                       class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
                   <%= text_field_tag :name, h.name, required: true, id: nil, "aria-label": "Nouveau nom de #{h.name}" %>
-                  <%= submit_tag "Enregistrer", class: "button primary" %>
+                  <%= submit_tag "Enregistrer", class: "ui-button" %>
                 <% end %>
               </details>
-              <%= button_to "Retirer", recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :delete, class: "button ghost-danger",
+              <%= button_to "Retirer", recruit_projection_portefeuille_path(recruit_id: h.recruit.id, suivi: @suivi), method: :delete, class: "ui-button-secondary is-danger",
                     form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer #{h.name} ? Ses comptes reviennent à leur #{who} du BO." } } %>
             </li>
           <% end %>
@@ -49,7 +49,7 @@
       <%= form_with url: recruits_projection_portefeuille_path(suivi: @suivi), method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
         <%= text_field_tag :name, nil, placeholder: "Nom (ex. Recrue #{who} 1)", required: true %>
         <%= select_tag :role, options_for_select(Projection::Recruit.roles_for(@suivi).keys, who) %>
-        <%= submit_tag "Ajouter une recrue", class: "button primary" %>
+        <%= submit_tag "Ajouter une recrue", class: "ui-button" %>
       <% end %>
     </div>
     <div>
@@ -60,7 +60,7 @@
           <% teams.each do |h| %>
             <li>
               <span><strong><%= h.name %></strong> <span class="badge kam">Équipe</span></span>
-              <%= button_to "Retirer", team_projection_portefeuille_path(team_id: h.team.id, suivi: @suivi), method: :delete, class: "button ghost-danger",
+              <%= button_to "Retirer", team_projection_portefeuille_path(team_id: h.team.id, suivi: @suivi), method: :delete, class: "ui-button-secondary is-danger",
                     form: { style: "display:inline;", data: { turbo_action: "replace", turbo_confirm: "Retirer l'équipe #{h.name} ? Ses comptes reviennent à leur #{who} du BO." } } %>
             </li>
           <% end %>
@@ -68,7 +68,7 @@
       <% end %>
       <%= form_with url: teams_projection_portefeuille_path(suivi: @suivi), method: :post, class: "projection-recruit-form", data: { turbo_action: "replace" } do %>
         <%= text_field_tag :name, nil, placeholder: "Nom (ex. #{who} Juniors)", required: true, id: nil %>
-        <%= submit_tag "Ajouter une équipe", class: "button primary" %>
+        <%= submit_tag "Ajouter une équipe", class: "ui-button" %>
       <% end %>
     </div>
   </div>

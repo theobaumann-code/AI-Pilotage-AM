@@ -26,7 +26,7 @@
       <% end %>
     </div>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">
+  <p class="section-sub">
     <strong><%= @pc_total[:count] %></strong> compte<%= "s" if @pc_total[:count] > 1 %> · ARR <strong><%= eur.call(@pc_total[:arr]) %></strong>.
     Filtrez (par exemple « <%= who %> projeté » = un <%= who %>, ou « À réattribuer »), cochez des lignes ou tout le filtre, puis choisissez l'action.
     « <%= who %> concerné » retient les comptes qu'un <%= who %> a dans le BO ou reçoit dans la projection (gagnés comme perdus).
@@ -40,16 +40,16 @@
       <table class="deals-table">
         <thead>
           <tr>
-            <th class="col-check"><input type="checkbox" aria-label="Tout cocher sur la page"
+            <th scope="col" class="col-check"><input type="checkbox" aria-label="Tout cocher sur la page"
                   onchange="this.closest('form').querySelectorAll('input[name=&quot;keys[]&quot;]').forEach((c) => { c.checked = this.checked })"></th>
             <%= sortable_th(@pc_pager, :nom, "Compte", col_class: "col-nom") %>
             <%= sortable_th(@pc_pager, :bo, "#{who} dans le BO") %>
             <%= sortable_th(@pc_pager, :am, "#{who} projeté") %>
             <%= sortable_th(@pc_pager, :autre, other_who) %>
             <%= sortable_th(@pc_pager, :arr, "ARR (€)", col_class: "col-arr") %>
-            <th>Risque couvert</th>
-            <th>Sur mesure mutuelle</th>
-            <th>Mouvement</th>
+            <th scope="col">Risque couvert</th>
+            <th scope="col">Sur mesure mutuelle</th>
+            <th scope="col">Mouvement</th>
           </tr>
         </thead>
         <tbody>
@@ -61,7 +61,7 @@
                 <td class="col-check"><%= check_box_tag "keys[]", e.account_key, false, id: nil, aria: { label: "Sélectionner #{e.account.name}" } %></td>
                 <td>
                   <strong><%= e.account.name %></strong>
-                  <br><small style="color:var(--text-muted);"><%= e.account.kind_label %><%= " · #{pluralize(e.account.user_pros_count, "entreprise")}" if e.account.set? %></small>
+                  <br><small style="color:var(--sc-text-secondary);"><%= e.account.kind_label %><%= " · #{pluralize(e.account.user_pros_count, "entreprise")}" if e.account.set? %></small>
                 </td>
                 <td><%= @projection.label(e.bo_key) %></td>
                 <td><strong><%= @projection.label(e.key) %></strong></td>
@@ -74,7 +74,7 @@
                     <%= movement_label(e) %>
                     <% if e.move %><br><span class="badge <%= status_class[e.status] %>"><%= status_label(e) %></span><% end %>
                   <% else %>
-                    <span style="color:var(--text-muted);">—</span>
+                    <span style="color:var(--sc-text-secondary);">—</span>
                   <% end %>
                 </td>
               </tr>

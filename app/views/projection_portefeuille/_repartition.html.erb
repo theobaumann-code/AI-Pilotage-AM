@@ -2,7 +2,7 @@
   <div class="table-toolbar">
     <h2>Répartition projetée</h2>
   </div>
-  <p class="section-sub" style="margin-top:-8px;">
+  <p class="section-sub">
     Comptes et ARR dans le BO puis dans la projection, face au plafond de chacun (0 pour un <%= who %> sortant).
     Panier moyen = ARR projeté ÷ comptes projetés. Potentiel d'upsell = pour chaque compte projeté, le risque qu'il n'a pas encore
     (prévoyance pour un compte santé seul, et inversement), estimé avec la formule par salarié des upsells sur l'effectif du BO.
@@ -13,11 +13,11 @@
         <tr>
           <%= sortable_th(@pager, :nom, "Nom") %>
           <%= sortable_th(@pager, :role, "Rôle") %>
-          <th class="numeric">Comptes BO</th>
+          <th scope="col" class="numeric">Comptes BO</th>
           <%= sortable_th(@pager, :comptes, "Comptes projetés") %>
-          <th class="numeric">Plafond</th>
+          <th scope="col" class="numeric">Plafond</th>
           <%= sortable_th(@pager, :restant, "Restant à attribuer") %>
-          <th class="numeric">ARR BO (€)</th>
+          <th scope="col" class="numeric">ARR BO (€)</th>
           <%= sortable_th(@pager, :arr, "ARR projeté (€)") %>
           <%= sortable_th(@pager, :part, "% de l'ARR") %>
           <%= sortable_th(@pager, :panier, "Panier moyen (€)") %>
@@ -37,7 +37,7 @@
                 <details class="repartition-comptes" <%= "open" if params[:proj_open] == h.key %>>
                   <summary>Voir les <%= pluralize(r[:entries].size, "compte") %></summary>
                   <table class="repartition-comptes-list">
-                    <thead><tr><th>Compte</th><th class="numeric">ARR (€)</th><th>Dans le BO</th><th><%= other_who %> projeté</th></tr></thead>
+                    <thead><tr><th scope="col">Compte</th><th scope="col" class="numeric">ARR (€)</th><th scope="col">Dans le BO</th><th scope="col"><%= other_who %> projeté</th></tr></thead>
                     <tbody>
                       <% r[:entries].each do |e| %>
                         <tr>
@@ -65,19 +65,19 @@
             <td><span class="badge <%= h.user ? role_badge_class(h.user) : "reader" %>"><%= h.role %></span></td>
             <td class="numeric"><%= r[:real_comptes] %></td>
             <td class="numeric">
-              <strong style="color:<%= r[:over] ? "var(--red)" : "inherit" %>"><%= r[:comptes] %></strong>
+              <strong style="color:<%= r[:over] ? "var(--sc-danger-text)" : "inherit" %>"><%= r[:comptes] %></strong>
               <% d = r[:comptes] - r[:real_comptes] %>
-              <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--green)" : "var(--red)" %>">(<%= delta.call(d) %>)</span><% end %>
+              <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--sc-success-text)" : "var(--sc-danger-text)" %>">(<%= delta.call(d) %>)</span><% end %>
             </td>
             <% if r[:limit].nil? %>
               <td class="numeric">-</td>
               <td class="numeric">-</td>
             <% else %>
               <td class="numeric"><%= r[:limit] %></td>
-              <td class="numeric" style="color:<%= r[:remaining] < 0 ? "var(--red)" : "inherit" %>;font-weight:<%= r[:remaining] < 0 ? 700 : 400 %>;">
+              <td class="numeric" style="color:<%= r[:remaining] < 0 ? "var(--sc-danger-text)" : "inherit" %>;font-weight:<%= r[:remaining] < 0 ? 700 : 400 %>;">
                 <%= r[:remaining] %>
                 <% d = r[:remaining] - r[:real_remaining] %>
-                <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--green)" : "var(--red)" %>;font-weight:400;">(<%= delta.call(d) %>)</span><% end %>
+                <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--sc-success-text)" : "var(--sc-danger-text)" %>;font-weight:400;">(<%= delta.call(d) %>)</span><% end %>
               </td>
             <% end %>
             <td class="numeric"><%= eur.call(r[:real_arr]) %></td>
@@ -97,7 +97,7 @@
           <td class="numeric">
             <%= @totals[:remaining] %>
             <% d = @totals[:remaining] - @totals[:real_remaining] %>
-            <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--green)" : "var(--red)" %>">(<%= delta.call(d) %>)</span><% end %>
+            <% if d != 0 %><span class="muted-count" style="color:<%= d > 0 ? "var(--sc-success-text)" : "var(--sc-danger-text)" %>">(<%= delta.call(d) %>)</span><% end %>
           </td>
           <td class="numeric"><%= eur.call(@totals[:real_arr]) %></td>
           <td class="numeric"><%= eur.call(@totals[:arr]) %></td>

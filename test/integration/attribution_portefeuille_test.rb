@@ -30,7 +30,7 @@ class AttributionPortefeuilleTest < ActionDispatch::IntegrationTest
       sign_in user
       get attribution_portefeuille_path(vue: "brut")
       assert_response :success, "#{user.name} must get in"
-      assert_match "Attribution portefeuille", @response.body
+      assert_match "Attribution de portefeuille", @response.body
     end
 
     [ @am, @reader ].each do |user|

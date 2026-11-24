@@ -1,10 +1,10 @@
-<% content_for :title, "Autres statistiques — Pilotage NRR" %>
+<% content_for :title, "Autres statistiques" %>
 <% content_for :page_class, "statistics-page" %>
 <% eur = ->(v) { number_to_currency(v, unit: "€", format: "%n %u", precision: 0) } %>
 <% pct = ->(v) { "#{number_with_precision(v, precision: 1)} %" } %>
 
-<h1 class="section-title">Autres statistiques</h1>
-<p class="section-sub">Statistiques complémentaires, séparées de Vue globale. Les filtres ci-dessous s'appliquent à tous les rapports de la page.</p>
+<%= page_header eyebrow: "Renouvellement", title: "Autres statistiques",
+      lede: "Statistiques complémentaires, séparées de Vue globale. Les filtres ci-dessous s’appliquent à tous les rapports de la page." %>
 
 <div class="toolbar stats-filters">
   <%= form_with url: autres_statistiques_path, method: :get do %>
@@ -12,7 +12,7 @@
     <%= render "shared/checklist_filter", param_name: "roles", options: @available_roles, selected: @roles, legend: "Équipe" %>
     <%= render "shared/checklist_filter", param_name: "ams", options: @available_ams, selected: @ams, legend: "AM" %>
     <% if @filter_active %>
-      <%= link_to "Réinitialiser", autres_statistiques_path(renewal_produit: @renewal_produit.presence), class: "button ghost-burgundy" %>
+      <%= link_to "Réinitialiser", autres_statistiques_path(renewal_produit: @renewal_produit.presence), class: "ui-button-secondary" %>
       <span class="stats-filters-note"><%= @scoped_ams.size %> AM dans le périmètre</span>
     <% end %>
   <% end %>
@@ -36,13 +36,13 @@
         <table class="deals-table am-performance-table">
           <thead>
             <tr>
-              <th>AM</th>
-              <th class="nrr-col">NRR projeté</th>
-              <th class="numeric">Upsell projeté</th>
-              <th class="numeric">Upsell signé</th>
-              <th class="numeric">Taux de renouvellement moyen</th>
-              <th class="numeric">Taux de churn</th>
-              <th class="numeric">% de produits renouvelés</th>
+              <th scope="col">AM</th>
+              <th scope="col" class="nrr-col">NRR projeté</th>
+              <th scope="col" class="numeric">Upsell projeté</th>
+              <th scope="col" class="numeric">Upsell signé</th>
+              <th scope="col" class="numeric">Taux de renouvellement moyen</th>
+              <th scope="col" class="numeric">Taux de churn</th>
+              <th scope="col" class="numeric">% de produits renouvelés</th>
             </tr>
           </thead>
           <tbody>
@@ -51,9 +51,9 @@
                 <td><strong><%= r[:am] %></strong></td>
                 <td class="nrr-col"><%= nrr_bar_cell(r, scale, PortfolioSummary::NRR_TARGET) %></td>
                 <td class="numeric"><%= eur.call(r[:upsold]) %></td>
-                <td class="numeric" style="color:var(--green)"><%= eur.call(r[:upsold_actual]) %></td>
+                <td class="numeric" style="color:var(--sc-success-text)"><%= eur.call(r[:upsold_actual]) %></td>
                 <td class="numeric"><%= pct.call(r[:renewal_rate]) %></td>
-                <td class="numeric" style="color:<%= r[:churn_rate] > PortfolioSummary::CHURN_LIMIT_PCT ? "var(--red)" : "inherit" %>"><%= pct.call(r[:churn_rate]) %></td>
+                <td class="numeric" style="color:<%= r[:churn_rate] > PortfolioSummary::CHURN_LIMIT_PCT ? "var(--sc-danger-text)" : "inherit" %>"><%= pct.call(r[:churn_rate]) %></td>
                 <td class="numeric"><%= pct.call(r[:renewed_pct]) %> <span class="muted-count">(<%= r[:renewed_count] %>/<%= r[:produits_count] %>)</span></td>
               </tr>
             <% end %>
@@ -108,7 +108,7 @@
       <div class="table-toolbar">
         <h2>Concentration du portefeuille</h2>
       </div>
-      <p class="section-sub" style="margin-top:-8px;">
+      <p class="section-sub">
         Les 10 plus gros clients représentent <strong><%= number_with_precision(@concentration[:top10_pct], precision: 1) %>%</strong>
         de l'ARR actif total (<%= eur.call(@concentration[:total]) %>).
       </p>
@@ -116,12 +116,12 @@
         <table class="deals-table">
           <thead>
             <tr>
-              <th class="numeric">#</th>
-              <th>Client</th>
-              <th>AM</th>
-              <th class="numeric">ARR</th>
-              <th class="numeric">% du portefeuille</th>
-              <th class="numeric">% cumulé</th>
+              <th scope="col" class="numeric">#</th>
+              <th scope="col">Client</th>
+              <th scope="col">AM</th>
+              <th scope="col" class="numeric">ARR</th>
+              <th scope="col" class="numeric">% du portefeuille</th>
+              <th scope="col" class="numeric">% cumulé</th>
             </tr>
           </thead>
           <tbody>
@@ -172,14 +172,14 @@
     <%= render "autres_statistiques/risque_card", title: "Renouvellement par risque", rows: @renewal_by_risque,
           filter_param: "renouv_assureurs", selected: @renouv_assureurs, count_word: "renouvelé", bad_when: :below,
           target: PortfolioSummary::RENEWAL_TARGET_PCT, target_label: "Objectif",
-          series: [["Renouvellement à date", :value, :done_amount, "var(--burgundy)"],
-                   ["Renouvellement projeté", :projected, :projected_amount, "var(--primary)"]] %>
+          series: [["Renouvellement à date", :value, :done_amount, "var(--sc-secondary)"],
+                   ["Renouvellement projeté", :projected, :projected_amount, "var(--sc-primary)"]] %>
 
     <%= render "autres_statistiques/risque_card", title: "Churn par risque", rows: @churn_by_risque,
           filter_param: "risque_assureurs", selected: @risque_assureurs, count_word: "churné", bad_when: :above,
           target: PortfolioSummary::CHURN_LIMIT_PCT, target_label: "Limite",
-          series: [["Churn à date", :value, :churned, "var(--burgundy)"],
-                   ["Churn projeté", :projected, :projected_amount, "var(--primary)"]] %>
+          series: [["Churn à date", :value, :churned, "var(--sc-secondary)"],
+                   ["Churn projeté", :projected, :projected_amount, "var(--sc-primary)"]] %>
 
     <div class="chart-wrap">
       <h2>Taux de churn par assureur</h2>

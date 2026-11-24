@@ -2,7 +2,7 @@
 # card created by hand for an Inbound account HubSpot doesn't carry (source "inbound", no deal id). Then its onboarding
 # by that AM ("Onboarding en cours"), step by step, with who moved it last, and the checks ticked on the way.
 class HubspotDealAssignment < ApplicationRecord
-  ONBOARDING_STEPS = [ "Onboarding à faire", "Onboarding en cours", "Onboarding fait" ].freeze
+  ONBOARDING_STEPS = [ "Onboarding à faire", "Onboarding en cours", "Mail en attente", "Onboarding fait" ].freeze
   DONE_STEP = ONBOARDING_STEPS.last
   # The checks of a card, all ticked before it can be DONE_STEP: { column => label }.
   CHECKS = { check_zendesk: "Attribution Zendesk", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",

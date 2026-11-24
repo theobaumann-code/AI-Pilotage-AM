@@ -22,7 +22,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get onboarding_en_cours_path
     assert_response :success
-    assert_equal [ "Onboarding à faire", "Onboarding en cours", "Onboarding fait" ],
+    assert_equal [ "Onboarding à faire", "Onboarding en cours", "Mail en attente", "Onboarding fait" ],
                  css_select(".kanban-column-title span:first-child").map { |n| n.text.strip }
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
     assert_equal [ "Pharmacie Epsilon" ], column("Onboarding en cours")

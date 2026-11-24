@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -80,9 +80,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_100000) do
     t.boolean "has_sur_mesure_sante", default: false, null: false
     t.string "kind", null: false
     t.string "name"
+    t.integer "onboarding_contracts_count", default: 0, null: false
     t.string "siren"
     t.datetime "synced_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_pro_ids", default: [], null: false, array: true
     t.integer "user_pros_count", default: 0, null: false
     t.index ["am_email"], name: "index_bi_accounts_on_am_email"
     t.index ["csm_email"], name: "index_bi_accounts_on_csm_email"

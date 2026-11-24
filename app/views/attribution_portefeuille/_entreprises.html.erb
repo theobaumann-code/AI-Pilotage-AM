@@ -53,7 +53,7 @@
                   <strong><%= r[:name] %></strong>
                   <% if r[:churned] %><span class="badge ko" style="margin-left:6px;">Churné</span><% end %>
                   <% if bi %>
-                    <br><small style="color:var(--sc-text-secondary);"><%= r[:account].kind_label %><%= " · #{pluralize(r[:account].user_pros_count, "entreprise")}" if r[:account].set? %></small>
+                    <br><small style="color:var(--sc-text-secondary);"><%= r[:account].kind_label %><%= " · #{pluralize(r[:account].user_pros_count, "entreprise")}" if r[:account].set? %></small><%= onboarding_badge(r[:account]) %>
                   <% end %>
                 </td>
                 <td><%= r[:am_name] %></td>

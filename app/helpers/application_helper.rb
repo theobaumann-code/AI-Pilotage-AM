@@ -125,6 +125,14 @@ module ApplicationHelper
     ACCESS_BADGE_CLASS[user.access]
   end
 
+  # Beside a BI account signed but still onboarding (BiAccount#onboarding?); nothing for any other.
+  def onboarding_badge(account)
+    return unless account.onboarding?
+
+    tag.span("En onboarding", class: "badge warn", style: "margin-left:6px;",
+             title: "Client signé, contrats pas encore pris en charge par les ops : ARR estimé")
+  end
+
   # The "Rôle" selector of Gestion des droits: every organisation role, plus "Sans rôle" (blank).
   def role_options
     User::POSTES + [ [ User::NO_ROLE_LABEL, "" ] ]

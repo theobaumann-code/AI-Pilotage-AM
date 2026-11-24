@@ -61,7 +61,7 @@
                 <td class="col-check"><%= check_box_tag "keys[]", e.account_key, false, id: nil, aria: { label: "Sélectionner #{e.account.name}" } %></td>
                 <td>
                   <strong><%= e.account.name %></strong>
-                  <br><small style="color:var(--sc-text-secondary);"><%= e.account.kind_label %><%= " · #{pluralize(e.account.user_pros_count, "entreprise")}" if e.account.set? %></small>
+                  <br><small style="color:var(--sc-text-secondary);"><%= e.account.kind_label %><%= " · #{pluralize(e.account.user_pros_count, "entreprise")}" if e.account.set? %></small><%= onboarding_badge(e.account) %>
                 </td>
                 <td><%= @projection.label(e.bo_key) %></td>
                 <td><strong><%= @projection.label(e.key) %></strong></td>

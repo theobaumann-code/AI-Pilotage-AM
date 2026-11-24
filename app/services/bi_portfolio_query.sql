@@ -51,24 +51,28 @@ set_csm AS (
 ),
 account_am AS (
   SELECT mb.kind, mb.account_id, ANY_VALUE(IF(mb.kind = 'set', s.am_id, mb.am_id)) AS am_id,
-         ANY_VALUE(IF(mb.kind = 'set', sc.csm_id, mb.csm_id)) AS csm_id, COUNT(*) AS user_pros_count
+         ANY_VALUE(IF(mb.kind = 'set', sc.csm_id, mb.csm_id)) AS csm_id, COUNT(*) AS user_pros_count,
+         STRING_AGG(CAST(mb.user_pro_id AS STRING), ',' ORDER BY mb.user_pro_id) AS user_pro_ids
   FROM members mb
   LEFT JOIN set_am s ON mb.kind = 'set' AND s.account_id = mb.account_id
   LEFT JOIN set_csm sc ON mb.kind = 'set' AND sc.account_id = mb.account_id
   GROUP BY 1, 2
 ),
 -- The contracts an account is made of: active, signed and sent to the insurer (subscription_status 5), and at an
--- ops stage where the client is actually handled - reviewed (2), onboarding (4), onboarded (3) or suspended (7). A
--- client with none of them has no contract here, so it shows nowhere in "Attribution portefeuille".
+-- ops stage where the client is actually handled - reviewed (2), onboarding (4), onboarded (3) or suspended (7) -
+-- and the contracts of a client being onboarded: signed (4, in analysis, or 5) but not yet taken up by the ops
+-- (operation_status 0), flagged `onboarding`. A client with none of them has no contract here, so it shows nowhere
+-- in "Attribution portefeuille".
 contracts AS (
   SELECT ic.id, ic.user_pro_id,
          IF(ic.type = 'CompanyHealthMutualInternalContract', 'sante', 'prevoyance') AS risque,
-         IFNULL(ic.offer_kind, -1) != 3 AS standard
+         IFNULL(ic.offer_kind, -1) != 3 AS standard,
+         ic.operation_status = 0 AS onboarding
   FROM %{dataset}.internal_contracts ic
   WHERE ic.contract_status = 'Actif'
     AND ic.type IN ('CompanyHealthMutualInternalContract', 'CompanyProvidentInsuranceInternalContract')
-    AND ic.subscription_status = 5
-    AND ic.operation_status IN (2, 3, 4, 7)
+    AND ((ic.subscription_status = 5 AND ic.operation_status IN (2, 3, 4, 7))
+      OR (ic.subscription_status IN (4, 5) AND ic.operation_status = 0))
 ),
 -- The ARR engine of SideCare Analytics, one row per active contract (see BiArrEstimateSql). AnalyticsArr chooses,
 -- contract by contract and as Analytics does, between the invoiced ARR and the estimate.
@@ -104,10 +108,10 @@ contract_reference AS (
 SELECT am.kind, am.account_id,
        IF(am.kind = 'set', cs.name, up.social_name) AS name,
        IF(am.kind = 'user_pro', up.siren, NULL) AS siren,
-       am.user_pros_count,
+       am.user_pros_count, am.user_pro_ids,
        a.email AS am_email, a.name AS am_name, csm.email AS csm_email, csm.name AS csm_name,
        IFNULL(g.visible_employees_count, g.employees_count) AS employees_count,
-       c.id AS account_contract_id, c.risque, c.standard, e.*, r.reference_primes, r.reference_arr
+       c.id AS account_contract_id, c.risque, c.standard, c.onboarding, e.*, r.reference_primes, r.reference_arr
 FROM account_am am
 LEFT JOIN administrators a ON a.id = am.am_id
 LEFT JOIN administrators csm ON csm.id = am.csm_id

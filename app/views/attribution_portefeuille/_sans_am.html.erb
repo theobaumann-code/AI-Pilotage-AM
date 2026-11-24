@@ -37,7 +37,7 @@
                   <strong><%= a.name %></strong>
                   <% if a.siren.present? %><br><small style="color:var(--sc-text-secondary);">SIREN <%= a.siren %></small><% end %>
                 </td>
-                <td><%= a.kind_label %><%= " · #{pluralize(a.user_pros_count, "entreprise")}" if a.set? %></td>
+                <td><%= a.kind_label %><%= " · #{pluralize(a.user_pros_count, "entreprise")}" if a.set? %><%= onboarding_badge(a) %></td>
                 <%= render "attribution_portefeuille/arr_cell", account: a, eur: eur, overrides: @arr_overrides %>
                 <td>
                   <% if a.risque %>

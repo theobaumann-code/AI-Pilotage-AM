@@ -7,7 +7,7 @@
 # conversion rate admins set here; below it, how many accounts each AM / KAM, then each CSM, can still take according
 # to the AM and CSM projections of "Attribution portefeuille". Admins also create here the cards of the Inbound
 class OnboardingEnCoursController < ApplicationController
-  before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :create_note ]
+  before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :create_note ]
 
   def show
     @every_am = every_am?
@@ -111,6 +111,17 @@ class OnboardingEnCoursController < ApplicationController
     return respond(false, "CSM introuvable.") if params[:csm_id].present? && csm.nil?
 
     save(csm: csm) { |a| csm ? "#{a.deal_name || "Le deal"} suivi par #{csm.name} (CSM)." : "#{a.deal_name || "Le deal"} n'a plus de CSM." }
+  end
+
+  # Sets the date of the card's onboarding appointment ("Date rdv"), or takes it off (blank): its AM or an admin.
+  def schedule
+    raw = params[:date_rdv].to_s.strip
+    date = raw.presence && (Date.iso8601(raw) rescue nil)
+    return respond(false, "Date de rendez-vous invalide.") if raw.present? && date.nil?
+
+    save(date_rdv: date) do |a|
+      date ? "#{a.deal_name || "Le deal"} : rendez-vous le #{l(date, format: "%d/%m/%Y")}." : "#{a.deal_name || "Le deal"} n'a plus de date de rendez-vous."
+    end
   end
 
   # Adds a comment to the card: whoever may change it (its AM, an admin), not a lecteur.

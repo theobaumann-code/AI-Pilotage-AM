@@ -179,6 +179,20 @@
                 <% end %>
               </div>
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
+              <%# The day the onboarding appointment is set for: its AM or an admin picks it, a lecteur reads it. %>
+              <% if movable %>
+                <%= form_with url: rdv_onboarding_en_cours_path, class: "onboarding-card-rdv #{"is-empty" unless a.date_rdv}" do %>
+                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                  <label>
+                    <i class="fa-regular fa-calendar" aria-hidden="true"></i> Date rdv
+                    <%= date_field_tag :date_rdv, a.date_rdv, id: nil, aria: { label: "Date rdv de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                  </label>
+                <% end %>
+              <% else %>
+                <small class="onboarding-card-rdv <%= "is-empty" unless a.date_rdv %>">
+                  <i class="fa-regular fa-calendar" aria-hidden="true"></i> Date rdv : <%= a.date_rdv ? l(a.date_rdv, format: "%d/%m/%Y") : "non programmée" %>
+                </small>
+              <% end %>
               <%# An Inbound card shows the ARR typed at its creation; a HubSpot one the ARR estimated on HubSpot. %>
               <% if a.inbound? %>
                 <% if a.arr %><small class="sales-pro-arr"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR <strong><%= whole_euros(a.arr) %></strong></small><% end %>

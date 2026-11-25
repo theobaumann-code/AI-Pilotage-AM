@@ -162,6 +162,29 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-card-csm", text: /Chloé CSM/
   end
 
+  test "the card's AM or an admin sets its Date rdv, a lecteur reads it" do
+    sign_in @am
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-12-03" }
+    assert_equal Date.new(2026, 12, 3), @mine.reload.date_rdv
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @theirs.id, date_rdv: "2026-12-03" }
+    assert_nil @theirs.reload.date_rdv, "an AM dates only their own cards"
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "pas une date" }
+    assert_equal Date.new(2026, 12, 3), @mine.reload.date_rdv
+    get onboarding_en_cours_path
+    assert_select "input[type=date][aria-label='Date rdv de Garage Beta'][value='2026-12-03']"
+
+    sign_in @reader
+    get onboarding_en_cours_path
+    assert_select "small.onboarding-card-rdv", text: /03\/12\/2026/
+    assert_select "small.onboarding-card-rdv.is-empty", text: /non programmée/
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "" }
+    assert_equal Date.new(2026, 12, 3), @mine.reload.date_rdv
+
+    sign_in @admin
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "" }
+    assert_nil @mine.reload.date_rdv
+  end
+
   test "comments on a card: its AM and admins write, their author or an admin deletes, a lecteur reads" do
     sign_in @am
     post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "  " }

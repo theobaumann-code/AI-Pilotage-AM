@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -170,9 +170,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.bigint "assigned_by_id"
     t.boolean "check_bo", default: false, null: false
     t.boolean "check_emails", default: false, null: false
+    t.boolean "check_employees", default: false, null: false
     t.boolean "check_setup", default: false, null: false
-    t.boolean "check_zendesk", default: false, null: false
     t.datetime "created_at", null: false
+    t.bigint "csm_id"
     t.string "deal_name"
     t.string "deal_url"
     t.string "hubspot_deal_id"
@@ -184,6 +185,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["assigned_by_id"], name: "index_hubspot_deal_assignments_on_assigned_by_id"
+    t.index ["csm_id"], name: "index_hubspot_deal_assignments_on_csm_id"
     t.index ["hubspot_deal_id"], name: "index_hubspot_deal_assignments_on_hubspot_deal_id", unique: true
     t.index ["onboarding_by_id"], name: "index_hubspot_deal_assignments_on_onboarding_by_id"
     t.index ["user_id"], name: "index_hubspot_deal_assignments_on_user_id"
@@ -215,6 +217,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.string "company_name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "onboarding_notes", force: :cascade do |t|
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.bigint "hubspot_deal_assignment_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["hubspot_deal_assignment_id"], name: "index_onboarding_notes_on_hubspot_deal_assignment_id"
+    t.index ["user_id"], name: "index_onboarding_notes_on_user_id"
   end
 
   create_table "other_impacts", force: :cascade do |t|
@@ -336,10 +348,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
   add_foreign_key "deals", "users"
   add_foreign_key "hubspot_deal_assignments", "users"
   add_foreign_key "hubspot_deal_assignments", "users", column: "assigned_by_id", on_delete: :nullify
+  add_foreign_key "hubspot_deal_assignments", "users", column: "csm_id", on_delete: :nullify
   add_foreign_key "hubspot_deal_assignments", "users", column: "onboarding_by_id", on_delete: :nullify
   add_foreign_key "hubspot_deal_exclusions", "users", column: "excluded_by_id", on_delete: :nullify
   add_foreign_key "new_contract_onboardings", "companies", on_delete: :cascade
   add_foreign_key "new_contract_onboardings", "users", on_delete: :nullify
+  add_foreign_key "onboarding_notes", "hubspot_deal_assignments", on_delete: :cascade
+  add_foreign_key "onboarding_notes", "users", on_delete: :nullify
   add_foreign_key "other_impacts", "companies"
   add_foreign_key "projection_departures", "users", on_delete: :cascade
   add_foreign_key "projection_moves", "projection_recruits", column: "recruit_id", on_delete: :cascade

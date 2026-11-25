@@ -5,7 +5,7 @@ class HubspotDealAssignment < ApplicationRecord
   ONBOARDING_STEPS = [ "Onboarding à faire", "Onboarding en cours", "Mail en attente", "Onboarding fait" ].freeze
   DONE_STEP = ONBOARDING_STEPS.last
   # The checks of a card, all ticked before it can be DONE_STEP: { column => label }.
-  CHECKS = { check_zendesk: "Attribution Zendesk", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
+  CHECKS = { check_employees: "Intégration salariés", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
              check_emails: "Envoi des mails" }.freeze
   SOURCES = %w[hubspot inbound].freeze
   # The origin filter of "Onboarding en cours": the HubSpot deals are the Outbound ones.
@@ -14,6 +14,11 @@ class HubspotDealAssignment < ApplicationRecord
   belongs_to :user
   belongs_to :assigned_by, class_name: "User", optional: true
   belongs_to :onboarding_by, class_name: "User", optional: true
+  # The CSM who follows the account beside its AM (User.csm_assignable), picked on the card; none until then. A deleted
+  # CSM leaves the card without one (the foreign key nullifies).
+  belongs_to :csm, class_name: "User", optional: true
+  # The card's comments, newest first.
+  has_many :notes, class_name: "OnboardingNote", dependent: :delete_all
 
   scope :inbound, -> { where(source: "inbound") }
 
@@ -26,6 +31,7 @@ class HubspotDealAssignment < ApplicationRecord
   # Only someone with a role takes an onboarding - checked when the deal changes hands, so a card already held by
   # someone whose role was removed can still move on.
   validate :user_has_a_role, if: :will_save_change_to_user_id?
+  validate :csm_in_csm_team, if: :will_save_change_to_csm_id?
 
   def inbound?
     source == "inbound"
@@ -54,6 +60,12 @@ class HubspotDealAssignment < ApplicationRecord
     return if user.nil? || user.poste.present?
 
     errors.add(:base, "#{user.name} n'a pas de rôle : attribuez-lui un rôle avant de lui confier un onboarding.")
+  end
+
+  def csm_in_csm_team
+    return if csm.nil? || User.csm_assignable.exists?(csm.id)
+
+    errors.add(:base, "#{csm.name} ne fait pas partie de l'équipe CSM.")
   end
 
   def checks_done_when_onboarded

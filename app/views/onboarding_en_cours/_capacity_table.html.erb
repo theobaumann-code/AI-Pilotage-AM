@@ -1,0 +1,35 @@
+<%# locals: rows - capacity rows (OnboardingEnCoursController#capacity_rows), one per person, most available first. %>
+<% if rows.empty? %>
+  <p class="empty-state">Personne dans la projection.</p>
+<% else %>
+  <div class="table-scroll">
+    <table class="deals-table capacity-table">
+      <thead><tr>
+        <th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col" class="numeric">Plafond</th><th scope="col" class="numeric">Comptes projetés</th>
+        <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric">Cartes en onboarding</th><th scope="col" class="numeric">Encore attribuables</th>
+      </tr></thead>
+      <tbody>
+        <% rows.each do |row| %>
+          <tr>
+            <td><strong><%= row[:user].name %></strong></td>
+            <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:role] %></span></td>
+            <td class="numeric"><%= row[:limit] %></td>
+            <td class="numeric"><%= row[:comptes] %></td>
+            <td class="numeric"><%= row[:remaining] %></td>
+            <td class="numeric"><%= row[:onboarding] %><% if row[:projected_cards].positive? %>
+              <small class="muted-count" title="Cartes dont le compte est déjà parmi les comptes projetés">+ <%= row[:projected_cards] %> déjà projeté<%= "s" if row[:projected_cards] > 1 %></small><% end %></td>
+            <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <% if rows.size > 1 %>
+        <tfoot><tr class="table-footer-row">
+          <td colspan="2">Total</td>
+          <% %i[limit comptes remaining onboarding available].each do |key| %>
+            <td class="numeric"><%= rows.sum { |row| row[key].to_i } %></td>
+          <% end %>
+        </tr></tfoot>
+      <% end %>
+    </table>
+  </div>
+<% end %>

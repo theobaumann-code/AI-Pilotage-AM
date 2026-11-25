@@ -1,0 +1,40 @@
+<%# locals: card, writable - the card's comments, newest first, opened from the card like the rescue log of
+    "Entreprises à risque" (pilotage/_risk_note_panel). Whoever may change the card adds one; its author or an admin
+    deletes it. A lecteur only reads them. %>
+<details class="onboarding-notes">
+  <summary title="Commentaires">
+    <i class="fa-regular fa-comment" aria-hidden="true"></i>
+    <%= card.notes.size %> commentaire<%= "s" if card.notes.size > 1 %>
+  </summary>
+  <div class="onboarding-notes-panel">
+    <% if card.notes.any? %>
+      <ul class="onboarding-notes-list">
+        <% card.notes.each do |note| %>
+          <li>
+            <div class="onboarding-note-meta">
+              <span><%= note.author_name %> - <%= l(note.created_at.in_time_zone("Europe/Paris"), format: "%d/%m/%Y %H:%M") %></span>
+              <% if writable && (current_user.privileged? || note.user_id == current_user.id) %>
+                <%= button_to note_onboarding_en_cours_path, method: :delete, params: { note_id: note.id }, class: "icon-btn danger",
+                      title: "Supprimer ce commentaire", aria: { label: "Supprimer ce commentaire" },
+                      form: { data: { turbo_confirm: "Supprimer ce commentaire ?" }, class: "onboarding-note-delete" } do %>
+                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                <% end %>
+              <% end %>
+            </div>
+            <p><%= note.content %></p>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="empty-state">Aucun commentaire.</p>
+    <% end %>
+    <% if writable %>
+      <%= form_with url: notes_onboarding_en_cours_path, class: "onboarding-note-form" do %>
+        <%= hidden_field_tag :assignment_id, card.id, id: nil %>
+        <%= text_area_tag :content, nil, rows: 2, required: true, id: nil, placeholder: "Nouveau commentaire…",
+              aria: { label: "Nouveau commentaire sur #{card.deal_name}" } %>
+        <button type="submit" class="button primary">Ajouter</button>
+      <% end %>
+    <% end %>
+  </div>
+</details>

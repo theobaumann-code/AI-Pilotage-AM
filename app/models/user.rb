@@ -92,6 +92,10 @@ class User < ApplicationRecord
   # Who can be handed an onboarding ("Onboarding en cours", "Pipeline Sales PRO"): the assignable people with a role -
   # someone without a role never takes one.
   scope :onboardable, -> { assignable.where.not(poste: nil) }
+  # The CSM team, who can be named CSM of an onboarding card ("Onboarding en cours") - lecteurs too, as a CSM is one by
+  # default.
+  POSTES_CSM_TEAM = [ POSTE_CSM, POSTE_USER_CARE_EXPERT, POSTE_TL_CSM, POSTE_HEAD_CSM ].freeze
+  scope :csm_assignable, -> { active.where(poste: POSTES_CSM_TEAM) }
 
   validates :poste, inclusion: { in: POSTES }, allow_nil: true
   validate :reader_owns_no_company, if: :read_only?

@@ -96,9 +96,13 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-check input[type=checkbox][data-action='onboarding-checks#toggle']"
     assert_select ".onboarding-check input[onchange]", count: 0
 
-    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "check_zendesk", value: "1" }, as: :json
+    assert_select ".onboarding-check label", text: "Intégration salariés"
+    assert_select ".onboarding-check label", text: /Zendesk/, count: 0
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "check_employees", value: "1" }, as: :json
     assert_response :no_content
-    assert @mine.reload.check_zendesk
+    assert @mine.reload.check_employees
+    post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "check_zendesk", value: "1" }, as: :json
+    assert_response :unprocessable_entity
     post check_onboarding_en_cours_path, params: { assignment_id: @mine.id, check: "admin", value: "1" }, as: :json
     assert_response :unprocessable_entity
     assert_equal "Point de contrôle inconnu.", response.parsed_body["error"]
@@ -128,6 +132,84 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @am
     get onboarding_en_cours_path
     assert_equal [], column("Onboarding à faire"), "no longer theirs"
+  end
+
+  test "an admin names the card's CSM, from the CSM team only, and can take it off" do
+    csm = User.create!(email: "csm-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
+    sign_in @am
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
+    assert_nil @mine.reload.csm, "an AM doesn't name the CSM"
+    get onboarding_en_cours_path
+    assert_select ".onboarding-card-csm.is-empty", text: /À attribuer/
+
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Chloé CSM"
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Claire AM", count: 0
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
+    assert_equal csm, @mine.reload.csm
+    assert_equal @am, @mine.user, "the AM stays"
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: @other.id }
+    assert_equal csm, @mine.reload.csm, "a KAM isn't a CSM"
+    get onboarding_en_cours_path(q: "chloe")
+    assert_equal [ "Garage Beta" ], column("Onboarding à faire"), "the search reads the CSM too"
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: "" }
+    assert_nil @mine.reload.csm
+
+    @mine.update!(csm: csm)
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_select ".onboarding-card-csm", text: /Chloé CSM/
+  end
+
+  test "comments on a card: its AM and admins write, their author or an admin deletes, a lecteur reads" do
+    sign_in @am
+    post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "  " }
+    assert_equal 0, @mine.notes.count
+    post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "Client injoignable, relance lundi" }
+    post notes_onboarding_en_cours_path, params: { assignment_id: @theirs.id, content: "Pas mon deal" }
+    assert_equal [ 1, 0 ], [ @mine.notes.count, @theirs.notes.count ], "an AM comments only their own cards"
+    note = @mine.notes.sole
+    assert_equal @am, note.user
+
+    sign_in @admin
+    post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "Vu avec le client" }
+    get onboarding_en_cours_path
+    assert_select ".onboarding-notes summary", text: /2 commentaires/
+    assert_equal [ "Vu avec le client", "Client injoignable, relance lundi" ],
+                 css_select(".onboarding-notes-list li p").map { |p| p.text.strip }, "newest first"
+
+    sign_in @reader
+    get onboarding_en_cours_path
+    assert_select ".onboarding-notes-list li", count: 2
+    assert_select ".onboarding-note-form", count: 0
+    post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "Lecteur" }
+    delete note_onboarding_en_cours_path, params: { note_id: note.id }
+    assert_equal 2, @mine.notes.count
+
+    sign_in @other
+    delete note_onboarding_en_cours_path, params: { note_id: note.id }
+    assert OnboardingNote.exists?(note.id), "only its author or an admin"
+    sign_in @am
+    delete note_onboarding_en_cours_path, params: { note_id: note.id }
+    assert_not OnboardingNote.exists?(note.id)
+  end
+
+  test "lists how many accounts each CSM can still take, after the cards they follow" do
+    csm = User.create!(email: "csm2-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
+    User.create!(email: "uce-onb@sidecare.com", name: "Ugo Care", active: true, poste: User::POSTE_USER_CARE_EXPERT, reader: true)
+    @mine.update!(csm: csm)
+    @theirs.update!(csm: csm, onboarding_step: "Onboarding fait", **HubspotDealAssignment::CHECKS.keys.index_with(true))
+    sign_in @admin
+    get onboarding_en_cours_path
+    rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+    assert_includes rows, [ "Chloé CSM", "CSM", "50", "0", "50", "1", "49" ], "a done card no longer counts"
+    assert_includes rows, [ "Ugo Care", "User Care Expert", "40", "0", "40", "0", "40" ]
+    assert_not rows.any? { |r| r.first == "Claire AM" }, "only the CSM team"
+
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_select "#capacite-csm", count: 0
   end
 
   test "shows the TAKT of the remaining onboardings and each card's deadline, without HubSpot too" do

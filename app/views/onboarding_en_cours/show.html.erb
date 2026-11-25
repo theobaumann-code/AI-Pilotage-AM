@@ -148,16 +148,26 @@
             <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
               <%# The AM onboarding the deal heads the card, once: an admin reassigns it right there (the Sales PRO board shows
                   the same AM). The sales who signed it comes under its name. %>
-              <% if @assignable %>
-                <%= form_with url: reassign_onboarding_en_cours_path, class: "onboarding-card-am sales-pro-assign" do %>
-                  <%= hidden_field_tag :assignment_id, a.id, id: nil %>
-                  <i class="fa-solid fa-user" aria-hidden="true"></i>
-                  <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
-                        title: "Changer d'AM", aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+              <%# Its CSM (CSM team) sits beside it, picked by an admin the same way. %>
+              <div class="onboarding-card-people">
+                <% if @assignable %>
+                  <%= form_with url: reassign_onboarding_en_cours_path, class: "onboarding-card-am sales-pro-assign" do %>
+                    <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                    <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
+                          title: "Changer d'AM", aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                  <% end %>
+                  <%= form_with url: csm_onboarding_en_cours_path, class: "onboarding-card-csm sales-pro-assign #{"is-empty" unless a.csm}" do %>
+                    <%= hidden_field_tag :assignment_id, a.id, id: nil %>
+                    <span class="onboarding-card-csm-tag">CSM</span>
+                    <%= select_tag :csm_id, options_from_collection_for_select(@csm_assignable, :id, :name, a.csm_id), include_blank: "À attribuer",
+                          id: nil, title: "Changer de CSM", aria: { label: "CSM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                  <% end %>
+                <% else %>
+                  <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
+                  <div class="onboarding-card-csm <%= "is-empty" unless a.csm %>"><span class="onboarding-card-csm-tag">CSM</span> <%= a.csm&.name || "À attribuer" %></div>
                 <% end %>
-              <% else %>
-                <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>
-              <% end %>
+              </div>
               <div class="onboarding-card-name">
                 <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
                 <% if a.inbound? %>
@@ -198,6 +208,7 @@
                 <%= [ "Attribué le #{day.call(a.created_at)}",
                       (a.onboarding_by && "#{a.onboarding_step} : #{a.onboarding_by.name}, le #{day.call(a.onboarding_at)}") ].compact.join(" · ") %>
               </small>
+              <%= render "onboarding_en_cours/notes", card: a, writable: movable %>
               <%# The column is the step: no select on the card. Dropping it on another column saves through this hidden form. %>
               <% if movable %>
                 <%= form_with url: step_onboarding_en_cours_path, data: { kanban_step_form: true }, hidden: true do %>
@@ -261,38 +272,18 @@
     ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille). Une carte dont le client signé est
     déjà dans le portefeuille de son AM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
   </p>
-  <% if @capacity.empty? %>
-    <p class="empty-state">Personne dans la projection.</p>
-  <% else %>
-    <div class="table-scroll">
-      <table class="deals-table capacity-table">
-        <thead><tr>
-          <th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col" class="numeric">Plafond</th><th scope="col" class="numeric">Comptes projetés</th>
-          <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric">Cartes en onboarding</th><th scope="col" class="numeric">Encore attribuables</th>
-        </tr></thead>
-        <tbody>
-          <% @capacity.each do |row| %>
-            <tr>
-              <td><strong><%= row[:user].name %></strong></td>
-              <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:role] %></span></td>
-              <td class="numeric"><%= row[:limit] %></td>
-              <td class="numeric"><%= row[:comptes] %></td>
-              <td class="numeric"><%= row[:remaining] %></td>
-              <td class="numeric"><%= row[:onboarding] %><% if row[:projected_cards].positive? %>
-                <small class="muted-count" title="Cartes dont le compte est déjà parmi les comptes projetés">+ <%= row[:projected_cards] %> déjà projeté<%= "s" if row[:projected_cards] > 1 %></small><% end %></td>
-              <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
-            </tr>
-          <% end %>
-        </tbody>
-        <% if @capacity.size > 1 %>
-          <tfoot><tr class="table-footer-row">
-            <td colspan="2">Total</td>
-            <% %i[limit comptes remaining onboarding available].each do |key| %>
-              <td class="numeric"><%= @capacity.sum { |row| row[key].to_i } %></td>
-            <% end %>
-          </tr></tfoot>
-        <% end %>
-      </table>
-    </div>
-  <% end %>
+  <%= render "onboarding_en_cours/capacity_table", rows: @capacity %>
 </div>
+
+<%# The same for the CSM team, from the CSM projection and the CSM named on each card. %>
+<% if @csm_capacity %>
+  <div class="section-card" id="capacite-csm">
+    <div class="table-toolbar"><h2>Comptes encore attribuables par CSM</h2></div>
+    <p class="section-sub">
+      Selon la projection CSM d'Attribution portefeuille : plafond CSM moins comptes projetés, puis moins les cartes dont
+      ils sont le CSM et pas encore onboardées. Une carte sans CSM ne compte pour personne. Une carte dont le client signé
+      est déjà dans le portefeuille CSM de son CSM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+    </p>
+    <%= render "onboarding_en_cours/capacity_table", rows: @csm_capacity %>
+  </div>
+<% end %>

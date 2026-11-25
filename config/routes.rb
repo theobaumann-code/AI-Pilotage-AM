@@ -80,6 +80,9 @@ Rails.application.routes.draw do
     post :step
     post :check
     post :reassign
+    post :csm, action: :assign_csm
+    post :notes, action: :create_note
+    delete :note, action: :destroy_note
     patch :settings
     post :inbound, action: :create_inbound
     delete :inbound, action: :destroy_inbound

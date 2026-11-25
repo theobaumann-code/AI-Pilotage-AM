@@ -224,7 +224,7 @@ class OnboardingEnCoursController < ApplicationController
   # A card whose account the projection already gives its AM (an account signed is in the BO, hence in the
   # projection, long before its onboarding is done) is counted once, among the projected accounts: it is left out of
   # the cards to add (onboarding) and shown apart (projected_cards).
-  # The same for the CSM team (CSM_CAPACITY_POSTES), from the CSM projection and the cards' CSM (a card without CSM
+  # The same for the CSM side (CSM_CAPACITY_POSTES), from the CSM projection and the cards' CSM (a card without CSM
   # weighs on nobody's). Shown to those who see every card.
   def load_capacity
     @open_cards = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).to_a
@@ -233,8 +233,9 @@ class OnboardingEnCoursController < ApplicationController
     @csm_capacity = capacity_rows(PortfolioSuivi.new("csm"), @open_cards, accounts, CSM_CAPACITY_POSTES, :csm_id) if @every_am
   end
 
-  # The people of the CSM team, who take the new accounts as CSM.
-  CSM_CAPACITY_POSTES = User::POSTES_CSM_TEAM
+  # Who takes new accounts as CSM: the CSM team, and the AMs and the AM team lead, who also follow a few accounts as
+  # CSM (User::CSM_PORTFOLIO_ROLES, ceiling User::CSM_ACCOUNT_LIMITS). Never a KAM, whose CSM ceiling is 0.
+  CSM_CAPACITY_POSTES = [ *User::POSTES_CSM_TEAM, *User::POSTES_AM, User::POSTE_TL_AM ].freeze
 
   # One row per person of `postes` in the `suivi` projection; `holder` is the card's column naming them (user_id for
   # the AM, csm_id for the CSM).

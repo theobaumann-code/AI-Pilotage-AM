@@ -289,12 +289,13 @@
   <%= render "onboarding_en_cours/capacity_table", rows: @capacity %>
 </div>
 
-<%# The same for the CSM team, from the CSM projection and the CSM named on each card. %>
+<%# The same on the CSM side (CSM team, AMs, TL AM), from the CSM projection and the CSM named on each card. %>
 <% if @csm_capacity %>
   <div class="section-card" id="capacite-csm">
     <div class="table-toolbar"><h2>Comptes encore attribuables par CSM</h2></div>
     <p class="section-sub">
-      Selon la projection CSM d'Attribution portefeuille : plafond CSM moins comptes projetés, puis moins les cartes dont
+      L'équipe CSM, et les AM et le TL AM qui suivent aussi quelques comptes en CSM. Selon la projection CSM
+      d'Attribution portefeuille : plafond CSM moins comptes projetés, puis moins les cartes dont
       ils sont le CSM et pas encore onboardées. Une carte sans CSM ne compte pour personne. Une carte dont le client signé
       est déjà dans le portefeuille CSM de son CSM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
     </p>

@@ -228,7 +228,8 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
     assert_includes rows, [ "Chloé CSM", "CSM", "50", "0", "50", "1", "49" ], "a done card no longer counts"
     assert_includes rows, [ "Ugo Care", "User Care Expert", "40", "0", "40", "0", "40" ]
-    assert_not rows.any? { |r| r.first == "Claire AM" }, "only the CSM team"
+    assert_includes rows, [ "Claire AM", "AM Small Market", "20", "0", "20", "0", "20" ], "an AM has a CSM ceiling too"
+    assert_not rows.any? { |r| r.first == "Paul AM" }, "a KAM takes no account as CSM"
 
     sign_in @am
     get onboarding_en_cours_path

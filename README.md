@@ -81,10 +81,14 @@ connexion par mot de passe sont supprimés, ainsi que la stratégie Devise assoc
    les valeurs. Rails utilise son `SECRET_KEY_BASE` existant pour les sessions ;
    `AUTH_SECRET` d’auto-finance n’est pas nécessaire.
 3. `AUTH_ALLOWED_DOMAIN` vaut `sidecare.com` par défaut. La réponse Google est
-   contrôlée côté serveur (domaine Workspace et adresse vérifiée).
+   contrôlée côté serveur (domaine Workspace et adresse vérifiée). Toute adresse
+   vérifiée de ce domaine peut se connecter : à sa première connexion, un compte
+   inconnu est créé en « Lecteur » sans rôle (nom repris de Google), qu’un admin
+   peut ensuite promouvoir dans « Gestion des droits ». Un compte désactivé n’est
+   jamais recréé et reste refusé.
 4. Facultatif : `AUTH_ALLOWED_EMAILS`, liste séparée par des virgules, restreint
-   davantage l’accès. Si elle est absente ou vide, seuls les comptes AM actifs
-   déjà présents sont autorisés. La liste Finance n’est pas recopiée.
+   davantage l’accès (comptes existants comme créations de lecteurs). Si elle est
+   absente ou vide, tout le domaine est autorisé. La liste Finance n’est pas recopiée.
 5. Vérifier que chaque compte AM porte exactement son adresse Google principale.
 
 Sans les deux identifiants OAuth, la connexion reste indisponible avec un message

@@ -10,7 +10,7 @@ module Users
       if auth&.provider == "google_oauth2" && profile&.dig("email_verified") == true &&
           domain.present? && profile&.dig("hd") == domain && email.end_with?("@#{domain}") &&
           (allowed_emails.empty? || allowed_emails.include?(email))
-        user = User.active.find_by(email: email)
+        user = User.find_by(email: email) || provision_reader(email, profile)
       end
 
       if user&.active_for_authentication?
@@ -22,6 +22,18 @@ module Users
 
     def failure
       redirect_to new_user_session_path, alert: "La connexion Google a échoué ou a été annulée. Veuillez réessayer."
+    end
+
+    private
+
+    # Anyone from the company's Workspace may consult the site: a first sign-in creates them as a "Lecteur" without a
+    # role, which an admin can then upgrade in "Gestion des droits". A known account (even deactivated) is never
+    # recreated, so deactivating someone still locks them out.
+    def provision_reader(email, profile)
+      name = profile&.dig("name").to_s.strip.presence || email.split("@").first
+      User.create!(email: email, name: name, active: true, role: nil, access: User::ACCESS_READER)
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      User.find_by(email: email)
     end
   end
 end

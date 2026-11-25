@@ -33,16 +33,56 @@ class GoogleSsoTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_session_path
   end
 
-  test "unknown Google account does not create a user" do
+  test "unknown Workspace account is created as a role-less reader" do
+    assert_difference "User.count", 1 do
+      authenticate(email: "Nouveau.Venu@sidecare.com", name: "Nouveau Venu")
+    end
+    assert_redirected_to root_path
+    user = User.find_by!(email: "nouveau.venu@sidecare.com")
+    assert_equal "Nouveau Venu", user.name
+    assert_equal User::ACCESS_READER, user.access
+    assert_nil user.poste
+    assert user.active?
+    get pilotage_path
+    assert_response :success
+    assert_no_difference "User.count" do
+      post users_path, params: { user: { name: "Intrus", email: "intrus@sidecare.com" } }
+    end
+  end
+
+  test "provisioned reader falls back to the email for a name and is reused next time" do
+    authenticate(email: "sans.nom@sidecare.com")
+    assert_equal "sans.nom", User.find_by!(email: "sans.nom@sidecare.com").name
+    delete destroy_user_session_path
+    assert_no_difference "User.count" do
+      authenticate(email: "sans.nom@sidecare.com")
+    end
+    assert_redirected_to root_path
+  end
+
+  test "unknown account outside the Workspace or unverified is not created" do
+    assert_no_difference "User.count" do
+      authenticate(email: "someone@other.com", hd: "other.com")
+      authenticate(email: "someone@sidecare.com", hd: nil)
+      authenticate(email: "someone@sidecare.com", email_verified: false)
+      authenticate(email: "someone@sidecare.com", email_verified: nil)
+    end
+    assert_denied
+  end
+
+  test "email allowlist also restricts provisioning" do
+    ENV["AUTH_ALLOWED_EMAILS"] = "sso@sidecare.com"
     assert_no_difference "User.count" do
       authenticate(email: "unknown@sidecare.com")
     end
     assert_denied
   end
 
-  test "deactivated account is denied" do
+  test "deactivated account is denied and not recreated" do
     @user.update!(active: false)
-    authenticate
+    assert_no_difference "User.count" do
+      authenticate
+    end
     assert_denied
   end
 

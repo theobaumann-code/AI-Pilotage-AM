@@ -333,6 +333,32 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal 0, Projection::Move.count
   end
 
+  test "a termination is shared by the AM and CSM projections, and undone on both" do
+    @a1.update!(csm_email: "bob@sidecare.com")
+    csm_rows = lambda do
+      get projection_portefeuille_path(suivi: "csm")
+      @controller.instance_variable_get(:@rows).index_by { |r| r[:holder].name }
+    end
+    assert_equal [ 1, 1 ], csm_rows.call["Bob"].values_at(:real_comptes, :comptes)
+
+    # Terminated on the AM side: out of Bob's CSM portfolio too, on the BO side as well.
+    bulk("terminate", keys: [ key(@a1) ])
+    assert_equal [ 0, 0 ], csm_rows.call["Bob"].values_at(:real_comptes, :comptes)
+    assert_equal 1, @controller.instance_variable_get(:@terminated)[:count]
+    assert_equal({ bo: "Bob", projected: "Résilié" }, PortfolioProjection.new(suivi: PortfolioSuivi.new("csm")).labels_of(key(@a1)))
+
+    # Terminated on the CSM side: out of the "Comptes sans AM" of the AM projection.
+    post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "terminate", table: "comptes", keys: [ key(@free) ] }
+    assert_equal "Résilié", owner_of(@free)
+    assert_empty @controller.instance_variable_get(:@ps_pager).records
+
+    # Undone from the CSM side: back on both sides.
+    post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "revert", table: "comptes", keys: [ key(@a1), key(@free) ] }
+    assert_equal [ "Alice", "Sans AM" ], [ owner_of(@a1), owner_of(@free) ]
+    assert_equal [ 1, 1 ], csm_rows.call["Bob"].values_at(:real_comptes, :comptes)
+    assert_equal 0, Projection::Move.count
+  end
+
   test "small accounts with a sur-mesure health contract can be given to a team rather than an AM" do
     @a2.update!(has_sante: true, has_sur_mesure_sante: true)   # 4 000 € with Alice
     @free.update!(has_sur_mesure_sante: true)                  # 8 000 €, no AM

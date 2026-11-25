@@ -15,6 +15,8 @@ class PortfolioProjection
   NONE = "none".freeze
   # Terminated in the projection: the client is expected to leave, so the account is taken out of the study -
   # no portfolio, reserve or "Comptes sans AM" counts it any more (unlike DROP, a client kept without an AM).
+  # A termination is shared by both suivis: an account terminated in the AM projection is terminated in the CSM one
+  # too, and the other way round (see .terminated_keys), and undoing it on either side undoes it on both.
   TERMINATED = "terminate".freeze
   PLACE_LABELS = { RESERVE => "À réattribuer", DROP => "Non accompagné", NONE => "Sans AM", TERMINATED => "Résilié" }.freeze
   PLACE_KEYS = PLACE_LABELS.keys.freeze
@@ -58,10 +60,13 @@ class PortfolioProjection
     @recruits = Projection::Recruit.for_suivi(suivi).order(:name).to_a
     @teams = Projection::Team.for_suivi(suivi).order(:name).to_a
     moves = Projection::Move.for_suivi(suivi).includes(:user).index_by(&:key)
+    @terminated_keys = self.class.terminated_keys
 
     sans_am_ids = BiAccount.sans_holder(suivi).pluck(:id).to_set
     @active_accounts = active_accounts || BiAccount.active.to_a
-    accounts = @active_accounts.select { |a| holder_email(a).present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) }
+    accounts = @active_accounts.select do |a|
+      holder_email(a).present? || sans_am_ids.include?(a.id) || moves.key?(key_of(a)) || @terminated_keys.include?(key_of(a))
+    end
     @entries = accounts.map { |account| build_entry(account, moves.delete(key_of(account))) }
     @orphan_moves = moves.values
     @holders = build_holders
@@ -73,6 +78,11 @@ class PortfolioProjection
 
   def key_of(account)
     self.class.key_of(account)
+  end
+
+  # Accounts ("kind:bi_id") terminated in either suivi's projection - terminated in both.
+  def self.terminated_keys
+    Projection::Move.where(action: TERMINATED).pluck(:kind, :bi_id).to_set { |kind, bi_id| "#{kind}:#{bi_id}" }
   end
 
   def holder(key)
@@ -160,6 +170,10 @@ class PortfolioProjection
     done = skipped = 0
     Projection::Move.transaction do
       selected.each do |entry|
+        # Taking an account out of "Résilié" (revert, or giving it to someone) undoes the termination on both sides.
+        if entry.key == TERMINATED && action != TERMINATED
+          Projection::Move.where(action: TERMINATED, kind: entry.account.kind, bi_id: entry.account.bi_id).delete_all
+        end
         if apply_one(entry, action, recipient, by)
           done += 1
         else
@@ -201,6 +215,11 @@ class PortfolioProjection
 
   def build_entry(account, move)
     bo_key = bo_key_for(account)
+    # Terminated on the other side: terminated here too, whatever this side planned for it.
+    if @terminated_keys.include?(key_of(account)) && move&.action != TERMINATED
+      return Entry.new(account: account, bo_key: bo_key, key: TERMINATED, move: nil, status: nil)
+    end
+
     key = if move
       case move.action
       when "assign" then holder_key_of(move)

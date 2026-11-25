@@ -20,7 +20,7 @@
       <%= button_tag "Ne plus accompagner", name: "bulk_action", value: "drop", class: "ui-button-secondary is-danger" %>
     <% end %>
     <%= button_tag "Résilier", name: "bulk_action", value: PortfolioProjection::TERMINATED, class: "ui-button-secondary is-danger",
-          data: { turbo_confirm: "Résilier ces comptes dans la projection ? Ils sortent de l'étude (annulable avec « Revenir au BO »)." } %>
+          data: { turbo_confirm: "Résilier ces comptes dans la projection ? Ils sortent de l'étude, dans les projections AM et CSM (annulable avec « Revenir au BO »)." } %>
     <% if extra %>
       <%= button_tag "Revenir au BO", name: "bulk_action", value: "revert", class: "ui-button-secondary" %>
     <% end %>

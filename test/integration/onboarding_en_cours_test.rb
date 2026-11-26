@@ -242,7 +242,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     @mine.update!(csm: csm)
     @theirs.update!(csm: csm, onboarding_step: "Onboarding fait", date_rdv: Date.new(2026, 11, 2), **HubspotDealAssignment::CHECKS.keys.index_with(true))
     sign_in @admin
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
     assert_includes rows, [ "Chloé CSM", "CSM", "50", "0", "50", "1", "49" ], "a done card no longer counts"
     assert_includes rows, [ "Ugo Care", "User Care Expert", "40", "0", "40", "0", "40" ]
@@ -250,7 +250,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_not rows.any? { |r| r.first == "Paul AM" }, "a KAM takes no account as CSM"
 
     sign_in @am
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_select "#capacite-csm", count: 0
   end
 
@@ -369,40 +369,36 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal 5, AppSetting.instance.reload.onboarding_delay_days
   end
 
-  test "counts each AM's onboardings to start or in progress, with the board's filters" do
+  test "counts each AM's onboardings to start or in progress" do
     HubspotDealAssignment.create!(hubspot_deal_id: "17", deal_name: "Cabinet Gamma", user: @am, onboarding_step: "Onboarding en cours")
     HubspotDealAssignment.create!(hubspot_deal_id: "18", deal_name: "Hôtel Delta", user: @other, onboarding_step: "Onboarding fait",
                                   date_rdv: Date.new(2026, 11, 2), **HubspotDealAssignment::CHECKS.keys.index_with(true))
     sign_in @admin
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     rows = css_select("#onboardings-par-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
     assert_equal [ [ "Claire AM", "AM", "1", "1", "2" ], [ "Paul AM", "KAM", "0", "1", "1" ] ], rows, "a done card doesn't count"
     assert_equal %w[1 2 3], css_select("#onboardings-par-am tfoot td.numeric").map { |td| td.text.strip }
 
-    get onboarding_en_cours_path(ams: [ "Paul AM" ])
-    assert_equal [ "Paul AM" ], css_select("#onboardings-par-am tbody td:first-child").map { |td| td.text.strip }
 
     sign_in @am
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_equal [ "Claire AM" ], css_select("#onboardings-par-am tbody td:first-child").map { |td| td.text.strip }
   end
 
   test "lists how many accounts each AM / KAM can still take, after their cards to onboard" do
     sign_in @admin
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     User.create!(email: "senior-onb@sidecare.com", name: "Sophie Senior", active: true, poste: User::POSTE_AM_SENIOR)
     User.create!(email: "tl-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.strip } }
     assert_includes rows, [ "Claire AM", "AM Small Market", "54", "0", "54", "1", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ]
     assert_includes rows, [ "Sophie Senior", "AM Senior", "45", "0", "45", "0", "45" ]
     assert_includes rows, [ "Tom Lead", "TL AM", "9", "0", "9", "0", "9" ], "the team leads are listed too"
-    assert_equal %w[takt onboarding-en-cours capacite-am], css_select("#takt, #onboarding-en-cours, #capacite-am").map { |n| n["id"] },
-                 "the board comes right under the TAKT"
 
     sign_in @am
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_equal [ "Claire AM" ], css_select("#capacite-am tbody tr td:first-child").map { |td| td.text.strip }, "an AM sees their own row"
   end
 
@@ -413,7 +409,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     arr_cells = -> { css_select("#capacite-am tbody tr").to_h { |tr| [ tr.css("td").first.text.strip, tr.css("td").drop(7).map { |td| td.text.squish } ] } }
 
     sign_in @reader
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_equal [ "450 000 €", "AM Small Market", "400 000 €", "+50 000 €" ], arr_cells.call["Claire AM"]
     assert_equal [ "0 €", "KAM", "1 500 000 €", "-1 500 000 €" ], arr_cells.call["Paul AM"], "a KAM takes the KAM tier"
     assert_equal [ "0 €", "—", "—", "—" ], arr_cells.call["Tom Lead"], "a team lead has no tier"
@@ -426,7 +422,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal({ "am_small" => 500_000 }, AppSetting.instance.reload.arr_tiers, "only the amounts changed from their default are kept")
     patch arr_tiers_onboarding_en_cours_path, params: { tiers: { am_small: "-1" } }
     assert_equal({ "am_small" => 500_000 }, AppSetting.instance.reload.arr_tiers)
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_equal "-50 000 €", arr_cells.call["Claire AM"].last
     assert_select "input[aria-label='ARR attendu de Claire AM'][placeholder='500000']"
 
@@ -438,7 +434,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_nil @am.reload.arr_tier
 
     sign_in @reader
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     assert_equal [ "450 000 €", "AM Small Market", "420 000 €", "+30 000 €" ], arr_cells.call["Claire AM"], "their own amount wins over the tier's"
     assert_equal [ "0 €", "KAM Senior", "2 000 000 €", "-2 000 000 €" ], arr_cells.call["Paul AM"]
 
@@ -454,9 +450,9 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     def links.read(_ids) = { "12" => [ 502 ], "16" => [ 501 ] }
     DealBoLinks.define_singleton_method(:new) { |**| links }
     sign_in @admin
-    get onboarding_en_cours_path
+    get capacite_onboarding_path
     rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.squish } }
-    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 + 1 déjà projeté", "53" ]
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 (+ 1 autre déjà dans les projetés)", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ], "an account projected to another AM doesn't excuse the card"
 
     get projection_portefeuille_path

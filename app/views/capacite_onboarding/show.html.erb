@@ -1,0 +1,85 @@
+<% content_for :title, "Attribution des onboarding · Capacité" %>
+<% keep_scroll_on_table_reloads %>
+
+<%= page_header eyebrow: "Onboarding", title: "Attribution des onboarding" %>
+<%= render "shared/onboarding_tabs" %>
+<p class="section-sub">
+  Les onboardings que chacun a déjà à démarrer ou en cours, et les comptes qu'il peut encore prendre, pour choisir à
+  qui attribuer les prochains deals signés.
+  <% unless @every_am %>Seules vos lignes sont affichées.<% end %>
+</p>
+
+<%# The cards each AM has to start or in progress. %>
+<div class="section-card" id="onboardings-par-am">
+  <div class="table-toolbar"><h2>Onboardings à démarrer ou en cours par AM</h2></div>
+  <% if @per_am.empty? %>
+    <p class="empty-state">Aucun onboarding à démarrer ni en cours.</p>
+  <% else %>
+    <div class="table-scroll">
+      <table class="deals-table onboarding-per-am-table">
+        <thead><tr>
+          <th scope="col">AM</th><th scope="col">Rôle</th><th scope="col" class="numeric">À démarrer</th><th scope="col" class="numeric">En cours</th><th scope="col" class="numeric">Total</th>
+        </tr></thead>
+        <tbody>
+          <% @per_am.each do |row| %>
+            <tr>
+              <td><strong><%= row[:user].name %></strong></td>
+              <td><span class="badge <%= role_badge_class(row[:user]) %>"><%= row[:user].team_label %></span></td>
+              <td class="numeric"><%= row[:to_start] %></td>
+              <td class="numeric"><%= row[:in_progress] %></td>
+              <td class="numeric"><strong><%= row[:total] %></strong></td>
+            </tr>
+          <% end %>
+        </tbody>
+        <% if @per_am.size > 1 %>
+          <tfoot><tr class="table-footer-row">
+            <td colspan="2">Total</td>
+            <% %i[to_start in_progress total].each do |key| %>
+              <td class="numeric"><%= @per_am.sum { |row| row[key] } %></td>
+            <% end %>
+          </tr></tfoot>
+        <% end %>
+      </table>
+    </div>
+  <% end %>
+</div>
+
+<%# What the AM projection of "Attribution portefeuille" still lets each AM / KAM take, less their cards to onboard. %>
+<div class="section-card" id="capacite-am">
+  <div class="table-toolbar"><h2>Comptes encore attribuables par AM, KAM et Team Leader</h2></div>
+  <p class="section-sub">
+    Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
+    dans Onboarding en cours et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille). Une carte dont le client signé est
+    déjà dans le portefeuille de son AM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+    L'ARR projeté est celui des comptes projetés ; l'ARR attendu, celui du palier de chacun (par défaut celui de son
+    rôle) ou un montant qui lui est propre.
+  </p>
+  <% if current_user.privileged? %>
+    <details class="takt-settings arr-tiers-settings">
+      <summary>Paliers d'ARR attendus</summary>
+      <%= form_with url: arr_tiers_onboarding_en_cours_path, method: :patch, class: "takt-settings-form" do %>
+        <% ArrTier::LABELS.each do |key, label| %>
+          <label><%= label %> (€)
+            <%= number_field_tag "tiers[#{key}]", @arr_tier_amounts[key], min: 0, step: 1000, id: nil,
+                  placeholder: ArrTier::DEFAULT_AMOUNTS[key].to_s, aria: { label: "Palier #{label}" } %></label>
+        <% end %>
+        <%= submit_tag "Enregistrer", class: "ui-button-secondary" %>
+      <% end %>
+    </details>
+  <% end %>
+  <%= render "onboarding_en_cours/capacity_table", rows: @capacity, arr: true %>
+</div>
+
+<%# The same on the CSM side (CSM team, AMs, TL AM), from the CSM projection and the CSM named on each card. %>
+<% if @csm_capacity %>
+  <div class="section-card" id="capacite-csm">
+    <div class="table-toolbar"><h2>Comptes encore attribuables par CSM</h2></div>
+    <p class="section-sub">
+      L'équipe CSM, et les AM et le TL AM qui suivent aussi quelques comptes en CSM. Selon la projection CSM
+      d'Attribution portefeuille : plafond CSM moins comptes projetés, puis moins les cartes dont
+      ils sont le CSM et pas encore onboardées. Une carte sans CSM ne compte pour personne. Une carte dont le client signé
+      est déjà dans le portefeuille CSM de son CSM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+    </p>
+    <%= render "onboarding_en_cours/capacity_table", rows: @csm_capacity %>
+  </div>
+<% end %>

@@ -1,0 +1,41 @@
+<% content_for :title, "Coordination du paramétrage" %>
+<% day = ->(d) { d && l(d, format: "%d/%m/%Y") } %>
+
+<%= page_header eyebrow: "Onboarding", title: "Coordination du paramétrage" %>
+<p class="section-sub">
+  Tous les onboardings déjà attribués dans Onboarding en cours, avec leur AM, leur CSM, la date d'attribution du deal
+  et la date de rendez-vous. Les rendez-vous les plus proches d'abord ; puis, sans rendez-vous, les deals attribués
+  depuis le plus longtemps.
+  <% unless current_user.privileged? || current_user.read_only? %>Seuls vos deals sont affichés.<% end %>
+</p>
+
+<div class="section-card" id="onboardings-attribues">
+  <div class="table-toolbar"><h2>Onboardings attribués <span class="badge"><%= @assignments.size %></span></h2></div>
+  <% if @assignments.empty? %>
+    <p class="empty-state">Aucun onboarding attribué.</p>
+  <% else %>
+    <div class="table-scroll">
+      <table class="deals-table coordination-table">
+        <thead><tr>
+          <th scope="col">Compte</th><th scope="col">AM</th><th scope="col">CSM</th><th scope="col">Étape</th>
+          <th scope="col">Date d'attribution</th><th scope="col">Date rdv</th>
+        </tr></thead>
+        <tbody>
+          <% @assignments.each do |a| %>
+            <tr>
+              <td>
+                <strong><%= a.deal_name || "Deal #{a.hubspot_deal_id}" %></strong>
+                <% if a.inbound? %><span class="badge">Inbound</span><% end %>
+              </td>
+              <td><%= a.user.name %></td>
+              <td><%= a.csm&.name || "—" %></td>
+              <td><%= a.onboarding_step %></td>
+              <td><%= day.call(a.created_at.in_time_zone("Europe/Paris").to_date) %></td>
+              <td><%= day.call(a.date_rdv) || "Non programmée" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

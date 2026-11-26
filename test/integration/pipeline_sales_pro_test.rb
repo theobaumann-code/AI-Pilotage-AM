@@ -219,7 +219,7 @@ class PipelineSalesProTest < ActionDispatch::IntegrationTest
     sign_in @am
     get pipeline_sales_pro_path(am: [ "" ])
     assert_response :success
-    assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
+    assert_select "a.app-nav-link.active", text: /Attribution des onboarding/
     assert_select "form.sales-pro-assign", count: 0
     assert_select "select[name=user_id]", count: 0
     assert_select ".sales-pro-card", text: /Claire AM/

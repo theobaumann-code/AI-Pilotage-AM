@@ -57,7 +57,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
     assert_select "th", text: /Taux de visibles/
     assert_select "td", text: /66,7%/ # Groupe Alpha: 80 visibles / 120 déclarés
     assert_select "th", { text: /Taux comm/i, count: 0 }, "no commission rate column"
-    assert_select "a.app-nav-link.active", text: /Suivi de l'onboarding/
+    assert_select "a.app-nav-link.active", text: /Attribution des onboarding/
   end
 
   test "filters by taux d'affiliation and taux de visibles, in percent, from the top of the page" do
@@ -164,7 +164,7 @@ class ArrEtPrimesPageTest < ActionDispatch::IntegrationTest
       assert_not @analytics.forced
 
       get pilotage_path
-      assert_select "a.app-nav-link", { text: /Suivi de l'onboarding/, count: 1 }, "#{user.name} has a link to it"
+      assert_select "a.app-nav-link", { text: /Attribution des onboarding/, count: 1 }, "#{user.name} has a link to it"
     end
 
     sign_in @admin

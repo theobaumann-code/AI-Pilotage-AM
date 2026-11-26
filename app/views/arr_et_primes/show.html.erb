@@ -1,4 +1,4 @@
-<% content_for :title, "Suivi de l'onboarding · Détail par deal" %>
+<% content_for :title, "Attribution des onboarding · Détail par deal" %>
 <%# Filtering, sorting and paging reload the page where it was rather than from the top. %>
 <% keep_scroll_on_table_reloads %>
 <%# Amounts and rates worded as in Analytics' ArrByDealTable: "12 345€", "12,5%". %>
@@ -7,7 +7,7 @@
 <% day = ->(d) { d ? l(Date.iso8601(d), format: "%d/%m/%Y") : "-" } %>
 <% risk_css = ->(t) { t.include?("Santé") ? "ok" : (t.include?("Prévoyance") ? "tl" : "warn") } %>
 
-<%= page_header eyebrow: "Onboarding", title: "Suivi de l'onboarding" %>
+<%= page_header eyebrow: "Onboarding", title: "Attribution des onboarding" %>
 <%= render "shared/onboarding_tabs" %>
 <p class="section-sub">
   Deals signés dans l'année, chiffres de SideCare Analytics (Performance › ARR et primes), relus toutes les 30 minutes au plus<%

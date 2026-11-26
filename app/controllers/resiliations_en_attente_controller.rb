@@ -17,6 +17,10 @@ class ResiliationsEnAttenteController < ApplicationController
   LETTER_EDITED = "Lettre éditée".freeze
   LETTER_SIGNED = "Déjà résilié".freeze
   LETTER_EXCLUDED = "Exclu".freeze
+  DEFAULT_LETTRES = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING ].freeze
+  # The statuses still to act on, shown until the Statut filter is touched: the letters not signed yet, and the
+  # produits with none (no termination, or a canceled one).
+  DEFAULT_STATUTS = [ "En attente de signature", "En préparation", "Initiée", NONE, "Annulée" ].freeze
   # An upsell replaces the client's current contract once it is signed or on its way (En cours, Go Client): its letter
   # is then expected.
   UPSELL_STATUTS = [ "En cours", UpsellDeal::GO_CLIENT, *UpsellDeal::STATUTS_SIGNES ].freeze
@@ -53,13 +57,17 @@ class ResiliationsEnAttenteController < ApplicationController
     @ams = Array(params[:ams]).reject(&:blank?)
     @types = Array(params[:types]).reject(&:blank?)
     @risques = Array(params[:risques]).reject(&:blank?)
-    @statuts = Array(params[:statuts]).reject(&:blank?)
-    @lettres = Array(params[:lettres]).reject(&:blank?)
+    # Same for Statut (see DEFAULT_STATUTS).
+    @statuts = params.key?(:statuts) ? Array(params[:statuts]).reject(&:blank?) : DEFAULT_STATUTS
+    # Until the Lettre filter is touched, the produits excluded by hand are left out: they need no more follow-up.
+    # The table's form always sends lettres[] (blank when nothing is checked), so emptying it shows them all again.
+    @lettres = params.key?(:lettres) ? Array(params[:lettres]).reject(&:blank?) : DEFAULT_LETTRES
     @role_options = [ "AM", "KAM", User::NO_ROLE_LABEL ]
     @am_options = all.map { |r| r[:deal].effective_user.name }.uniq.sort
     @type_options = [ TYPE_RENEWAL, TYPE_UPSELL ]
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort
-    @statut_options = all.map { |r| statut(r) }.uniq.sort
+    # The default statuses stay listed, checked, even when no produit has them today.
+    @statut_options = (all.map { |r| statut(r) } | DEFAULT_STATUTS).sort
     @lettre_options = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING, LETTER_EXCLUDED ]
 
     rows = all

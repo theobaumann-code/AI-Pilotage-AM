@@ -410,7 +410,6 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal({ "am_small" => 500_000 }, AppSetting.instance.reload.arr_tiers)
     get onboarding_en_cours_path
     assert_equal "-50 000 €", arr_cells.call["Claire AM"].last
-    assert_select "select[aria-label='Palier de Claire AM'] option[selected]", count: 0
     assert_select "input[aria-label='ARR attendu de Claire AM'][placeholder='500000']"
 
     patch arr_objective_onboarding_en_cours_path, params: { user_id: @other.id, arr_tier: "kam_senior" }

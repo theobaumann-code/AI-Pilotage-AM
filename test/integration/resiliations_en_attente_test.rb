@@ -3,6 +3,10 @@ require "test_helper"
 # Temporary "Suivi des résiliations" rubric: produits flagged "A résilier" or renewed as "Nouveau contrat", each with
 # its latest 2026 BO termination on the same company, risk and collège.
 class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
+  # The Statut filter unchecked: every status, as the form sends it. Most tests here are about the matching, not
+  # the default filter (see "shows only the statuses still to act on by default").
+  EVERY_STATUT = { statuts: [ "" ] }.freeze
+
   setup do
     @admin = User.create!(email: "admin-resil@example.com", name: "Admin Resil", admin: true, active: true)
     @kam = User.create!(email: "kam-resil@example.com", name: "KAM Resil", role: "KAM", access: "Admin", active: true)
@@ -37,9 +41,20 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     @controller.instance_variable_get(:@pager).records.to_h { |r| [ r[:deal].id, r[:termination]&.bi_id ] }
   end
 
-  test "follows only the flagged produits and new contracts, each with its latest matching termination" do
+  test "shows only the statuses still to act on by default" do
     sign_in @admin
     get resiliations_en_attente_path
+    # @nouveau's letter was sent by the insured: signed, so hidden until the Statut filter is touched.
+    assert_equal({ @flagged.id => 2, @without.id => nil }, listed)
+    assert_select ".checklist-filter-label", text: "Statut (5)"
+    assert_select "#resiliations details.checklist-filter[open]", count: 0
+    assert_select "#resiliations input[type=checkbox][name='statuts[]'][value='Annulée'][checked]"
+    assert_select "#resiliations input[type=checkbox][name='statuts[]'][value=\"Envoyée par l'assuré\"]:not([checked])"
+  end
+
+  test "follows only the flagged produits and new contracts, each with its latest matching termination" do
+    sign_in @admin
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_response :success
     assert_equal({ @flagged.id => 2, @nouveau.id => 4, @without.id => nil }, listed,
       "same company by name, same risk (santé et prévoyance covers both) and collège; the latest one wins")
@@ -64,7 +79,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     reader.define_singleton_method(:read) { |**| live }
     PendingTerminationsLive.define_singleton_method(:new) { |**| reader }
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal 8, listed[@flagged.id]
     assert_match "Annulée", @response.body
     assert_select "[data-controller='live-refresh']"
@@ -77,7 +92,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     solo = deal(Company.create!(name: "Solo", user: @am), "Mutuelle", "Cadre", a_resilier: true)
     deal(Company.create!(name: "Inconnue", user: @am), "Mutuelle", "Cadre", a_resilier: true)
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select "a[href='https://www.sidecare.com/administration/contract_terminations/2'][target=_blank]",
       text: "AXA - Prévoyance - Cadres"
     assert_select "a[href='https://www.sidecare.com/administration/company_sets/10']", text: "Groupe dans le BO"
@@ -99,7 +114,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     termination(20, social_name: "Voyages Sud", account_kind: "set", account_bi_id: 40, product_type: 1, college_type: 1)
     BiPendingTermination.find_by!(bi_id: 20).update!(user_pro_id: nil)
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select "a[href='https://www.sidecare.com/administration/company_sets/40'][title='Ouvrir le client dans le BO']",
       text: /Voyages Sud/
   end
@@ -110,7 +125,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     termination(6, social_name: "Filiale Nord", account_kind: "set", account_bi_id: 10, product_type: 2, college_type: 1)
     termination(7, social_name: "Filiale Sud", account_kind: "set", account_bi_id: 10, product_type: 1, college_type: 1)
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal 7, listed[produit.id], "the termination sits on another user pro of the group"
   end
 
@@ -119,16 +134,16 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     canceled_only = deal(Company.create!(name: "Annulée SA", user: @am), "Mutuelle", "Cadre", a_resilier: true)
     termination(9, social_name: "Annulee", product_type: 1, college_type: 1, operation_status: 7)
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal 2, listed[@flagged.id], "the later canceled duplicate does not hide the letter awaiting signature"
     assert_equal 9, listed[canceled_only.id]
     assert_equal({ count: 4, signed: 1, with_letter: 1, missing_letter: 2, excluded: 0 }, @controller.instance_variable_get(:@all_total))
 
-    get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Lettre attendue manquante" ] }
     assert_equal [ @without.id, canceled_only.id ].sort, listed.keys.sort
-    get resiliations_en_attente_path, params: { lettres: [ "Lettre éditée" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Lettre éditée" ] }
     assert_equal [ @flagged.id ], listed.keys
-    get resiliations_en_attente_path, params: { lettres: [ "Déjà résilié" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Déjà résilié" ] }
     assert_equal [ @nouveau.id ], listed.keys, "sent by the insured: signed"
   end
 
@@ -142,23 +157,23 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     termination(13, social_name: "ACME Ouest", account_kind: "set", account_bi_id: 20, product_type: 2, college_type: 2,
       operation_status: 0, created_on: Date.new(2026, 10, 1))
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     row = @controller.instance_variable_get(:@pager).records.find { |r| r[:deal] == groupe }
     assert_equal 11, row[:termination].bi_id, "the older signed letter beats the later ones still in progress"
     assert_equal [ 13, 12 ], row[:others].map(&:bi_id), "the others are kept aside, latest first"
     assert_match "2 autres résiliations écartées", @response.body
-    get resiliations_en_attente_path, params: { lettres: [ "Déjà résilié" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Déjà résilié" ] }
     assert_includes listed.keys, groupe.id
   end
 
   test "no summary cards on top: the letter states are filtered from the table's Lettre filter" do
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".metric-card", count: 0
     assert_select ".checklist-filter-label", text: /Lettre/
   end
 
-  test "a produit excluded by hand stays listed, out of the letter counts, until it is reinstated" do
+  test "a produit excluded by hand is hidden by default, out of the letter counts, until it is reinstated" do
     sign_in @am
     back = "http://www.example.com#{resiliations_en_attente_path(risques: [ "Mutuelle" ])}"
     post exclude_resiliations_en_attente_path, params: { deal_id: @without.id, reason: "  Lettre sur l'autre entité  " },
@@ -167,22 +182,26 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     exclusion = TerminationExclusion.find_by!(deal: @without)
     assert_equal [ "Lettre sur l'autre entité", @am ], [ exclusion.reason, exclusion.user ]
 
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal({ count: 3, signed: 1, with_letter: 1, missing_letter: 0, excluded: 1 },
       @controller.instance_variable_get(:@all_total))
+    assert_not_includes listed.keys, @without.id, "the excluded produits are left out until the Lettre filter is touched"
+    assert_select ".checklist-filter-label", text: "Lettre (3)"
+    # Every letter unchecked: the form's blank lettres[] shows them all, the excluded ones included.
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "" ] }
     assert_includes listed.keys, @without.id
     assert_select "button", text: "Réintégrer", count: 1
     assert_match "Lettre sur l&#39;autre entité", @response.body
-    get resiliations_en_attente_path, params: { lettres: [ "Exclu" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Exclu" ] }
     assert_equal [ @without.id ], listed.keys
-    get resiliations_en_attente_path, params: { lettres: [ "Lettre attendue manquante" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "Lettre attendue manquante" ] }
     assert_empty listed.keys
 
     post exclude_resiliations_en_attente_path, params: { deal_id: @without.id, reason: "" }
     assert_nil exclusion.reload.reason, "excluding again only updates the reason"
     post reinstate_resiliations_en_attente_path, params: { deal_id: @without.id }
     assert_not TerminationExclusion.exists?(deal_id: @without.id)
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal 1, @controller.instance_variable_get(:@all_total)[:missing_letter]
 
     reader = User.create!(email: "lecteur-excl@example.com", name: "Lecteur Excl", reader: true, active: true)
@@ -190,7 +209,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     post exclude_resiliations_en_attente_path, params: { deal_id: @without.id }
     assert_match "lecture seule", flash[:alert]
     assert_not TerminationExclusion.exists?(deal_id: @without.id)
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select "input[type=submit][value=Exclure]", count: 0
   end
 
@@ -207,17 +226,17 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
 
   test "filters by team, risk, status and search" do
     sign_in @admin
-    get resiliations_en_attente_path, params: { statuts: [ "Aucune résiliation 2026 en cours" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, statuts: [ "Aucune résiliation 2026 en cours" ] }
     assert_equal [ @without.id ], listed.keys
-    get resiliations_en_attente_path, params: { risques: [ "Prévoyance" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, risques: [ "Prévoyance" ] }
     assert_equal [ @flagged.id ], listed.keys
-    get resiliations_en_attente_path, params: { q: "groupe" }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, q: "groupe" }
     assert_equal [ @without.id ], listed.keys
 
     kam_produit = deal(Company.create!(name: "Client KAM", user: @kam), "Mutuelle", "Cadre", a_resilier: true)
-    get resiliations_en_attente_path, params: { roles: [ "KAM" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, roles: [ "KAM" ] }
     assert_equal [ kam_produit.id ], listed.keys
-    get resiliations_en_attente_path, params: { roles: [ "AM" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, roles: [ "AM" ] }
     assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
   end
 
@@ -225,7 +244,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     reader = User.create!(email: "lecteur-resil@example.com", name: "Lecteur Resil", reader: true, active: true)
     [ @am, reader ].each do |user|
       sign_in user
-      get resiliations_en_attente_path
+      get resiliations_en_attente_path, params: EVERY_STATUT
       assert_response :success
       assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
       assert_select "a.app-nav-link.active", text: "Démarches de renouvellement"
@@ -245,7 +264,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_match "lecture seule", flash[:alert]
 
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select "button", text: "Synchroniser la BI"
     assert_select "button", text: "Connecter MCP SideCare"
   end
@@ -265,7 +284,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     termination(30, social_name: "Nord Logistique SAS", product_type: 2, college_type: 2, operation_status: 5) # any collège
     termination(31, social_name: "Nord Logistique", product_type: 1, college_type: 3, operation_status: 1)
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     found = listed.slice(signed.id, in_progress.id, missing.id)
     assert_equal({ signed.id => 30, in_progress.id => 30, missing.id => nil }, found,
       "Mutuelle/Prévoyance covers either risk, the signed letter first")
@@ -274,12 +293,12 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
       @controller.instance_variable_get(:@all_total))
     assert_match "Upsell", @response.body
 
-    get resiliations_en_attente_path, params: { ams: [ "Am Upsell" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, ams: [ "Am Upsell" ] }
     assert_equal [ signed.id ], listed.keys, "an upsell sits with its own AM"
 
-    get resiliations_en_attente_path, params: { types: [ "Upsell" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, types: [ "Upsell" ] }
     assert_equal [ signed.id, in_progress.id, missing.id ].sort, listed.keys.sort
-    get resiliations_en_attente_path, params: { types: [ "Renouvellement" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, types: [ "Renouvellement" ] }
     assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
     assert_select ".checklist-filter-label", text: /Type de suivi/
 
@@ -294,7 +313,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
       statut_signature: "Signé", nombre_salaries: 10, probabilite_signature: 50, arr: 0, taux: 0)
 
     sign_in @am
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort, "an upsell sits with its own AM"
     assert_equal 3, @controller.instance_variable_get(:@all_total)[:count]
     assert_select ".checklist-filter-label", text: /Équipe/, count: 0
@@ -307,13 +326,13 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_not TerminationExclusion.exists?(deal_id: theirs.id)
 
     sign_in other_am
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_equal [ theirs.id, upsell.id ].sort, listed.keys.sort
 
     reader = User.create!(email: "lecteur-tous@example.com", name: "Lecteur Tous", reader: true, active: true)
     [ @admin, @kam, reader ].each do |user|
       sign_in user
-      get resiliations_en_attente_path
+      get resiliations_en_attente_path, params: EVERY_STATUT
       assert_equal 5, listed.size
       assert_select ".checklist-filter-label", text: /Équipe/
     end
@@ -323,7 +342,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     acme = @nouveau.company
     second = deal(acme, "Prévoyance", "Non cadre", statut_renouvellement: "Nouveau contrat")
     sign_in @am
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".kanban-column", count: 5
     assert_select ".kanban-column[aria-label='Fichier Sales à créer'] .kanban-card", count: 1, text: /ACME/
     assert_select ".kanban-column[aria-label='Fichier Sales créé'] .kanban-empty"
@@ -337,7 +356,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
       headers: { "HTTP_REFERER" => back }
     assert_redirected_to back
     assert_equal [ "Signature en attente", @am ], NewContractOnboarding.find_by!(company: acme).then { |o| [ o.step, o.user ] }
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card", count: 1
     assert_select ".kanban-column[aria-label='Fichier Sales à créer'] .kanban-empty"
 
@@ -349,18 +368,18 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_not NewContractOnboarding.exists?(company_id: @without.company_id)
 
     # The risk filter applies to the Kanban: the card stays while one of its new contracts does, with that one only.
-    get resiliations_en_attente_path, params: { risques: [ "Prévoyance" ] }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, risques: [ "Prévoyance" ] }
     assert_select ".kanban-card", count: 1
     assert_select ".kanban-card .kanban-card-produit", count: 1, text: "Prévoyance"
 
     # A company with no new contract left drops off the Kanban.
     [ @nouveau, second ].each { |d| d.update!(statut_renouvellement: "En cours") }
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".kanban-card", count: 0
     [ @nouveau, second ].each { |d| d.update!(statut_renouvellement: "Nouveau contrat") }
 
     sign_in @admin
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".kanban-column[aria-label='Signature en attente'] .kanban-card .kanban-card-am", text: /Am Suivi/
     assert_select ".kanban", { text: /Envoyée par l'assuré/, count: 0 }, "no termination status on the cards"
     assert_select ".kanban[data-controller='kanban'] .kanban-card[draggable='true'][data-company-id='#{acme.id}']"
@@ -377,7 +396,7 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     # The Kanban has the table's Équipe and AM filters at hand, each copy with its own open state.
     other_am = User.create!(email: "am-kanban@example.com", name: "Am Kanban", active: true)
     other = deal(Company.create!(name: "Client Kanban", user: other_am), "Mutuelle", "Cadre", statut_renouvellement: "Nouveau contrat")
-    get resiliations_en_attente_path, params: { ams: [ "Am Kanban" ], kanban_ams_open: "1", ams_open: "0" }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, ams: [ "Am Kanban" ], kanban_ams_open: "1", ams_open: "0" }
     assert_select "#nouveaux-contrats .checklist-filter-label", text: /AM \(1\)/
     assert_select "#nouveaux-contrats .checklist-filter-label", text: /Équipe/
     assert_select "#nouveaux-contrats details.checklist-filter[open]", count: 1
@@ -387,12 +406,12 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_equal [ other.id ], listed.keys, "the table follows the same filter"
 
     sign_in @am
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select "#nouveaux-contrats .checklist-filter", { count: 0 }, "an AM only sees their own contracts"
 
     reader = User.create!(email: "lecteur-kanban@example.com", name: "Lecteur Kanban", reader: true, active: true)
     sign_in reader
-    get resiliations_en_attente_path
+    get resiliations_en_attente_path, params: EVERY_STATUT
     assert_select ".kanban-card select", count: 0
     assert_select ".kanban-card[draggable]", count: 0
     assert_select "[data-controller='kanban']", count: 0

@@ -1,4 +1,5 @@
 <% content_for :title, "Démarches de renouvellement" %>
+<% keep_scroll_on_table_reloads %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : "-" } %>
 
 <%= page_header eyebrow: "Renouvellement", title: "Démarches de renouvellement" %>
@@ -125,8 +126,14 @@
         <% end %>
         <%= render "shared/checklist_filter", param_name: "types", options: @type_options, selected: @types, legend: "Type de suivi" %>
         <%= render "shared/checklist_filter", param_name: "risques", options: @risque_options, selected: @risques, legend: "Risque" %>
-        <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut" %>
-        <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre" %>
+        <%# Statut and Lettre are always sent, so that unchecking every box shows them all rather than falling back to
+            the default. %>
+        <%= hidden_field_tag "statuts[]", "", id: nil %>
+        <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut",
+              open_by_default: false %>
+        <%= hidden_field_tag "lettres[]", "", id: nil %>
+        <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre",
+              open_by_default: false %>
       <% end %>
     </div>
   </div>

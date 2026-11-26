@@ -16,7 +16,8 @@
    else
      selected.any? ? "#{legend} (#{selected.size})" : legend
    end %>
-<% is_open = params.key?(open_param) ? params[open_param] == "1" : selected.any? %>
+<%# open_by_default: false for a filter checked by default, which would otherwise open on every first visit. %>
+<% is_open = params.key?(open_param) ? params[open_param] == "1" : local_assigns.fetch(:open_by_default, selected.any?) %>
 <details class="checklist-filter" <%= "open" if is_open %>>
   <summary class="checklist-filter-toggle <%= "active" if selected.any? %>" <%= tag.attributes("aria-label": "#{legend} : #{toggle_label}") if empty_label %>>
     <span class="checklist-filter-label"><%= toggle_label %></span>

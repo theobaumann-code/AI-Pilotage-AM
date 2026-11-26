@@ -78,6 +78,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert @mine.reload.checks_done?
     get onboarding_en_cours_path
     assert_select ".onboarding-checks .badge.ok", text: "4/4"
+    @mine.update!(date_rdv: Date.new(2026, 11, 2))
 
     post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Onboarding fait" }, as: :json
     assert_response :no_content
@@ -185,6 +186,23 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_nil @mine.reload.date_rdv
   end
 
+  test "a card reaches Mail en attente or Onboarding fait only with its Date rdv, and keeps it there" do
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_select "form.onboarding-card-rdv.is-empty", text: /À compléter/
+    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Mail en attente" }, as: :json
+    assert_response :unprocessable_entity
+    assert_match(/Renseignez la date du rdv d'onboarding/, response.parsed_body["error"])
+    assert_equal "Onboarding à faire", @mine.reload.onboarding_step
+
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-11-20" }
+    post step_onboarding_en_cours_path, params: { assignment_id: @mine.id, step: "Mail en attente" }, as: :json
+    assert_response :no_content
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "" }
+    assert_match(/garde sa date de rdv/, flash[:alert])
+    assert_equal Date.new(2026, 11, 20), @mine.reload.date_rdv
+  end
+
   test "comments on a card: its AM and admins write, their author or an admin deletes, a lecteur reads" do
     sign_in @am
     post notes_onboarding_en_cours_path, params: { assignment_id: @mine.id, content: "  " }
@@ -222,7 +240,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     csm = User.create!(email: "csm2-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
     User.create!(email: "uce-onb@sidecare.com", name: "Ugo Care", active: true, poste: User::POSTE_USER_CARE_EXPERT, reader: true)
     @mine.update!(csm: csm)
-    @theirs.update!(csm: csm, onboarding_step: "Onboarding fait", **HubspotDealAssignment::CHECKS.keys.index_with(true))
+    @theirs.update!(csm: csm, onboarding_step: "Onboarding fait", date_rdv: Date.new(2026, 11, 2), **HubspotDealAssignment::CHECKS.keys.index_with(true))
     sign_in @admin
     get onboarding_en_cours_path
     rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
@@ -354,7 +372,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
   test "counts each AM's onboardings to start or in progress, with the board's filters" do
     HubspotDealAssignment.create!(hubspot_deal_id: "17", deal_name: "Cabinet Gamma", user: @am, onboarding_step: "Onboarding en cours")
     HubspotDealAssignment.create!(hubspot_deal_id: "18", deal_name: "Hôtel Delta", user: @other, onboarding_step: "Onboarding fait",
-                                  **HubspotDealAssignment::CHECKS.keys.index_with(true))
+                                  date_rdv: Date.new(2026, 11, 2), **HubspotDealAssignment::CHECKS.keys.index_with(true))
     sign_in @admin
     get onboarding_en_cours_path
     rows = css_select("#onboardings-par-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }

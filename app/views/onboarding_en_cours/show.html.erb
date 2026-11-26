@@ -184,7 +184,7 @@
                 <%= form_with url: rdv_onboarding_en_cours_path, class: "onboarding-card-rdv #{"is-empty" unless a.date_rdv}" do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <label>
-                    <i class="fa-regular fa-calendar" aria-hidden="true"></i> Date rdv
+                    <i class="fa-regular fa-calendar<%= "-xmark" unless a.date_rdv %>" aria-hidden="true"></i> Date rdv<% unless a.date_rdv %> <span class="onboarding-card-rdv-todo">À compléter</span><% end %>
                     <%= date_field_tag :date_rdv, a.date_rdv, id: nil, aria: { label: "Date rdv de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
                   </label>
                 <% end %>

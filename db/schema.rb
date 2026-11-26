@@ -10,13 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "app_settings", force: :cascade do |t|
     t.integer "annee_en_cours", default: 2026, null: false
     t.decimal "arr_non_accompagne", default: "0.0", null: false
+    t.jsonb "arr_tiers", default: {}, null: false
     t.decimal "churn_projete_non_accompagne", default: "0.0", null: false
     t.datetime "created_at", null: false
     t.date "onboarding_deadline", default: "2026-12-31", null: false
@@ -326,8 +327,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_110000) do
   create_table "users", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.boolean "admin", default: false, null: false
+    t.string "arr_tier"
     t.datetime "created_at", null: false
     t.string "email", default: "", null: false
+    t.decimal "expected_arr", precision: 12
     t.string "encrypted_password", default: "", null: false
     t.string "name", null: false
     t.string "poste"

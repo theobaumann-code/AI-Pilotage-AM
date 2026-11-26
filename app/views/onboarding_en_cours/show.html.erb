@@ -285,8 +285,23 @@
     Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
     ici et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille). Une carte dont le client signé est
     déjà dans le portefeuille de son AM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+    L'ARR projeté est celui des comptes projetés ; l'ARR attendu, celui du palier de chacun (par défaut celui de son
+    rôle) ou un montant qui lui est propre.
   </p>
-  <%= render "onboarding_en_cours/capacity_table", rows: @capacity %>
+  <% if current_user.privileged? %>
+    <details class="takt-settings arr-tiers-settings">
+      <summary>Paliers d'ARR attendus</summary>
+      <%= form_with url: arr_tiers_onboarding_en_cours_path, method: :patch, class: "takt-settings-form" do %>
+        <% ArrTier::LABELS.each do |key, label| %>
+          <label><%= label %> (€)
+            <%= number_field_tag "tiers[#{key}]", @arr_tier_amounts[key], min: 0, step: 1000, id: nil,
+                  placeholder: ArrTier::DEFAULT_AMOUNTS[key].to_s, aria: { label: "Palier #{label}" } %></label>
+        <% end %>
+        <%= submit_tag "Enregistrer", class: "ui-button-secondary" %>
+      <% end %>
+    </details>
+  <% end %>
+  <%= render "onboarding_en_cours/capacity_table", rows: @capacity, arr: true %>
 </div>
 
 <%# The same on the CSM side (CSM team, AMs, TL AM), from the CSM projection and the CSM named on each card. %>

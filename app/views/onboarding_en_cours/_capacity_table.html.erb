@@ -1,4 +1,7 @@
-<%# locals: rows - capacity rows (OnboardingEnCoursController#capacity_rows), one per person, most available first. %>
+<%# locals: rows - capacity rows (OnboardingEnCoursController#capacity_rows), one per person, most available first;
+    arr - true to add each person's projected ARR against the ARR expected of them (ArrTier), which admins change here. %>
+<% arr = local_assigns.fetch(:arr, false) %>
+<% editable = arr && current_user.privileged? %>
 <% if rows.empty? %>
   <p class="empty-state">Personne dans la projection.</p>
 <% else %>
@@ -7,6 +10,10 @@
       <thead><tr>
         <th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col" class="numeric">Plafond</th><th scope="col" class="numeric">Comptes projetés</th>
         <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric">Cartes en onboarding</th><th scope="col" class="numeric">Encore attribuables</th>
+        <% if arr %>
+          <th scope="col" class="numeric capacity-arr-start">ARR projeté</th><th scope="col">Palier</th><th scope="col" class="numeric">ARR attendu</th>
+          <th scope="col" class="numeric">Écart</th>
+        <% end %>
       </tr></thead>
       <tbody>
         <% rows.each do |row| %>
@@ -19,6 +26,41 @@
             <td class="numeric"><%= row[:onboarding] %><% if row[:projected_cards].positive? %>
               <small class="muted-count" title="Cartes dont le compte est déjà parmi les comptes projetés">+ <%= row[:projected_cards] %> déjà projeté<%= "s" if row[:projected_cards] > 1 %></small><% end %></td>
             <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
+            <% if arr %>
+              <td class="numeric capacity-arr-start"><%= whole_euros(row[:arr]) %></td>
+              <td>
+                <% if editable %>
+                  <%= form_with url: arr_objective_onboarding_en_cours_path, method: :patch, class: "capacity-objective" do %>
+                    <%= hidden_field_tag :user_id, row[:user].id, id: nil %>
+                    <% role_tier = ArrTier::BY_ROLE[row[:user].role] %>
+                    <%= select_tag :arr_tier,
+                          options_for_select(ArrTier::LABELS.map { |key, label| [ "#{label} (#{whole_euros(@arr_tier_amounts[key])})", key ] }, row[:user].arr_tier),
+                          include_blank: role_tier ? "Selon le rôle : #{ArrTier.label(role_tier)}" : "Aucun", id: nil,
+                          aria: { label: "Palier de #{row[:user].name}" }, onchange: "this.form.requestSubmit()" %>
+                  <% end %>
+                <% else %>
+                  <%= ArrTier.label(row[:tier]) || "—" %>
+                <% end %>
+              </td>
+              <td class="numeric">
+                <% if editable %>
+                  <%= form_with url: arr_objective_onboarding_en_cours_path, method: :patch, class: "capacity-objective" do %>
+                    <%= hidden_field_tag :user_id, row[:user].id, id: nil %>
+                    <%= number_field_tag :expected_arr, row[:user].expected_arr&.to_i, min: 0, step: 1000, id: nil,
+                          placeholder: row[:tier] ? @arr_tier_amounts[row[:tier]].to_s : "—",
+                          title: row[:user].expected_arr ? "Montant propre à #{row[:user].name} : videz pour revenir au palier" : "Montant du palier : saisissez-en un propre à #{row[:user].name}",
+                          class: ("is-custom" if row[:user].expected_arr),
+                          aria: { label: "ARR attendu de #{row[:user].name}" }, onchange: "this.form.requestSubmit()" %>
+                  <% end %>
+                <% else %>
+                  <%= row[:expected] ? whole_euros(row[:expected]) : "—" %>
+                <% end %>
+              </td>
+              <td class="numeric capacity-gap <%= row[:gap] && (row[:gap].negative? ? "is-under" : "is-reached") %>"
+                  <% if row[:gap] && row[:expected].to_i.positive? %>title="<%= (100.0 * row[:arr] / row[:expected]).round %> % de l'ARR attendu"<% end %>>
+                <%= row[:gap] ? "#{"+" unless row[:gap].negative?}#{whole_euros(row[:gap])}" : "—" %>
+              </td>
+            <% end %>
           </tr>
         <% end %>
       </tbody>
@@ -27,6 +69,13 @@
           <td colspan="2">Total</td>
           <% %i[limit comptes remaining onboarding available].each do |key| %>
             <td class="numeric"><%= rows.sum { |row| row[key].to_i } %></td>
+          <% end %>
+          <% if arr %>
+            <% with_expected = rows.select { |row| row[:expected] } %>
+            <td class="numeric capacity-arr-start"><%= whole_euros(rows.sum { |row| row[:arr] }) %></td>
+            <td></td>
+            <td class="numeric"><%= whole_euros(with_expected.sum { |row| row[:expected] }) %></td>
+            <td class="numeric" title="Pour les personnes qui ont un ARR attendu"><%= gap = with_expected.sum { |row| row[:gap] }; "#{"+" unless gap.negative?}#{whole_euros(gap)}" %></td>
           <% end %>
         </tr></tfoot>
       <% end %>

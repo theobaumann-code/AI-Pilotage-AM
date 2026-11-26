@@ -77,6 +77,53 @@ class OnboardingEnCoursController < ApplicationController
     end
   end
 
+  # The default amount of each ARR tier (admins), in whole euros. One left blank goes back to its default.
+  def arr_tiers
+    return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
+
+    raw = params.fetch(:tiers, {}).permit(*ArrTier::KEYS).to_h
+    amounts = raw.filter_map do |key, value|
+      value = value.to_s.delete("   ").presence
+      next unless value
+
+      amount = Integer(value, exception: false)
+      return respond(false, "Montant invalide pour le palier #{ArrTier.label(key)}.") unless amount && amount >= 0
+
+      [ key, amount ] unless amount == ArrTier::DEFAULT_AMOUNTS[key]
+    end.to_h
+    setting = AppSetting.instance
+    if setting.update(arr_tiers: amounts)
+      respond(true, "Paliers d'ARR attendus enregistrés.")
+    else
+      respond(false, setting.errors.full_messages.to_sentence)
+    end
+  end
+
+  # One person's ARR objective (admins): their tier (`arr_tier`, blank: their role's) or their own amount
+  # (`expected_arr`, blank: their tier's), whichever is sent.
+  def arr_objective
+    return respond(false, "Réservé aux administrateurs.") unless current_user.privileged?
+
+    user = User.find_by(id: params[:user_id])
+    return respond(false, "Personne introuvable.") unless user
+
+    attributes = {}
+    attributes[:arr_tier] = params[:arr_tier].presence if params.key?(:arr_tier)
+    if params.key?(:expected_arr)
+      value = params[:expected_arr].to_s.delete("   ").presence
+      amount = value && Integer(value, exception: false)
+      return respond(false, "ARR attendu invalide.") if value && (amount.nil? || amount.negative?)
+
+      attributes[:expected_arr] = amount
+    end
+    if user.update(attributes)
+      expected = user.expected_arr_amount
+      respond(true, expected ? "ARR attendu de #{user.name} : #{ActiveSupport::NumberHelper.number_to_delimited(expected.to_i, delimiter: " ")} €." : "#{user.name} n'a plus d'ARR attendu.")
+    else
+      respond(false, user.errors.full_messages.to_sentence)
+    end
+  end
+
   # Moves a deal to another onboarding step: JSON from a dropped card (the page stays as it is), a redirect otherwise.
   # "Onboarding fait" is refused until every check is ticked.
   def step
@@ -229,6 +276,7 @@ class OnboardingEnCoursController < ApplicationController
   def load_capacity
     @open_cards = HubspotDealAssignment.where.not(onboarding_step: HubspotDealAssignment::DONE_STEP).to_a
     accounts = BiAccount.active.to_a
+    @arr_tier_amounts = ArrTier.amounts(@setting || AppSetting.instance)
     @capacity = capacity_rows(PortfolioSuivi.new("am"), @open_cards, accounts, CAPACITY_POSTES, :user_id)
     @csm_capacity = capacity_rows(PortfolioSuivi.new("csm"), @open_cards, accounts, CSM_CAPACITY_POSTES, :csm_id) if @every_am
   end
@@ -251,9 +299,13 @@ class OnboardingEnCoursController < ApplicationController
     end
     rows.map do |r|
       user = r[:holder].user
+      expected = user.expected_arr_amount(@arr_tier_amounts)
       { user: user, role: user.poste, limit: r[:limit], comptes: r[:comptes], remaining: r[:remaining],
         onboarding: pending[user.id].to_i, projected_cards: already[user.id].to_i,
-        available: r[:remaining].to_i - pending[user.id].to_i }
+        available: r[:remaining].to_i - pending[user.id].to_i,
+        # The ARR of the accounts projected, against the ARR expected of them (ArrTier) - read on the AM side only.
+        arr: r[:arr].to_f.round, tier: user.effective_arr_tier, expected: expected&.to_i,
+        gap: expected && r[:arr].to_f.round - expected.to_i }
     end.sort_by { |row| [ -row[:available], fold(row[:user].name) ] }
   end
 

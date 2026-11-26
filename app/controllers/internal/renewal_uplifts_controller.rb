@@ -5,6 +5,10 @@ module Internal
     include ActionController::HttpAuthentication::Token::ControllerMethods
     before_action :authenticate_reader!
 
+    # Settled increases: "Augmentation particulière" is an increase on client-specific terms, counted like
+    # "Augmenté" here (final_arr applies its taux), so Analytics confirms it too instead of dropping it.
+    CONFIRMED_STATUSES = [ "Augmenté", "Augmentation particulière" ].freeze
+
     def index
       year = AppSetting.first&.annee_en_cours
       return head :service_unavailable unless year
@@ -19,14 +23,14 @@ module Internal
       at_risk = include_churn_risk ? deals.reject(&:churned?).select { |deal| deal.risque_churn.to_f.positive? } : []
       active = include_active ? deals.reject(&:churned?) : []
       unless include_in_progress
-        deals = deals.select { |deal| [ "Augmenté", *("Nouveau contrat" if include_new_contracts),
+        deals = deals.select { |deal| [ *CONFIRMED_STATUSES, *("Nouveau contrat" if include_new_contracts),
           *(ProduitDeal::CHURNED_STATUSES if include_churn) ].include?(deal.statut_renouvellement) }
       end
       response.headers["Cache-Control"] = "no-store"
       data = {
         schemaVersion: 1, campaignYear: year, priceYear: year + 1,
         fetchedAt: Time.current.iso8601,
-        rows: deals.select { |deal| deal.statut_renouvellement == "Augmenté" }.map { |deal| renewal_row(deal) }
+        rows: deals.select { |deal| CONFIRMED_STATUSES.include?(deal.statut_renouvellement) }.map { |deal| renewal_row(deal) }
       }
       # Products the AM has settled on a new contract: Analytics pairs them with the BO's not yet signed
       # new contracts to project insurer switches.

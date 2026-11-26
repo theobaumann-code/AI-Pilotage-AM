@@ -9,7 +9,7 @@
     <table class="deals-table capacity-table">
       <thead><tr>
         <th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col" class="numeric">Plafond</th><th scope="col" class="numeric">Comptes projetés</th>
-        <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric">Cartes en onboarding</th><th scope="col" class="numeric">Encore attribuables</th>
+        <th scope="col" class="numeric">Restant projection</th><th scope="col" class="numeric" title="Cartes en onboarding dont le compte n'est pas encore parmi les comptes projetés : elles sont déduites du restant">Cartes en onboarding à ajouter</th><th scope="col" class="numeric">Encore attribuables</th>
         <% if arr %>
           <th scope="col" class="numeric capacity-arr-start">ARR projeté</th><th scope="col">Palier</th><th scope="col" class="numeric">ARR attendu</th>
           <th scope="col" class="numeric">Écart</th>
@@ -24,7 +24,7 @@
             <td class="numeric"><%= row[:comptes] %></td>
             <td class="numeric"><%= row[:remaining] %></td>
             <td class="numeric"><%= row[:onboarding] %><% if row[:projected_cards].positive? %>
-              <small class="muted-count" title="Cartes dont le compte est déjà parmi les comptes projetés">+ <%= row[:projected_cards] %> déjà projeté<%= "s" if row[:projected_cards] > 1 %></small><% end %></td>
+              <small class="muted-count" title="Autres cartes en onboarding dont le compte est déjà parmi les comptes projetés : comptées une seule fois, pas déduites à nouveau">(+ <%= row[:projected_cards] %> autre<%= "s" if row[:projected_cards] > 1 %> déjà dans les projetés)</small><% end %></td>
             <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
             <% if arr %>
               <td class="numeric capacity-arr-start"><%= whole_euros(row[:arr]) %></td>

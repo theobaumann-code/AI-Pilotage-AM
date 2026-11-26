@@ -1,8 +1,8 @@
-<% content_for :title, "Suivi de l'onboarding · Pipeline Sales PRO" %>
+<% content_for :title, "Attribution des onboarding · Pipeline Sales PRO" %>
 <% keep_scroll_on_table_reloads %>
 <% day = ->(d) { d ? l(d, format: "%d/%m/%Y") : nil } %>
 
-<%= page_header eyebrow: "Onboarding", title: "Suivi de l'onboarding" %>
+<%= page_header eyebrow: "Onboarding", title: "Attribution des onboarding" %>
 <%= render "shared/onboarding_tabs" %>
 <p class="section-sub">
   Les deals du pipeline HubSpot « Sales PRO » aux étapes <%= SalesProBoard::STAGES.map { |s| "« #{s[:label]} »" }.to_sentence %>,

@@ -68,7 +68,11 @@ Rails.application.routes.draw do
     get :export
     post :refresh
   end
-  # "Suivi de l'onboarding", second tab: HubSpot's Sales PRO pipeline.
+  # "Attribution des onboarding", third tab: who can still take accounts.
+  resource :capacite_onboarding, only: [ :show ], path: "suivi-onboarding/capacite", controller: "capacite_onboarding"
+  # "Coordination du paramétrage": every onboarding handed to an AM, by appointment.
+  resource :coordination_parametrage, only: [ :show ], path: "coordination-parametrage", controller: "coordination_parametrage"
+  # "Attribution des onboarding", second tab: HubSpot's Sales PRO pipeline.
   resource :pipeline_sales_pro, only: [ :show ], path: "suivi-onboarding/pipeline-sales-pro", controller: "pipeline_sales_pro" do
     post :refresh
     post :assign

@@ -2874,3 +2874,11 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
   .sc-main { padding: 0; }
   body, html { background: #ffffff; }
 }
+
+/* Coordination du paramétrage : la souscription de chaque produit d'une carte, dépliable. */
+.subscription-products summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; }
+.subscription-products summary::-webkit-details-marker { display: none; }
+.subscription-products summary::after { content: "\25BE"; color: var(--sc-text-secondary); font-size: 0.8em; }
+.subscription-products[open] summary::after { content: "\25B4"; }
+.subscription-products ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; min-width: 280px; }
+.subscription-products li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.9em; }

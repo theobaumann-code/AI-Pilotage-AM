@@ -1,27 +1,40 @@
 <% content_for :title, "Coordination du paramétrage" %>
+<% keep_scroll_on_table_reloads %>
 <% day = ->(d) { d && l(d, format: "%d/%m/%Y") } %>
+<% status_class = { BoSubscriptions::SIGNED => "ok", BoSubscriptions::WAITING => "warn", BoSubscriptions::NOT_STARTED => "reader" } %>
 
 <%= page_header eyebrow: "Onboarding", title: "Coordination du paramétrage" %>
 <p class="section-sub">
-  Tous les onboardings déjà attribués dans Onboarding en cours, avec leur AM, leur CSM, la date d'attribution du deal
-  et la date de rendez-vous. Les rendez-vous les plus proches d'abord ; puis, sans rendez-vous, les deals attribués
-  depuis le plus longtemps.
+  Tous les onboardings déjà attribués dans Onboarding en cours, avec leur AM, leur CSM, la date d'attribution du deal,
+  la date de rendez-vous et la souscription de chaque produit dans le BO. Par défaut, les rendez-vous les plus proches
+  d'abord ; puis, sans rendez-vous, les deals attribués depuis le plus longtemps. Cliquez sur un en-tête pour trier.
   <% unless current_user.privileged? || current_user.read_only? %>Seuls vos deals sont affichés.<% end %>
 </p>
 
 <div class="section-card" id="onboardings-attribues">
-  <div class="table-toolbar"><h2>Onboardings attribués <span class="badge"><%= @assignments.size %></span></h2></div>
-  <% if @assignments.empty? %>
+  <div class="table-toolbar"><h2>Onboardings attribués <span class="badge"><%= @pager.total_count %></span></h2></div>
+  <p class="section-sub">
+    Souscription : un produit par offre et collège des contrats internes actifs du groupe ou du user pro du deal.
+    « Signé » : au moins un contrat signé, en analyse OPS ou envoyé à l'assureur ; « En attente de signature » : au
+    moins un en attente de signature du client ; « Souscription non démarrée » : tout autre statut, ou aucun contrat.
+  </p>
+  <% if @subscriptions_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @subscriptions_error %></p><% end %>
+  <% if @pager.total_count.zero? %>
     <p class="empty-state">Aucun onboarding attribué.</p>
   <% else %>
     <div class="table-scroll">
       <table class="deals-table coordination-table">
         <thead><tr>
-          <th scope="col">Compte</th><th scope="col">AM</th><th scope="col">CSM</th><th scope="col">Étape</th>
-          <th scope="col">Date d'attribution</th><th scope="col">Date rdv</th>
+          <%= sortable_th(@pager, :compte, "Compte") %>
+          <%= sortable_th(@pager, :am, "AM") %>
+          <%= sortable_th(@pager, :csm, "CSM") %>
+          <%= sortable_th(@pager, :etape, "Étape") %>
+          <%= sortable_th(@pager, :attribution, "Date d'attribution") %>
+          <%= sortable_th(@pager, :rdv, "Date rdv") %>
+          <%= sortable_th(@pager, :souscription, "Souscription") %>
         </tr></thead>
         <tbody>
-          <% @assignments.each do |a| %>
+          <% @pager.records.each do |a| %>
             <tr>
               <td>
                 <strong><%= a.deal_name || "Deal #{a.hubspot_deal_id}" %></strong>
@@ -32,10 +45,33 @@
               <td><%= a.onboarding_step %></td>
               <td><%= day.call(a.created_at.in_time_zone("Europe/Paris").to_date) %></td>
               <td><%= day.call(a.date_rdv) || "Non programmée" %></td>
+              <td class="coordination-subscription">
+                <% card = @subscriptions && a.hubspot_deal_id && @subscriptions[a.hubspot_deal_id] %>
+                <% if card.nil? %>
+                  <span class="muted-count"><%= a.inbound? ? "Carte Inbound : pas de deal HubSpot" : "—" %></span>
+                <% elsif card.products.empty? %>
+                  <span class="badge reader"><%= BoSubscriptions::NOT_STARTED %></span>
+                  <small class="muted-count">Aucun contrat interne</small>
+                <% else %>
+                  <details class="subscription-products">
+                    <summary aria-label="Produits de <%= a.deal_name %>">
+                      <span class="badge <%= status_class[card.status] %>"><%= card.status %></span>
+                      <small class="muted-count"><%= pluralize(card.products.size, "produit") %>
+                        (<%= BoSubscriptions::STATUSES.filter_map { |s| n = card.count(s); "#{n} #{s.downcase}" if n.positive? }.join(" · ") %>)</small>
+                    </summary>
+                    <ul>
+                      <% card.products.each do |p| %>
+                        <li><span><%= p.label %></span> <span class="badge <%= status_class[p.status] %>"><%= p.status %></span></li>
+                      <% end %>
+                    </ul>
+                  </details>
+                <% end %>
+              </td>
             </tr>
           <% end %>
         </tbody>
       </table>
     </div>
+    <% if @pager.total_pages > 1 %><%= pagination_controls(@pager) %><% end %>
   <% end %>
 </div>

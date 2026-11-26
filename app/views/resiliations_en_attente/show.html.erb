@@ -147,7 +147,8 @@
     en cours, puis la plus récente annulée.
     Sans résiliation, ou avec une résiliation annulée, la lettre attendue est manquante : un nom différent entre Pilotage
     et le BO peut aussi la faire apparaître manquante. Un produit exclu à la main (sa lettre est sur une autre entreprise
-    du BO, par exemple) reste listé mais ne compte dans aucun état de lettre.
+    du BO, par exemple) reste listé mais ne compte dans aucun état de lettre. Un produit forcé « Signée - envoyée à
+    l'assureur » compte comme déjà résilié, quel que soit son statut BO.
   </p>
   <div class="table-scroll">
     <table class="deals-table">
@@ -162,7 +163,7 @@
           <th scope="col">Résiliation BO</th>
           <%= sortable_th(@pager, :cree_le, "Créée le") %>
           <%= sortable_th(@pager, :date_effet, "Date d'effet") %>
-          <th scope="col">Exclusion</th>
+          <th scope="col">Action manuelle</th>
         </tr>
       </thead>
       <tbody>
@@ -196,12 +197,23 @@
                   <% if d.statut_renouvellement == "Nouveau contrat" %><span class="badge reader">Nouveau contrat</span><% end %>
                 <% end %>
               </td>
+              <%# Forced by hand: signed and sent to the insurer, whatever the BO shows (its own status beside it). %>
+              <% forced_cell = capture do %>
+                <td>
+                  <span class="badge ok"><%= ResiliationsEnAttenteController::FORCED_STATUT %></span>
+                  <br><small style="color:var(--sc-text-secondary);">Forcé à la main<%= " · BO : #{t ? t.status_label : ResiliationsEnAttenteController::NONE}" %></small>
+                </td>
+              <% end %>
               <% if t %>
+                <% if r[:forced] %>
+                  <%= forced_cell %>
+                <% else %>
                 <td>
                   <span class="badge <%= t.signed? ? "ok" : (t.canceled? ? "ko" : "kam") %>"><%= t.status_label %></span>
                   <% if t.signed? %><br><small style="color:var(--sc-text-secondary);"><%= ResiliationsEnAttenteController::LETTER_SIGNED %></small><% end %>
                   <% if t.canceled? %><br><small style="color:var(--sc-text-secondary);"><%= ResiliationsEnAttenteController::LETTER_MISSING %></small><% end %>
                 </td>
+                <% end %>
                 <td>
                   <%= link_to t.name.presence || "Résiliation n° #{t.bi_id}", t.bo_url, target: "_blank", rel: "noopener",
                         title: "Ouvrir la résiliation dans le BO" %>
@@ -225,7 +237,11 @@
                 <td><%= day.call(t.created_on) %></td>
                 <td><%= day.call(t.termination_date) %></td>
               <% else %>
-                <td><span class="badge ko">Aucune résiliation 2026 en cours</span></td>
+                <% if r[:forced] %>
+                  <%= forced_cell %>
+                <% else %>
+                  <td><span class="badge ko">Aucune résiliation 2026 en cours</span></td>
+                <% end %>
                 <td>
                   <% if r[:bo_company] %>
                     <% kind, id = r[:bo_company] %>
@@ -240,19 +256,22 @@
                 <td>-</td>
               <% end %>
               <td>
-                <% if (x = r[:exclusion]) %>
-                  <span class="badge reader"><%= ResiliationsEnAttenteController::LETTER_EXCLUDED %></span>
+                <% if (x = r[:exclusion] || r[:forced]) %>
+                  <span class="badge <%= x.forced_signed? ? "ok" : "reader" %>"><%= x.forced_signed? ? "Signée forcée" : ResiliationsEnAttenteController::LETTER_EXCLUDED %></span>
                   <% if x.reason %><br><small><%= x.reason %></small><% end %>
                   <br><small style="color:var(--sc-text-secondary);"><%= [ x.user&.name, day.call(x.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
                   <% unless current_user.read_only? %>
-                    <%= button_to "Réintégrer", reinstate_resiliations_en_attente_path, params: { deal_id: d.id }, class: "ui-button-secondary",
-                          form: { style: "margin-top:4px;" } %>
+                    <%= button_to x.forced_signed? ? "Annuler le forçage" : "Réintégrer", reinstate_resiliations_en_attente_path,
+                          params: { deal_id: d.id }, class: "ui-button-secondary", form: { style: "margin-top:4px;" } %>
                   <% end %>
                 <% elsif !current_user.read_only? %>
-                  <%= form_with url: exclude_resiliations_en_attente_path, style: "display:flex;gap:4px;" do |f| %>
+                  <%# One reason for either: set the produit aside, or force it as signed and sent to the insurer. %>
+                  <%= form_with url: exclude_resiliations_en_attente_path, style: "display:flex;flex-wrap:wrap;gap:4px;" do %>
                     <%= hidden_field_tag :deal_id, d.id, id: nil %>
                     <%= text_field_tag :reason, nil, id: nil, placeholder: "Motif (facultatif)", maxlength: 255, style: "width:140px;" %>
-                    <%= f.submit "Exclure", class: "ui-button-secondary" %>
+                    <%= button_tag "Exclure", type: "submit", name: "kind", value: TerminationExclusion::EXCLUDED, class: "ui-button-secondary" %>
+                    <%= button_tag "Forcer signée", type: "submit", name: "kind", value: TerminationExclusion::FORCED_SIGNED, class: "ui-button-secondary",
+                          title: "Compter ce produit comme « #{ResiliationsEnAttenteController::FORCED_STATUT} », quel que soit son statut BO" %>
                   <% end %>
                 <% end %>
               </td>

@@ -42,6 +42,17 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_not data.key?("weighting")
   end
 
+  test "exports an Augmentation particulière as a confirmed increase with its own status" do
+    particular = @company.produit_deals.create!(produit: "Prévoyance", college: "Non cadre", assureur: "AXA",
+      statut_renouvellement: "Augmentation particulière", taux: 16, arr: 300)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_response :success
+    rows = response.parsed_body["rows"]
+    assert_equal [ @deal.id.to_s, particular.id.to_s ], rows.map { |row| row["id"] }
+    assert_equal [ "Augmenté", "Augmentation particulière" ], rows.map { |row| row["status"] }
+    assert_equal 16.0, rows.last["ratePercent"]
+  end
+
   test "opt-in separates pending rates including zero and exports the unfiltered ARR weighting" do
     maintenance = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "AXA",
       statut_renouvellement: "En cours", taux: 0, arr: 400)

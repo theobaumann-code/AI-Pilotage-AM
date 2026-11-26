@@ -1,6 +1,7 @@
 require "test_helper"
 
-# "Coordination du paramétrage": every onboarding handed to an AM, soonest appointment first, then the oldest handed.
+# "Coordination du paramétrage": every onboarding handed to an AM, soonest appointment first, then the oldest handed,
+# each column sortable, with the subscription of each product in the BO.
 class CoordinationParametrageTest < ActionDispatch::IntegrationTest
   setup do
     @am = User.create!(email: "am-coord@sidecare.com", name: "Claire AM", active: true, poste: User::POSTE_AM)
@@ -18,8 +19,26 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
               onboarding_step: "Onboarding en cours")
   end
 
+  teardown do
+    BoSubscriptions.singleton_class.remove_method(:new) if BoSubscriptions.singleton_class.method_defined?(:new, false)
+  end
+
   def rows
-    css_select("#onboardings-attribues tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+    css_select("#onboardings-attribues tbody tr").map { |tr| tr.css("td").first(6).map { |td| td.text.squish } }
+  end
+
+  def names = rows.map(&:first)
+
+  # Deal "3": one product signed, one waiting; "4": all signed; "2": a contract not started; "1": none.
+  def stub_subscriptions
+    product = ->(risk, status) { BoSubscriptions::Product.new(risk: risk, name: "Offre #{risk}", college: "Cadres", status: status) }
+    cards = { "1" => BoSubscriptions::Card.new([]),
+              "2" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::NOT_STARTED) ]),
+              "3" => BoSubscriptions::Card.new([ product.call("Prévoyance", BoSubscriptions::WAITING), product.call("Santé", BoSubscriptions::SIGNED) ]),
+              "4" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::SIGNED) ]) }
+    fake = Object.new
+    fake.define_singleton_method(:read) { |ids| cards.slice(*ids) }
+    BoSubscriptions.define_singleton_method(:new) { |**| fake }
   end
 
   test "an admin sees every onboarding handed, by appointment then by date handed" do
@@ -27,15 +46,56 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     get coordination_parametrage_path
     assert_response :success
     assert_select "a.app-nav-link.active", text: "Coordination du paramétrage"
-    assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], rows.map(&:first)
+    assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
     assert_equal [ "Rdv lointain", "Claire AM", "Chloé CSM", "Onboarding en cours", "01/09/2026", "15/12/2026" ], rows.second
     assert_equal [ "Sans rdv récent", "Claire AM", "—", "Onboarding à faire", "20/11/2026", "Non programmée" ], rows.last
+    assert_select "[role=alert]", text: /Statuts de souscription indisponibles/, message: "without the BI, the rest still shows"
+  end
+
+  test "every column sorts, a missing value last" do
+    stub_subscriptions
+    sign_in @admin
+    get coordination_parametrage_path(co_sort: "compte")
+    assert_equal [ "Rdv lointain", "Rdv proche", "Sans rdv ancien", "Sans rdv récent" ], names
+    get coordination_parametrage_path(co_sort: "am", co_dir: "desc")
+    assert_equal [ "Paul KAM", "Paul KAM", "Claire AM", "Claire AM" ], rows.map(&:second)
+    get coordination_parametrage_path(co_sort: "csm", co_dir: "desc")
+    assert_equal "Rdv lointain", names.first
+    get coordination_parametrage_path(co_sort: "attribution")
+    assert_equal [ "Rdv lointain", "Sans rdv ancien", "Sans rdv récent", "Rdv proche" ], names
+    get coordination_parametrage_path(co_sort: "rdv", co_dir: "desc")
+    assert_equal [ "Rdv lointain", "Rdv proche" ], names.first(2), "no appointment stays last"
+    get coordination_parametrage_path(co_sort: "etape", co_dir: "desc")
+    assert_equal [ "Onboarding en cours" ] * 2, rows.first(2).map { |r| r[3] }
+    get coordination_parametrage_path(co_sort: "souscription")
+    assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
+    assert_select "th.sortable a", count: 7
+  end
+
+  test "each card lists its products with their subscription status" do
+    stub_subscriptions
+    sign_in @admin
+    get coordination_parametrage_path
+    assert_select "[role=alert]", count: 0
+    assert_select "tr", text: /Rdv lointain/ do
+      assert_select ".subscription-products summary .badge.warn", text: BoSubscriptions::WAITING
+      assert_select ".subscription-products summary", text: /2 produits \(1 signé · 1 en attente de signature\)/
+      assert_select ".subscription-products li", text: /Prévoyance · Offre Prévoyance · Cadres\s*En attente de signature/
+      assert_select ".subscription-products li", text: /Santé · Offre Santé · Cadres\s*Signé/
+    end
+    assert_select "tr", text: /Rdv proche/ do
+      assert_select ".subscription-products summary .badge.ok", text: BoSubscriptions::SIGNED
+    end
+    assert_select "tr", text: /Sans rdv récent/ do
+      assert_select ".badge.reader", text: BoSubscriptions::NOT_STARTED
+      assert_select ".muted-count", text: "Aucun contrat interne"
+    end
   end
 
   test "an AM sees their own onboardings" do
     sign_in @am
     get coordination_parametrage_path
-    assert_equal [ "Rdv lointain", "Sans rdv récent" ], rows.map(&:first)
+    assert_equal [ "Rdv lointain", "Sans rdv récent" ], names
   end
 
   test "the capacity tables sit in Attribution des onboarding" do

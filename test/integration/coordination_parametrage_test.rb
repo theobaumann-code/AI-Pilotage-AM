@@ -79,7 +79,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     assert_select "[role=alert]", count: 0
     assert_select "tr", text: /Rdv lointain/ do
       assert_select ".subscription-products summary .badge.warn", text: BoSubscriptions::WAITING
-      assert_select ".subscription-products summary", text: /2 produits \(1 signé · 1 en attente de signature\)/
+      assert_select ".subscription-products summary", text: /Voir les 2 produits Masquer \(1 signé · 1 en attente de signature\)/
       assert_select ".subscription-products li", text: /Prévoyance · Offre Prévoyance · Cadres\s*En attente de signature/
       assert_select ".subscription-products li", text: /Santé · Offre Santé · Cadres\s*Signé/
     end

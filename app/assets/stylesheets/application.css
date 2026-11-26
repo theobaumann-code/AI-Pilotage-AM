@@ -2875,10 +2875,23 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
   body, html { background: #ffffff; }
 }
 
-/* Coordination du paramétrage : la souscription de chaque produit d'une carte, dépliable. */
+/* Coordination du paramétrage : la souscription de chaque produit d'une carte, dépliable par un bouton bien visible. */
 .subscription-products summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; }
 .subscription-products summary::-webkit-details-marker { display: none; }
-.subscription-products summary::after { content: "\25BE"; color: var(--sc-text-secondary); font-size: 0.8em; }
-.subscription-products[open] summary::after { content: "\25B4"; }
-.subscription-products ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; min-width: 280px; }
+.subscription-products-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--sc-border-strong); background: #fff; color: var(--sc-secondary);
+  font-size: 0.85em; font-weight: 600; white-space: nowrap; transition: background 0.15s, border-color 0.15s;
+}
+.subscription-products summary:hover .subscription-products-toggle,
+.subscription-products summary:focus-visible .subscription-products-toggle { border-color: var(--sc-primary); background: var(--sc-primary-soft); }
+.subscription-products-caret { font-size: 0.8em; transition: transform 0.15s; }
+.subscription-products[open] .subscription-products-caret { transform: rotate(180deg); }
+.subscription-products-close-label,
+.subscription-products[open] .subscription-products-open-label { display: none; }
+.subscription-products[open] .subscription-products-close-label { display: inline; }
+.subscription-products ul {
+  list-style: none; margin: 8px 0 0; padding: 8px 10px; display: grid; gap: 6px; min-width: 280px;
+  border: 1px solid var(--sc-border-strong); border-radius: 8px; background: #fff;
+}
 .subscription-products li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.9em; }

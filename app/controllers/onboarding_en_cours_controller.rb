@@ -254,7 +254,7 @@ class OnboardingEnCoursController < ApplicationController
   end
 
   # The people who take new accounts: the three AM roles, the KAMs and the team leads.
-  CAPACITY_POSTES = [ *User::POSTES_AM, User::POSTE_KAM, User::POSTE_TL_AM, User::POSTE_TL_CSM ].freeze
+  CAPACITY_POSTES = [ *User::POSTES_AM, *User::POSTES_KAM, User::POSTE_TL_AM, User::POSTE_TL_CSM ].freeze
 
   # How many of the cards shown (same filters as the board) each AM has to start or has in progress; the AMs with
   # neither are left out. Most loaded first.

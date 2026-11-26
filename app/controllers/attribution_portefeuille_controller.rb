@@ -15,7 +15,7 @@ class AttributionPortefeuilleController < ApplicationController
   VUES = %w[bi brut].freeze
   RISQUES = [ "Santé", "Prévoyance", "Double risque" ].freeze
   OPEN_UPSELL_STATUTS = [ "Non démarré", "En cours", UpsellDeal::GO_CLIENT ].freeze
-  ROLES_ORDER = [ "KAM", *User::POSTES_AM, "TL AM", "CSM", User::POSTE_USER_CARE_EXPERT, "TL Customer Care", "Head of CSM", User::NO_ROLE_LABEL, "Hors outil" ].freeze
+  ROLES_ORDER = [ *User::POSTES_KAM, *User::POSTES_AM, "TL AM", "CSM", User::POSTE_USER_CARE_EXPERT, "TL Customer Care", "Head of CSM", User::NO_ROLE_LABEL, "Hors outil" ].freeze
 
   # The page's tables that can be exported ("sans_am" exists only in the BI view).
   EXPORTS = %w[repartition roles entreprises sans_am].freeze

@@ -114,7 +114,7 @@ module ApplicationHelper
     SIGNATURE_STATUT_CLASS[statut]
   end
 
-  ROLE_BADGE_CLASS = { kam: "kam", am_small: "warn", am_mid: "warn", am_senior: "warn", tl_am: "tl", tl_csm: "tl", head_csm: "tl", csm: "tl", user_care_expert: "tl" }.freeze
+  ROLE_BADGE_CLASS = { kam_junior: "kam", kam: "kam", kam_senior: "kam", am_small: "warn", am_mid: "warn", am_senior: "warn", tl_am: "tl", tl_csm: "tl", head_csm: "tl", csm: "tl", user_care_expert: "tl" }.freeze
   ACCESS_BADGE_CLASS = { User::ACCESS_ADMIN => "ok", User::ACCESS_USER => "", User::ACCESS_READER => "reader" }.freeze
 
   def role_badge_class(user)

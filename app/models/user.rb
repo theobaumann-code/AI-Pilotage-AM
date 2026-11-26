@@ -42,7 +42,11 @@ class User < ApplicationRecord
   LEGACY_POSTE_AM = "AM".freeze
   # The AM team of the "Équipe" filters: the three AM roles and the team leads (see team_label).
   TEAM_AM = "AM".freeze
+  # The KAMs, by seniority: KAM Junior and KAM Senior since November 2026, beside "KAM". All three are the KAM team.
+  POSTE_KAM_JUNIOR = "KAM Junior".freeze
   POSTE_KAM = "KAM".freeze
+  POSTE_KAM_SENIOR = "KAM Senior".freeze
+  POSTES_KAM = [ POSTE_KAM_JUNIOR, POSTE_KAM, POSTE_KAM_SENIOR ].freeze
   POSTE_TL_AM = "TL AM".freeze
   POSTE_TL_CSM = "TL Customer Care".freeze
   POSTE_HEAD_CSM = "Head of CSM".freeze
@@ -51,11 +55,13 @@ class User < ApplicationRecord
   POSTE_USER_CARE_EXPERT = "User Care Expert".freeze
   # The roles that are never anyone's AM: kept out of the AM lists (see assignable).
   POSTES_CSM_ONLY = [ POSTE_CSM, POSTE_USER_CARE_EXPERT ].freeze
-  POSTES = [ *POSTES_AM, POSTE_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM, POSTE_USER_CARE_EXPERT ].freeze
-  ROLE_KEYS = { POSTE_AM_SMALL => :am_small, POSTE_AM_MID => :am_mid, POSTE_AM_SENIOR => :am_senior, POSTE_KAM => :kam,
+  POSTES = [ *POSTES_AM, *POSTES_KAM, POSTE_TL_AM, POSTE_TL_CSM, POSTE_HEAD_CSM, POSTE_CSM, POSTE_USER_CARE_EXPERT ].freeze
+  ROLE_KEYS = { POSTE_AM_SMALL => :am_small, POSTE_AM_MID => :am_mid, POSTE_AM_SENIOR => :am_senior, POSTE_KAM_JUNIOR => :kam_junior,
+                POSTE_KAM => :kam, POSTE_KAM_SENIOR => :kam_senior,
                 POSTE_TL_AM => :tl_am, POSTE_TL_CSM => :tl_csm, POSTE_HEAD_CSM => :head_csm, POSTE_CSM => :csm,
                 POSTE_USER_CARE_EXPERT => :user_care_expert }.freeze
   AM_ROLES = %i[am_small am_mid am_senior].freeze
+  KAM_ROLES = %i[kam_junior kam kam_senior].freeze
   NO_ROLE_LABEL = "Sans rôle".freeze
 
   ACCESS_ADMIN = "Admin".freeze
@@ -70,21 +76,21 @@ class User < ApplicationRecord
   # role...) gets the default. Used by "Attribution portefeuille".
   DEFAULT_ACCOUNT_LIMIT = 54
   # A User Care Expert is not an AM: no AM account at all, so that one the BO names as AM shows up over their ceiling.
-  ACCOUNT_LIMITS = { am_senior: 45, kam: 35, tl_am: 9, tl_csm: 24, head_csm: 4, user_care_expert: 0 }.freeze
+  ACCOUNT_LIMITS = { am_senior: 45, kam_junior: 35, kam: 35, kam_senior: 35, tl_am: 9, tl_csm: 24, head_csm: 4, user_care_expert: 0 }.freeze
 
   # Who carries a portfolio of their own (listed in "Attribution portefeuille" even without any account yet).
-  PORTFOLIO_ROLES = [ *AM_ROLES, :kam, :tl_am, :tl_csm, :head_csm ].freeze
+  PORTFOLIO_ROLES = [ *AM_ROLES, *KAM_ROLES, :tl_am, :tl_csm, :head_csm ].freeze
   # Who carries a CSM portfolio of their own (the CSM side of "Attribution portefeuille"): the CSMs, and every AM and
   # manager, who also follows a few accounts as CSM by default. Never a KAM.
   CSM_PORTFOLIO_ROLES = [ :csm, :user_care_expert, *AM_ROLES, :tl_am, :tl_csm, :head_csm ].freeze
   # Ceiling of CSM accounts, by role - kept apart from ACCOUNT_LIMITS, the AM side. An AM or any other role gets the
   # default; a KAM none at all, so that a KAM the BO names as CSM shows up over their ceiling.
   CSM_DEFAULT_ACCOUNT_LIMIT = 20
-  CSM_ACCOUNT_LIMITS = { csm: 50, user_care_expert: 40, kam: 0, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
+  CSM_ACCOUNT_LIMITS = { csm: 50, user_care_expert: 40, kam_junior: 0, kam: 0, kam_senior: 0, tl_am: 8, tl_csm: 8, head_csm: 4 }.freeze
 
   scope :active, -> { where(active: true) }
   # Admins and KAMs - the managers who can be named "référent" on an at-risk company.
-  scope :managers, -> { where(admin: true).or(where(poste: POSTE_KAM)) }
+  scope :managers, -> { where(admin: true).or(where(poste: POSTES_KAM)) }
   # Everyone who can own a portfolio or be picked in a table filter/select: active users minus "lecteurs", who only
   # sign in to consult, and minus CSMs and User Care Experts, who are never anyone's AM (they are matched to the BO by e-mail for the CSM
   # portfolios of "Attribution portefeuille") - both would just make those lists longer.
@@ -134,7 +140,7 @@ class User < ApplicationRecord
   end
 
   def kam?
-    role == :kam
+    KAM_ROLES.include?(role)
   end
 
   # One of the three AM roles (Small Market, Mid Market, Senior).

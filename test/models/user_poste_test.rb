@@ -100,4 +100,15 @@ class UserPosteTest < ActiveSupport::TestCase
     User.connection_pool.connections.each(&:clear_cache!)
     User.reset_column_information
   end
+
+  test "KAM Junior and KAM Senior are KAMs, with their own ARR tier" do
+    [ User::POSTE_KAM_JUNIOR, User::POSTE_KAM_SENIOR ].each do |poste|
+      user = User.create!(email: "#{poste.parameterize}@sidecare.com", name: poste, poste: poste)
+      assert user.kam?
+      assert_equal [ User::POSTE_KAM, 35, 0 ], [ user.team_label, user.account_limit, PortfolioSuivi.new("csm").account_limit(user.role) ]
+      assert_includes User.managers, user
+      assert_includes User::PORTFOLIO_ROLES, user.role
+      assert_equal poste, ArrTier.label(user.effective_arr_tier)
+    end
+  end
 end

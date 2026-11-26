@@ -8,7 +8,8 @@
 # with its own AM); the BI import stays with the administrators (the MCP connection too, see
 # SidecareMcpConnectionsController). Lecteurs only read: ApplicationController refuses their refresh and exclusions.
 # A produit set aside by hand (TerminationExclusion: its letter sits on another BO company, say) stays listed as
-# excluded, out of the letter counts, until it is reinstated.
+# excluded, out of the letter counts, until it is reinstated. One can also be forced as signed and sent to the insurer
+# (its letter went through outside what the BO shows): it then counts as already terminated, whatever the BO says.
 # Each company with a "Nouveau contrat" also has its set-up followed on a Kanban (NewContractOnboarding), one card per
 # company from the sales file to the onboarding, moved by its AM or a manager.
 class ResiliationsEnAttenteController < ApplicationController
@@ -18,6 +19,8 @@ class ResiliationsEnAttenteController < ApplicationController
   LETTER_SIGNED = "Déjà résilié".freeze
   LETTER_EXCLUDED = "Exclu".freeze
   DEFAULT_LETTRES = [ LETTER_SIGNED, LETTER_EDITED, LETTER_MISSING ].freeze
+  # The status a produit forced by hand takes, whatever the BO shows: already terminated.
+  FORCED_STATUT = BiPendingTermination::STATUS_LABELS.fetch("termination_signed_sent_to_insurer")
   # The statuses still to act on, shown until the Statut filter is touched: the letters not signed yet, and the
   # produits with none (no termination, or a canceled one).
   DEFAULT_STATUTS = [ "En attente de signature", "En préparation", "Initiée", NONE, "Annulée" ].freeze
@@ -48,7 +51,9 @@ class ResiliationsEnAttenteController < ApplicationController
     all = deals.map do |d|
       t = latest[d.id]
       company = companies[d.id] || (t && (t.account_kind == "set" ? [ "set", t.account_bi_id ] : [ "user_pro", t.user_pro_id ]))
-      { deal: d, termination: t, others: matches[d.id].drop(1), bo_company: company, exclusion: exclusions[d.id] }
+      x = exclusions[d.id]
+      { deal: d, termination: t, others: matches[d.id].drop(1), bo_company: company,
+        exclusion: (x unless x&.forced_signed?), forced: (x if x&.forced_signed?) }
     end
     @all_total = totals(all)
 
@@ -124,12 +129,15 @@ class ResiliationsEnAttenteController < ApplicationController
     redirect_back_or_to resiliations_en_attente_path, **message
   end
 
-  # Excluding again only updates the reason.
+  # Excludes the produit, or with kind=signed forces its status to signed and sent to the insurer. Doing it again only
+  # updates the reason (and the kind).
   def exclude
     deal = @deal
     exclusion = TerminationExclusion.find_or_initialize_by(deal: deal)
-    if exclusion.update(reason: params[:reason].to_s, user: current_user)
-      redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} exclu du suivi."
+    kind = params[:kind] == TerminationExclusion::FORCED_SIGNED ? TerminationExclusion::FORCED_SIGNED : TerminationExclusion::EXCLUDED
+    if exclusion.update(reason: params[:reason].to_s, user: current_user, kind: kind)
+      done = exclusion.forced_signed? ? "forcé « #{FORCED_STATUT} »" : "exclu du suivi"
+      redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} #{done}."
     else
       redirect_back_or_to resiliations_en_attente_path, alert: exclusion.errors.full_messages.to_sentence
     end
@@ -137,8 +145,10 @@ class ResiliationsEnAttenteController < ApplicationController
 
   def reinstate
     deal = @deal
+    forced = TerminationExclusion.where(deal: deal, kind: TerminationExclusion::FORCED_SIGNED).exists?
     TerminationExclusion.where(deal: deal).delete_all
-    redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} réintégré au suivi."
+    done = forced ? "rendu à son statut BO" : "réintégré au suivi"
+    redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} #{done}."
   end
 
   # Moves a company's new contracts to another step of their set-up.
@@ -192,6 +202,7 @@ class ResiliationsEnAttenteController < ApplicationController
   end
 
   def statut(row)
+    return FORCED_STATUT if row[:forced]
     row[:termination]&.status_label || NONE
   end
 
@@ -201,6 +212,7 @@ class ResiliationsEnAttenteController < ApplicationController
 
   def lettre(row)
     if row[:exclusion] then LETTER_EXCLUDED
+    elsif row[:forced] then LETTER_SIGNED
     elsif letter_missing?(row) then LETTER_MISSING
     elsif row[:termination].signed? then LETTER_SIGNED
     else LETTER_EDITED

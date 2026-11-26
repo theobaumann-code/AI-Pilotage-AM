@@ -210,7 +210,35 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_match "lecture seule", flash[:alert]
     assert_not TerminationExclusion.exists?(deal_id: @without.id)
     get resiliations_en_attente_path, params: EVERY_STATUT
-    assert_select "input[type=submit][value=Exclure]", count: 0
+    assert_select "button", text: "Exclure", count: 0
+    assert_select "button", text: "Forcer signée", count: 0
+  end
+
+  test "a produit forced as signed and sent to the insurer counts as already terminated, whatever the BO shows" do
+    sign_in @am
+    # @flagged's letter is waiting for its signature in the BO; @without has none.
+    post exclude_resiliations_en_attente_path, params: { deal_id: @flagged.id, kind: "signed", reason: "Signée hier" }
+    assert_match "forcé « Signée - envoyée à l'assureur »", flash[:notice]
+    post exclude_resiliations_en_attente_path, params: { deal_id: @without.id, kind: "signed" }
+    assert_equal %w[signed signed], TerminationExclusion.where(deal: [ @flagged, @without ]).pluck(:kind)
+
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_equal({ count: 3, signed: 3, with_letter: 0, missing_letter: 0, excluded: 0 },
+      @controller.instance_variable_get(:@all_total))
+    assert_select "small", text: "Forcé à la main · BO : En attente de signature"
+    assert_select "small", text: "Forcé à la main · BO : Aucune résiliation 2026 en cours"
+    assert_select "button", text: "Annuler le forçage", count: 2
+    assert_match "Signée hier", @response.body
+    # Out of the default statuses (still to act on), in the signed one.
+    get resiliations_en_attente_path
+    assert_empty listed.keys
+    get resiliations_en_attente_path, params: { statuts: [ "Signée - envoyée à l'assureur" ] }
+    assert_equal [ @flagged.id, @without.id ].sort, listed.keys.sort
+
+    post reinstate_resiliations_en_attente_path, params: { deal_id: @flagged.id }
+    assert_match "rendu à son statut BO", flash[:notice]
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_equal 1, @controller.instance_variable_get(:@all_total)[:with_letter]
   end
 
   test "BI sync and live refresh go back to the page with its filters" do

@@ -456,7 +456,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get onboarding_en_cours_path
     rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.squish } }
-    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 (+ 1 autre déjà dans les projetés)", "53" ]
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 + 1 déjà projeté", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ], "an account projected to another AM doesn't excuse the card"
 
     get projection_portefeuille_path

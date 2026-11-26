@@ -24,11 +24,15 @@ class CoordinationParametrageController < ApplicationController
 
   private
 
-  # A missing value (no CSM, no appointment, no subscription read) stays last whichever the direction.
+  # A missing value (no CSM, no appointment, no subscription read) stays last whichever the direction. Ties keep the
+  # oldest handed first, so the order never depends on the machine.
   def sort_procs
     desc = params[:co_dir] == "desc"
     procs = SORTS.transform_values do |value|
-      ->(a) { (v = value.call(a, @subscriptions)).nil? ? [ desc ? 0 : 1, 0 ] : [ desc ? 1 : 0, v ] }
+      lambda do |a|
+        tie = desc ? -a.created_at.to_f : a.created_at.to_f
+        (v = value.call(a, @subscriptions)).nil? ? [ desc ? 0 : 1, 0, tie ] : [ desc ? 1 : 0, v, tie ]
+      end
     end
     procs.merge(defaut: ->(a) { a.date_rdv ? [ 0, a.date_rdv.jd, a.created_at.to_f ] : [ 1, 0, a.created_at.to_f ] })
   end

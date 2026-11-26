@@ -39,9 +39,10 @@ class BoSubscriptions
       products.count { |p| p.status == status }
     end
 
-    # Sorts the cards from the furthest on: their status, then how many products are signed, then waiting.
+    # Sorts the cards from the furthest on: their status, then how many products are signed, then waiting, then one
+    # with contracts before one with none.
     def rank
-      [ STATUSES.index(status), -count(SIGNED), -count(WAITING) ]
+      [ STATUSES.index(status), -count(SIGNED), -count(WAITING), -products.size ]
     end
   end
 

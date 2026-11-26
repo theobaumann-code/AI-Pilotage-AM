@@ -4,6 +4,8 @@
 class HubspotDealAssignment < ApplicationRecord
   ONBOARDING_STEPS = [ "Onboarding à faire", "Onboarding en cours", "Mail en attente", "Onboarding fait" ].freeze
   DONE_STEP = ONBOARDING_STEPS.last
+  # The steps a card reaches only once its onboarding appointment is dated ("Date rdv").
+  DATED_STEPS = ONBOARDING_STEPS.last(2).freeze
   # The checks of a card, all ticked before it can be DONE_STEP: { column => label }.
   CHECKS = { check_employees: "Intégration salariés", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
              check_emails: "Envoi des mails" }.freeze
@@ -28,6 +30,7 @@ class HubspotDealAssignment < ApplicationRecord
   validates :arr, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :onboarding_step, inclusion: { in: ONBOARDING_STEPS }
   validate :checks_done_when_onboarded
+  validate :dated_when_past_the_appointment
   # Only someone with a role takes an onboarding - checked when the deal changes hands, so a card already held by
   # someone whose role was removed can still move on.
   validate :user_has_a_role, if: :will_save_change_to_user_id?
@@ -75,6 +78,18 @@ class HubspotDealAssignment < ApplicationRecord
       errors.add(:base, "Cochez tous les points de contrôle avant de passer en « #{DONE_STEP} ».")
     else
       errors.add(:base, "Un deal en « #{DONE_STEP} » garde tous ses points de contrôle : repassez-le d'abord en « #{ONBOARDING_STEPS[1]} ».")
+    end
+  end
+
+  # "Mail en attente" and "Onboarding fait" follow the onboarding appointment: a card gets there only with its Date rdv,
+  # and keeps it while there. Checked on those changes only, so a card already there without a date can still be edited.
+  def dated_when_past_the_appointment
+    return if date_rdv || !onboarding_step.in?(DATED_STEPS)
+
+    if will_save_change_to_onboarding_step?
+      errors.add(:base, "Renseignez la date du rdv d'onboarding avant de passer en « #{onboarding_step} ».")
+    elsif will_save_change_to_date_rdv?
+      errors.add(:base, "Un deal en « #{onboarding_step} » garde sa date de rdv d'onboarding.")
     end
   end
 end

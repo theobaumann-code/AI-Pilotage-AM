@@ -2521,8 +2521,18 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
 
 /* La date du rendez-vous d'onboarding, sous le sales : un champ date discret, au style du texte de la carte. */
 .onboarding-card-rdv { margin: 0; color: var(--sc-text-strong); font-size: 0.75rem; font-weight: 600; }
-.onboarding-card-rdv.is-empty { color: var(--sc-text-secondary); font-weight: 500; }
-.onboarding-card-rdv label { display: flex; align-items: center; gap: 0.375rem; margin: 0; font: inherit; color: inherit; }
+/* Sans date, la carte ne peut pas passer en « Mail en attente » ni en « Onboarding fait » : bandeau orange bien visible. */
+.onboarding-card-rdv.is-empty {
+  border: 1px dashed color-mix(in srgb, var(--sc-warning-text) 45%, transparent);
+  border-radius: 6px;
+  background: var(--sc-warning-soft);
+  padding: 0.3125rem 0.5rem;
+  color: var(--sc-warning-text);
+  font-weight: 600;
+}
+.onboarding-card-rdv-todo { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.kanban-card .onboarding-card-rdv.is-empty input[type="date"] { border-color: var(--sc-warning); background: var(--sc-bg); }
+.onboarding-card-rdv label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font: inherit; color: inherit; }
 .onboarding-card-rdv i { font-size: 0.6875rem; }
 .kanban-card .onboarding-card-rdv input[type="date"] {
   min-height: 0;

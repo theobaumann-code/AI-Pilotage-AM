@@ -98,6 +98,8 @@ class User < ApplicationRecord
   scope :csm_assignable, -> { active.where(poste: POSTES_CSM_TEAM) }
 
   validates :poste, inclusion: { in: POSTES }, allow_nil: true
+  validates :arr_tier, inclusion: { in: ArrTier::KEYS }, allow_nil: true
+  validates :expected_arr, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validate :reader_owns_no_company, if: :read_only?
   before_validation :apply_creation_defaults, on: :create
   # The access is a single level: never admin and lecteur at once.
@@ -169,6 +171,16 @@ class User < ApplicationRecord
 
   def account_limit
     ACCOUNT_LIMITS.fetch(role, DEFAULT_ACCOUNT_LIMIT)
+  end
+
+  # The tier of ARR expected of them (ArrTier): their own, or their role's (none for a team lead).
+  def effective_arr_tier
+    arr_tier.presence || ArrTier::BY_ROLE[role]
+  end
+
+  # The ARR expected of them: their own amount, or their tier's in `amounts` (ArrTier.amounts); nil without either.
+  def expected_arr_amount(amounts = ArrTier.amounts)
+    expected_arr || amounts[effective_arr_tier]
   end
 
   # A "lecteur" can sign in and look at everything but change nothing - enforced server-side for every

@@ -375,7 +375,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     User.create!(email: "senior-onb@sidecare.com", name: "Sophie Senior", active: true, poste: User::POSTE_AM_SENIOR)
     User.create!(email: "tl-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
     get onboarding_en_cours_path
-    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.strip } }
     assert_includes rows, [ "Claire AM", "AM Small Market", "54", "0", "54", "1", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ]
     assert_includes rows, [ "Sophie Senior", "AM Senior", "45", "0", "45", "0", "45" ]
@@ -388,6 +388,48 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Claire AM" ], css_select("#capacite-am tbody tr td:first-child").map { |td| td.text.strip }, "an AM sees their own row"
   end
 
+  test "shows each AM's projected ARR against the ARR expected of their tier, which admins change" do
+    BiAccount.create!(kind: "set", bi_id: 9001, name: "Groupe Gamma", am_email: @am.email, contracts_count: 1,
+                      arr: 450_000, synced_at: Time.current)
+    User.create!(email: "tl2-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
+    arr_cells = -> { css_select("#capacite-am tbody tr").to_h { |tr| [ tr.css("td").first.text.strip, tr.css("td").drop(7).map { |td| td.text.squish } ] } }
+
+    sign_in @reader
+    get onboarding_en_cours_path
+    assert_equal [ "450 000 €", "AM Small Market", "400 000 €", "+50 000 €" ], arr_cells.call["Claire AM"]
+    assert_equal [ "0 €", "KAM", "1 500 000 €", "-1 500 000 €" ], arr_cells.call["Paul AM"], "a KAM takes the KAM tier"
+    assert_equal [ "0 €", "—", "—", "—" ], arr_cells.call["Tom Lead"], "a team lead has no tier"
+    assert_select "#capacite-am form", count: 0
+    patch arr_tiers_onboarding_en_cours_path, params: { tiers: { am_small: "500000" } }
+    assert_equal({}, AppSetting.instance.arr_tiers, "a lecteur changes nothing")
+
+    sign_in @admin
+    patch arr_tiers_onboarding_en_cours_path, params: { tiers: { am_small: "500 000", kam: "1500000", am_mid: "" } }
+    assert_equal({ "am_small" => 500_000 }, AppSetting.instance.reload.arr_tiers, "only the amounts changed from their default are kept")
+    patch arr_tiers_onboarding_en_cours_path, params: { tiers: { am_small: "-1" } }
+    assert_equal({ "am_small" => 500_000 }, AppSetting.instance.reload.arr_tiers)
+    get onboarding_en_cours_path
+    assert_equal "-50 000 €", arr_cells.call["Claire AM"].last
+    assert_select "select[aria-label='Palier de Claire AM'] option[selected]", count: 0
+    assert_select "input[aria-label='ARR attendu de Claire AM'][placeholder='500000']"
+
+    patch arr_objective_onboarding_en_cours_path, params: { user_id: @other.id, arr_tier: "kam_senior" }
+    patch arr_objective_onboarding_en_cours_path, params: { user_id: @am.id, expected_arr: "420000" }
+    assert_equal [ "kam_senior", nil ], [ @other.reload.arr_tier, @other.expected_arr ]
+    assert_equal [ nil, 420_000 ], [ @am.reload.arr_tier, @am.expected_arr ]
+    patch arr_objective_onboarding_en_cours_path, params: { user_id: @am.id, arr_tier: "nope" }
+    assert_nil @am.reload.arr_tier
+
+    sign_in @reader
+    get onboarding_en_cours_path
+    assert_equal [ "450 000 €", "AM Small Market", "420 000 €", "+30 000 €" ], arr_cells.call["Claire AM"], "their own amount wins over the tier's"
+    assert_equal [ "0 €", "KAM Senior", "2 000 000 €", "-2 000 000 €" ], arr_cells.call["Paul AM"]
+
+    sign_in @admin
+    patch arr_objective_onboarding_en_cours_path, params: { user_id: @am.id, expected_arr: "" }
+    assert_nil @am.reload.expected_arr, "blank goes back to the tier's amount"
+  end
+
   test "a card whose signed account the projection already gives its AM counts once, among the projected accounts" do
     BiAccount.create!(kind: "set", bi_id: 2256, name: "Groupe Beta", am_email: @am.email, contracts_count: 2,
                       onboarding_contracts_count: 2, user_pro_ids: [ 501, 502 ], arr: 6_000, synced_at: Time.current)
@@ -396,7 +438,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     DealBoLinks.define_singleton_method(:new) { |**| links }
     sign_in @admin
     get onboarding_en_cours_path
-    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.squish } }
     assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 + 1 déjà projeté", "53" ]
     assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ], "an account projected to another AM doesn't excuse the card"
 

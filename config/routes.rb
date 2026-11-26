@@ -85,6 +85,8 @@ Rails.application.routes.draw do
     post :notes, action: :create_note
     delete :note, action: :destroy_note
     patch :settings
+    patch :arr_tiers
+    patch :arr_objective
     post :inbound, action: :create_inbound
     delete :inbound, action: :destroy_inbound
   end

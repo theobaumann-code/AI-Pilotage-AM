@@ -2696,6 +2696,26 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
 .capacity-table td.capacity-available.is-full { color: var(--sc-text-secondary); }
 .capacity-table td.capacity-available.is-over { color: var(--sc-danger-text); }
 
+/* ARR projeté / attendu par AM : séparé des comptes par un filet, palier et montant modifiables en place (admins). */
+.arr-tiers-settings { margin: 0 0 1rem; }
+.capacity-table .capacity-arr-start { border-left: 1px solid var(--sc-border-strong); }
+.capacity-table td.capacity-gap { font-weight: 600; white-space: nowrap; }
+.capacity-table td.capacity-gap.is-reached { color: var(--sc-success-text); }
+.capacity-table td.capacity-gap.is-under { color: var(--sc-danger-text); }
+.capacity-objective { margin: 0; }
+.capacity-objective select,
+.capacity-objective input {
+  border: 1px solid var(--sc-border-strong);
+  border-radius: var(--sc-radius-sm);
+  background: #fff;
+  padding: 0.25rem 0.375rem;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+.capacity-objective input { width: 8.5rem; text-align: right; }
+.capacity-objective input.is-custom { border-color: var(--sc-secondary); font-weight: 600; }
+
 @media (max-width: 1100px) { .takt-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .takt-figures { grid-template-columns: 1fr; } }
 

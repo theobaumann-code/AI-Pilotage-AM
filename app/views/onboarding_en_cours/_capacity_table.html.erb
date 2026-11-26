@@ -28,20 +28,7 @@
             <td class="numeric capacity-available <%= row[:available].negative? ? "is-over" : (row[:available].zero? ? "is-full" : "") %>"><%= row[:available] %></td>
             <% if arr %>
               <td class="numeric capacity-arr-start"><%= whole_euros(row[:arr]) %></td>
-              <td>
-                <% if editable %>
-                  <%= form_with url: arr_objective_onboarding_en_cours_path, method: :patch, class: "capacity-objective" do %>
-                    <%= hidden_field_tag :user_id, row[:user].id, id: nil %>
-                    <% role_tier = ArrTier::BY_ROLE[row[:user].role] %>
-                    <%= select_tag :arr_tier,
-                          options_for_select(ArrTier::LABELS.map { |key, label| [ "#{label} (#{whole_euros(@arr_tier_amounts[key])})", key ] }, row[:user].arr_tier),
-                          include_blank: role_tier ? "Selon le rôle : #{ArrTier.label(role_tier)}" : "Aucun", id: nil,
-                          aria: { label: "Palier de #{row[:user].name}" }, onchange: "this.form.requestSubmit()" %>
-                  <% end %>
-                <% else %>
-                  <%= ArrTier.label(row[:tier]) || "—" %>
-                <% end %>
-              </td>
+              <td><%= ArrTier.label(row[:tier]) || "—" %></td>
               <td class="numeric">
                 <% if editable %>
                   <%= form_with url: arr_objective_onboarding_en_cours_path, method: :patch, class: "capacity-objective" do %>

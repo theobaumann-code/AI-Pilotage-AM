@@ -135,7 +135,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [], column("Onboarding à faire"), "no longer theirs"
   end
 
-  test "an admin names the card's CSM, from the CSM team only, and can take it off" do
+  test "an admin names the card's CSM, from the CSM team or the AMs, and can take it off" do
     csm = User.create!(email: "csm-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
     sign_in @am
     post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
@@ -146,7 +146,10 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get onboarding_en_cours_path
     assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Chloé CSM"
-    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Claire AM", count: 0
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Claire AM"
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Paul AM", count: 0
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: @am.id }
+    assert_equal @am, @mine.reload.csm, "an AM can be CSM too"
     post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
     assert_equal csm, @mine.reload.csm
     assert_equal @am, @mine.user, "the AM stays"

@@ -18,7 +18,10 @@
       <div class="table-toolbar-controls">
         <%= form_with url: coordination_parametrage_path, method: :get, data: { turbo_action: "replace" } do %>
           <%= preserved_query_fields(t[:filter], "#{t[:filter]}_open", "#{t[:prefix]}_page") %>
-          <%= render "shared/checklist_filter", param_name: t[:filter], options: t[:statuses], selected: selected, legend: column %>
+          <%# Always sent, so that unchecking every box shows every card rather than falling back to the default. %>
+          <%= hidden_field_tag "#{t[:filter]}[]", "", id: nil %>
+          <%= render "shared/checklist_filter", param_name: t[:filter], options: t[:statuses], selected: selected, legend: column,
+                open_by_default: false %>
         <% end %>
       </div>
     <% end %>
@@ -77,6 +80,7 @@
                       <% end %>
                     </ul>
                   </details>
+                  <% if card.by_name %><small class="muted-count">Rattaché par le nom de l'entreprise</small><% end %>
                 <% end %>
               </td>
             </tr>

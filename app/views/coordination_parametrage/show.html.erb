@@ -1,82 +1,18 @@
 <% content_for :title, "Coordination du paramétrage" %>
 <% keep_scroll_on_table_reloads %>
-<% day = ->(d) { d && l(d, format: "%d/%m/%Y") } %>
-<% status_class = { BoSubscriptions::SIGNED => "ok", BoSubscriptions::WAITING => "warn", BoSubscriptions::NOT_STARTED => "reader" } %>
 
 <%= page_header eyebrow: "Onboarding", title: "Coordination du paramétrage" %>
 <p class="section-sub">
   Tous les onboardings déjà attribués dans Onboarding en cours, avec leur AM, leur CSM, la date d'attribution du deal,
-  la date de rendez-vous et la souscription de chaque produit dans le BO. Par défaut, les rendez-vous les plus proches
+  la date de rendez-vous, puis la souscription et le paramétrage de chaque produit dans le BO : un produit par offre et
+  collège des contrats internes actifs du groupe ou du user pro du deal. Par défaut, les rendez-vous les plus proches
   d'abord ; puis, sans rendez-vous, les deals attribués depuis le plus longtemps. Cliquez sur un en-tête pour trier.
   <% unless current_user.privileged? || current_user.read_only? %>Seuls vos deals sont affichés.<% end %>
 </p>
+<% if @subscriptions_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @subscriptions_error %></p><% end %>
 
-<div class="section-card" id="onboardings-attribues">
-  <div class="table-toolbar"><h2>Onboardings attribués <span class="badge"><%= @pager.total_count %></span></h2></div>
-  <p class="section-sub">
-    Souscription : un produit par offre et collège des contrats internes actifs du groupe ou du user pro du deal.
-    « Signé » : au moins un contrat signé, en analyse OPS ou envoyé à l'assureur ; « En attente de signature » : au
-    moins un en attente de signature du client ; « Souscription non démarrée » : tout autre statut, ou aucun contrat.
-  </p>
-  <% if @subscriptions_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @subscriptions_error %></p><% end %>
-  <% if @pager.total_count.zero? %>
-    <p class="empty-state">Aucun onboarding attribué.</p>
-  <% else %>
-    <div class="table-scroll">
-      <table class="deals-table coordination-table">
-        <thead><tr>
-          <%= sortable_th(@pager, :compte, "Compte") %>
-          <%= sortable_th(@pager, :am, "AM") %>
-          <%= sortable_th(@pager, :csm, "CSM") %>
-          <%= sortable_th(@pager, :etape, "Étape") %>
-          <%= sortable_th(@pager, :attribution, "Date d'attribution") %>
-          <%= sortable_th(@pager, :rdv, "Date rdv") %>
-          <%= sortable_th(@pager, :souscription, "Souscription") %>
-        </tr></thead>
-        <tbody>
-          <% @pager.records.each do |a| %>
-            <tr>
-              <td>
-                <strong><%= a.deal_name || "Deal #{a.hubspot_deal_id}" %></strong>
-                <% if a.inbound? %><span class="badge">Inbound</span><% end %>
-              </td>
-              <td><%= a.user.name %></td>
-              <td><%= a.csm&.name || "—" %></td>
-              <td><%= a.onboarding_step %></td>
-              <td><%= day.call(a.created_at.in_time_zone("Europe/Paris").to_date) %></td>
-              <td><%= day.call(a.date_rdv) || "Non programmée" %></td>
-              <td class="coordination-subscription">
-                <% card = @subscriptions && a.hubspot_deal_id && @subscriptions[a.hubspot_deal_id] %>
-                <% if card.nil? %>
-                  <span class="muted-count"><%= a.inbound? ? "Carte Inbound : pas de deal HubSpot" : "—" %></span>
-                <% elsif card.products.empty? %>
-                  <span class="badge reader"><%= BoSubscriptions::NOT_STARTED %></span>
-                  <small class="muted-count">Aucun contrat interne</small>
-                <% else %>
-                  <details class="subscription-products">
-                    <summary aria-label="Produits de <%= a.deal_name %>">
-                      <span class="badge <%= status_class[card.status] %>"><%= card.status %></span>
-                      <span class="subscription-products-toggle" title="<%= BoSubscriptions::STATUSES.filter_map { |s| n = card.count(s); "#{n} #{s.downcase}" if n.positive? }.join(" · ") %>">
-                        <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
-                        <span class="subscription-products-open-label">Voir les <%= pluralize(card.products.size, "produit") %></span>
-                        <span class="subscription-products-close-label">Masquer</span>
-                        <i class="fa-solid fa-chevron-down subscription-products-caret" aria-hidden="true"></i>
-                      </span>
-                      <small class="muted-count">(<%= BoSubscriptions::STATUSES.filter_map { |s| n = card.count(s); "#{n} #{s.downcase}" if n.positive? }.join(" · ") %>)</small>
-                    </summary>
-                    <ul>
-                      <% card.products.each do |p| %>
-                        <li><span><%= p.label %></span> <span class="badge <%= status_class[p.status] %>"><%= p.status %></span></li>
-                      <% end %>
-                    </ul>
-                  </details>
-                <% end %>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-    <% if @pager.total_pages > 1 %><%= pagination_controls(@pager) %><% end %>
-  <% end %>
-</div>
+<%= render "table", table: :souscription, id: "onboardings-attribues", title: "Onboardings attribués", column: "Souscription",
+      intro: "« Signé » : au moins un contrat signé, en analyse OPS ou envoyé à l'assureur ; « En attente de signature » : au moins un en attente de signature du client ; « Souscription non démarrée » : tout autre statut, ou aucun contrat. La carte est signée quand tous ses produits le sont." %>
+
+<%= render "table", table: :parametrage, id: "parametrage", title: "Paramétrage", column: "Paramétrage",
+      intro: "Selon le statut Ops des contrats internes. « Non paramétré » : tous les contrats du produit sont « Contrat à revoir » ; « Paramétré » : au moins un a un autre statut. La carte est paramétrée quand tous ses produits le sont, partiellement quand une partie seulement l'est." %>

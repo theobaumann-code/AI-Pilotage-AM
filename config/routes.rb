@@ -56,6 +56,7 @@ Rails.application.routes.draw do
     post :bulk
     post :assign_holder
     get :export
+    get :export_repartition
     post :toggle_departure
     post :recruits, action: :create_recruit
     patch "recruits/:recruit_id", action: :update_recruit, as: :update_recruit

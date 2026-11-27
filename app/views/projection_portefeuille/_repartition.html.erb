@@ -1,6 +1,8 @@
 <div class="section-card" id="repartition">
   <div class="table-toolbar">
     <h2>Répartition projetée</h2>
+    <%= link_to "Exporter en Excel", export_repartition_projection_portefeuille_path(suivi: @suivi, proj_sort: params[:proj_sort], proj_dir: params[:proj_dir]),
+          class: "ui-button-secondary", data: { turbo: false } %>
   </div>
   <p class="section-sub">
     Comptes et ARR dans le BO puis dans la projection, face au plafond de chacun (0 pour un <%= who %> sortant). Les comptes

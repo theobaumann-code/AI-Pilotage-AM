@@ -2916,3 +2916,15 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
   border: 1px solid var(--sc-border-strong); border-radius: 8px; background: #fff;
 }
 .subscription-products li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.9em; }
+
+/* A section-card folded by default (<details>): the title row is the toggle, with a chevron and a one-line summary. */
+.section-collapsible > summary { cursor: pointer; list-style: none; align-items: center; margin-bottom: 0; }
+.section-collapsible > summary::-webkit-details-marker { display: none; }
+.section-collapsible > summary h2 { margin: 0; display: inline-flex; align-items: center; gap: 0.5rem; }
+.section-collapsible > summary h2::before {
+  content: "▸"; color: var(--sc-text-secondary); font-size: 0.875em; transition: transform 0.15s ease;
+}
+.section-collapsible[open] > summary h2::before { transform: rotate(90deg); }
+.section-collapsible[open] > summary { margin-bottom: 1rem; }
+.section-collapsible-meta { color: var(--sc-text-secondary); font-size: 0.8125rem; }
+.section-collapsible > summary:focus-visible { outline: 2px solid var(--sc-secondary); outline-offset: 4px; border-radius: var(--sc-radius-sm); }

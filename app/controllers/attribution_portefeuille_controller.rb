@@ -320,7 +320,7 @@ class AttributionPortefeuilleController < ApplicationController
     rows = @sam_q.present? ? all.select { |a| a.name.to_s.downcase.include?(@sam_q.downcase) } : all
     @sam_total = { count: rows.size, arr: rows.sum { |a| a.arr.to_f } }
 
-    @sam_pager = TablePager.new(rows, params: params.reverse_merge("sam_size" => 50), prefix: "sam",
+    @sam_pager = TablePager.new(rows, params: params.reverse_merge("sam_size" => 10), prefix: "sam",
       sort_procs: {
         nom: ->(a) { TablePager.key(a.name) },
         type: ->(a) { TablePager.key(a.kind_label) },

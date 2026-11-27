@@ -198,7 +198,7 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     bulk("assign", keys: [ key(@b1) ], target: "recruit:#{recruit.id}")
 
     patch update_recruit_projection_portefeuille_path(recruit_id: recruit.id), params: { name: "  Camille  " }
-    assert_redirected_to projection_portefeuille_path(anchor: "equipe")
+    assert_redirected_to projection_portefeuille_path(equipe_open: "1", anchor: "equipe")
     assert_equal "Recrue AM 1 s'appelle désormais Camille.", flash[:notice]
     assert_equal [ "Camille", "AM Senior" ], [ recruit.reload.name, recruit.role ]
     assert_equal "Camille", owner_of(@b1)
@@ -467,6 +467,17 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal [ 1, 2, 0 ], counts.call(:@real_tranches)
     assert_equal [ 1, 3, 0 ], counts.call(:@tranches)
     assert_match "Comptes accompagnés par tranche d&#39;ARR · projeté", @response.body
+  end
+
+  test "Équipe projetée is folded, except right after one of its own actions; account tables show 10 rows" do
+    get projection_portefeuille_path
+    assert_select "details#equipe:not([open])"
+    assert_equal 10, @controller.instance_variable_get(:@pc_pager).page_size
+    assert_equal 10, @controller.instance_variable_get(:@ps_pager).page_size
+
+    post recruits_projection_portefeuille_path, params: { name: "Recrue Pliée", role: "AM Senior" }
+    follow_redirect!
+    assert_select "details#equipe[open]"
   end
 
   test "an unknown action or recipient is refused" do

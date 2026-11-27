@@ -12,7 +12,7 @@ class ProjectionPortefeuilleController < ApplicationController
 
   # Query params kept across a bulk action, so the page comes back with the same filters / sort / page.
   KEPT_PARAMS = %w[suivi pc_q pc_arr_min pc_arr_max pc_concerned_open pc_movements_open pc_owners_open pc_bo_open pc_risques_open pc_others_open pc_modified pc_sm pc_sort pc_dir pc_page
-                   pc_size ps_q ps_risques_open ps_others_open ps_sm ps_sort ps_dir ps_page ps_size proj_sort proj_dir proj_open].freeze
+                   pc_size ps_q ps_risques_open ps_others_open ps_sm ps_sort ps_dir ps_page ps_size proj_sort proj_dir proj_open equipe_open].freeze
   KEPT_ARRAY_PARAMS = %i[pc_concerned pc_movements pc_owners pc_bo pc_risques pc_others ps_risques ps_others].freeze
 
   # The movements an account can show in "Comptes en projection" (see #movements for the whole list).
@@ -260,6 +260,7 @@ class ProjectionPortefeuilleController < ApplicationController
 
   def back_path(anchor)
     kept = params.permit(KEPT_PARAMS.map(&:to_sym), KEPT_ARRAY_PARAMS.to_h { |name| [ name, [] ] }).to_h.symbolize_keys
+    kept[:equipe_open] = "1" if anchor == "equipe" # the folded "Équipe projetée" comes back open after its own actions
     projection_portefeuille_path(**kept, anchor: anchor)
   end
 
@@ -349,7 +350,7 @@ class ProjectionPortefeuilleController < ApplicationController
     @pc_other_options = all.map { |e| other_labels(e)[:projected] }.uniq.sort
     rows = filtered_comptes(@projection)
     @pc_total = { count: rows.size, arr: rows.sum { |e| e.account.arr.to_f } }
-    @pc_pager = TablePager.new(rows, params: params.reverse_merge("pc_size" => 50), prefix: "pc",
+    @pc_pager = TablePager.new(rows, params: params.reverse_merge("pc_size" => 10), prefix: "pc",
       sort_procs: {
         nom: ->(e) { TablePager.key(e.account.name) },
         am: ->(e) { TablePager.key(@projection.label(e.key)) },
@@ -377,7 +378,7 @@ class ProjectionPortefeuilleController < ApplicationController
     @ps_other_options = @projection.sans_am_entries.map { |e| other_labels(e)[:projected] }.uniq.sort
     rows = filtered_sans_am(@projection)
     @ps_total = { count: rows.size, arr: rows.sum { |e| e.account.arr.to_f } }
-    @ps_pager = TablePager.new(rows, params: params.reverse_merge("ps_size" => 50), prefix: "ps",
+    @ps_pager = TablePager.new(rows, params: params.reverse_merge("ps_size" => 10), prefix: "ps",
       sort_procs: {
         nom: ->(e) { TablePager.key(e.account.name) },
         autre: ->(e) { TablePager.key(other_labels(e)[:projected]) },

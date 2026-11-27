@@ -29,6 +29,9 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
 
   def names = rows.map(&:first)
 
+  # Both filters unchecked: every card, rather than the default pre-filter.
+  ALL = { souscriptions: [ "" ], parametrages: [ "" ] }.freeze
+
   # Deal "3": one product signed and set up, one waiting and not set up; "4": all signed and set up; "2": a contract
   # not started nor set up; "1": none.
   def stub_subscriptions
@@ -59,19 +62,19 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
   test "every column sorts, a missing value last" do
     stub_subscriptions
     sign_in @admin
-    get coordination_parametrage_path(co_sort: "compte")
+    get coordination_parametrage_path(**ALL, co_sort: "compte")
     assert_equal [ "Rdv lointain", "Rdv proche", "Sans rdv ancien", "Sans rdv récent" ], names
-    get coordination_parametrage_path(co_sort: "am", co_dir: "desc")
+    get coordination_parametrage_path(**ALL, co_sort: "am", co_dir: "desc")
     assert_equal [ "Paul KAM", "Paul KAM", "Claire AM", "Claire AM" ], rows.map(&:second)
-    get coordination_parametrage_path(co_sort: "csm", co_dir: "desc")
+    get coordination_parametrage_path(**ALL, co_sort: "csm", co_dir: "desc")
     assert_equal "Rdv lointain", names.first
-    get coordination_parametrage_path(co_sort: "attribution")
+    get coordination_parametrage_path(**ALL, co_sort: "attribution")
     assert_equal [ "Rdv lointain", "Sans rdv ancien", "Sans rdv récent", "Rdv proche" ], names
-    get coordination_parametrage_path(co_sort: "rdv", co_dir: "desc")
+    get coordination_parametrage_path(**ALL, co_sort: "rdv", co_dir: "desc")
     assert_equal [ "Rdv lointain", "Rdv proche" ], names.first(2), "no appointment stays last"
-    get coordination_parametrage_path(co_sort: "etape", co_dir: "desc")
+    get coordination_parametrage_path(**ALL, co_sort: "etape", co_dir: "desc")
     assert_equal [ "Onboarding en cours" ] * 2, rows.first(2).map { |r| r[3] }
-    get coordination_parametrage_path(co_sort: "souscription")
+    get coordination_parametrage_path(**ALL, co_sort: "souscription")
     assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
     assert_select "#onboardings-attribues th.sortable a", count: 7
   end
@@ -79,7 +82,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
   test "each card lists its products with their subscription status" do
     stub_subscriptions
     sign_in @admin
-    get coordination_parametrage_path
+    get coordination_parametrage_path(**ALL)
     assert_select "[role=alert]", count: 0
     assert_select "tr", text: /Rdv lointain/ do
       assert_select ".subscription-products summary .badge.warn", text: BoSubscriptions::WAITING
@@ -96,17 +99,32 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "by default, subscriptions still to sign and set-ups under way" do
+    stub_subscriptions
+    sign_in @admin
+    get coordination_parametrage_path
+    assert_equal [ "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
+    assert_equal [ "Rdv proche", "Rdv lointain" ], css_select("#parametrage tbody tr td:first-child").map { |td| td.text.squish }
+    assert_select "#onboardings-attribues input[type=checkbox][name='souscriptions[]'][checked]", count: 2
+    assert_select "#parametrage input[type=checkbox][name='parametrages[]'][checked]", count: 2
+    assert_select "#onboardings-attribues input[type=hidden][name='souscriptions[]'][value='']", count: 1
+    assert_select "details.checklist-filter[open]", { count: 0 }, "a default filter stays closed on a first visit"
+
+    get coordination_parametrage_path(**ALL)
+    assert_equal 4, rows.size, "unchecking every box shows every card"
+  end
+
   test "each table filters on its own status" do
     stub_subscriptions
     sign_in @admin
     get coordination_parametrage_path(souscriptions: [ BoSubscriptions::SIGNED, BoSubscriptions::WAITING ])
     assert_equal [ "Rdv proche", "Rdv lointain" ], names
-    assert_equal 4, css_select("#parametrage tbody tr").size, "the other table keeps every card"
+    assert_equal 2, css_select("#parametrage tbody tr").size, "the other table keeps its default"
     assert_select "#onboardings-attribues input[type=checkbox][name='souscriptions[]'][checked]", count: 2
 
     get coordination_parametrage_path(parametrages: [ BoSubscriptions::NOT_SET_UP ])
     assert_equal [ "Sans rdv ancien", "Sans rdv récent" ], css_select("#parametrage tbody tr td:first-child").map { |td| td.text.squish }
-    assert_equal 4, rows.size
+    assert_equal 3, rows.size
 
     get coordination_parametrage_path(souscriptions: [ "Nope" ])
     assert_equal 4, rows.size, "an unknown status filters nothing"
@@ -115,7 +133,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
   test "the set-up table reads each product's Ops status" do
     stub_subscriptions
     sign_in @admin
-    get coordination_parametrage_path(pa_sort: "parametrage")
+    get coordination_parametrage_path(**ALL, pa_sort: "parametrage")
     assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ],
                  css_select("#parametrage tbody tr td:first-child").map { |td| td.text.squish }
     assert_select "#parametrage tr", text: /Rdv lointain/ do

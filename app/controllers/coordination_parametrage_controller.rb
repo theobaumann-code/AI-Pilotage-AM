@@ -14,9 +14,10 @@ class CoordinationParametrageController < ApplicationController
   }.freeze
   # Each table: its query prefix, its filter param, the statuses it filters on, and how a card reads its status / rank.
   TABLES = {
-    souscription: { prefix: "co", filter: "souscriptions", statuses: BoSubscriptions::STATUSES, status: :status, rank: :rank },
+    souscription: { prefix: "co", filter: "souscriptions", statuses: BoSubscriptions::STATUSES, status: :status, rank: :rank,
+                    default: [ BoSubscriptions::WAITING, BoSubscriptions::NOT_STARTED ] },
     parametrage: { prefix: "pa", filter: "parametrages", statuses: BoSubscriptions::SETTING_STATUSES, status: :setting_status,
-                   rank: :setting_rank }
+                   rank: :setting_rank, default: [ BoSubscriptions::PARTLY_SET_UP, BoSubscriptions::SET_UP ] }
   }.freeze
 
   def show
@@ -24,7 +25,11 @@ class CoordinationParametrageController < ApplicationController
     scope = scope.where(user: current_user) unless current_user.privileged? || current_user.read_only?
     assignments = scope.to_a
     load_subscriptions(assignments)
-    @filters = TABLES.to_h { |key, t| [ key, Array(params[t[:filter]]).map(&:to_s) & t[:statuses] ] }
+    # Pre-filtered on what's still to do (TABLES' default). The form always sends its filter (see _table), so
+    # unchecking every box shows every card rather than falling back to the default.
+    @filters = TABLES.to_h do |key, t|
+      [ key, params.key?(t[:filter]) ? Array(params[t[:filter]]).map(&:to_s) & t[:statuses] : t[:default] ]
+    end
     @pagers = TABLES.to_h do |key, t|
       rows = @subscriptions && @filters[key].any? ? assignments.select { |a| @filters[key].include?(card(a)&.public_send(t[:status])) } : assignments
       [ key, TablePager.new(rows, params: params.reverse_merge("#{t[:prefix]}_size" => 100), prefix: t[:prefix],

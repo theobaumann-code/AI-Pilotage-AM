@@ -15,8 +15,19 @@ class GestionDroitsController < ApplicationController
     end
 
     @am_q = params[:am_q].to_s.strip
+    # The user-type filters: a role (NO_ROLE_FILTER for the users without one) and an access.
+    @am_role = params[:am_role].to_s
+    @am_access = User::ACCESS_LEVELS.include?(params[:am_access]) ? params[:am_access] : ""
     am_rows_filtered = @am_rows
     am_rows_filtered = am_rows_filtered.select { |r| r[:am].name.downcase.include?(@am_q.downcase) } if @am_q.present?
+    if @am_role == NO_ROLE_FILTER
+      am_rows_filtered = am_rows_filtered.select { |r| r[:am].poste.blank? }
+    elsif User::POSTES.include?(@am_role)
+      am_rows_filtered = am_rows_filtered.select { |r| r[:am].poste == @am_role }
+    end
+    am_rows_filtered = am_rows_filtered.select { |r| r[:am].access == @am_access } if @am_access.present?
+
+    @account_limits = AccountLimit::SIDES.index_with { |side| AccountLimit.table(side) }
     @am_pager = TablePager.new(am_rows_filtered, params: params, prefix: "am",
       sort_procs: {
         nom: ->(r) { TablePager.key(r[:am].name) },
@@ -32,4 +43,15 @@ class GestionDroitsController < ApplicationController
         statut: ->(r) { TablePager.key(r[:summary].target_met? ? 1 : 0) }
       }, default_sort: :nom)
   end
+
+  # The ceilings of accounts per person, by role, on the AM and CSM sides (AccountLimit).
+  def account_limits
+    overrides = AccountLimit.overrides_from(params.fetch(:limits, {}).permit(AccountLimit::SIDES.index_with { User::ROLE_KEYS.values.map(&:to_s) }))
+    AppSetting.instance.update!(account_limits: overrides)
+    redirect_to gestion_droits_path(anchor: "plafonds"), notice: "Plafonds de comptes enregistrés."
+  rescue ArgumentError => e
+    redirect_to gestion_droits_path(anchor: "plafonds"), alert: e.message
+  end
+
+  NO_ROLE_FILTER = "none".freeze
 end

@@ -26,7 +26,9 @@ Rails.application.routes.draw do
     get :export_risque
     get :export_churn
   end
-  resource :gestion_droits, only: [ :show ], controller: "gestion_droits"
+  resource :gestion_droits, only: [ :show ], controller: "gestion_droits" do
+    patch :account_limits
+  end
   resource :attribution_portefeuille, only: [ :show ], controller: "attribution_portefeuille" do
     get :export
     post :sync_bi

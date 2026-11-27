@@ -250,6 +250,33 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_no_match "Compte Proj 2", csv
   end
 
+  test "the Répartition projetée exports to Excel, with each holder's accounts" do
+    require "zip"
+    bulk("assign", keys: [ key(@a1) ], target: "user:#{@bob.id}")
+    get export_repartition_projection_portefeuille_path
+    assert_response :success
+    assert_equal XlsxWriter::MIME, @response.media_type
+    assert_match(/repartition-projetee-am-.*\.xlsx/, @response.headers["Content-Disposition"])
+    parts = {}
+    Zip::InputStream.open(StringIO.new(@response.body)) do |zip|
+      while (entry = zip.get_next_entry)
+        parts[entry.name] = zip.read.force_encoding("UTF-8")
+      end
+    end
+    assert_includes parts.keys, "xl/workbook.xml"
+    assert_match "Répartition AM", parts["xl/workbook.xml"]
+    repartition, comptes = parts["xl/worksheets/sheet1.xml"], parts["xl/worksheets/sheet2.xml"]
+    assert_match "Potentiel d'upsell (€)", repartition
+    assert_match "<t xml:space=\"preserve\">Bob</t>", repartition
+    assert_match "<v>16000.0</v>", repartition, "Bob's projected ARR: his 6 000 € plus Alice's 10 000 €"
+    assert_match "Compte Proj 1", comptes
+    assert_match "Vient de Alice", comptes
+
+    get export_repartition_projection_portefeuille_path(suivi: "csm")
+    assert_response :success
+    assert_match(/repartition-projetee-csm-/, @response.headers["Content-Disposition"])
+  end
+
   test "reset starts over from the BO, and no other page ever sees the projection" do
     bulk("drop", keys: [ key(@a1) ])
     post toggle_departure_projection_portefeuille_path(user_id: @bob.id)

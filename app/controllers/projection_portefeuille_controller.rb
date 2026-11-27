@@ -149,6 +149,46 @@ class ProjectionPortefeuilleController < ApplicationController
     send_data "\xEF\xBB\xBF" + csv, filename: filename, type: "text/csv; charset=utf-8"
   end
 
+  # "Répartition projetée" as an Excel file, sorted as on the page: one sheet with each holder's totals, one with each
+  # holder's projected accounts (the "Voir les comptes" lists).
+  def export_repartition
+    @projection = PortfolioProjection.new(suivi: @suivi)
+    load_rows
+    rows = @pager.sorted
+    sides = @suivi.csm? ? [ other_who, who ] : [ who, other_who ]
+    xlsx = XlsxWriter.new
+    xlsx.sheet("Répartition #{who}", widths: [ 32, 12, 12, 12, 16, 10, 18, 16, 16, 12, 16, 20 ]) do |s|
+      s.header([ "Nom", "Rôle", "Statut", "Comptes BO", "Comptes projetés", "Plafond", "Restant à attribuer", "ARR BO (€)",
+                 "ARR projeté (€)", "% de l'ARR", "Panier moyen (€)", "Potentiel d'upsell (€)" ])
+      formats = [ nil, nil, nil, :int, :int, :int, :int, :eur, :eur, :pct, :eur, :eur ]
+      rows.each do |r|
+        h = r[:holder]
+        status = [ ("Sortant" if h.departing), ("Recrue" if h.recruit?), ("Équipe" if h.team?) ].compact.join(", ")
+        s.row([ h.name, h.role, status.presence, r[:real_comptes], r[:comptes], r[:limit], r[:remaining], r[:real_arr].to_f.round(2),
+                r[:arr].to_f.round(2), r[:part].to_f / 100, r[:basket]&.to_f&.round(2), r[:upsell].to_f.round(2) ], styles: formats)
+      end
+      s.row([ "Total", nil, nil, @totals[:real_comptes], @totals[:comptes], @totals[:capacity], @totals[:remaining],
+              @totals[:real_arr].to_f.round(2), @totals[:arr].to_f.round(2), rows.any? ? 1.0 : 0.0, @totals[:basket]&.to_f&.round(2),
+              @totals[:upsell].to_f.round(2) ], bold: true, styles: formats)
+    end
+    xlsx.sheet("Comptes par #{who}", widths: [ 28, 40, 14, 14, 14, 28, 24, 24 ]) do |s|
+      s.header([ "#{who} projeté", "Compte", "Type", "SIREN", "ARR (€)", "Dans le BO", *sides.map { |side| "#{side} projeté" } ])
+      rows.each do |r|
+        r[:entries].each do |e|
+          bo = if !e.moved? then "Inchangé"
+          elsif e.bo_key == PortfolioProjection::NONE then "Nouveau"
+          else "Vient de #{@projection.label(e.bo_key)}"
+          end
+          labels = { who => @projection.label(e.key), other_who => other_labels(e)[:projected] }
+          s.row([ r[:holder].name, e.account.name, e.account.kind_label, e.account.siren.presence, e.account.arr.to_f.round(2), bo,
+                  *sides.map { |side| labels[side] } ], styles: [ nil, nil, nil, :text, :eur ])
+        end
+      end
+    end
+    filename = "repartition-projetee-#{@suivi.csm? ? "csm" : "am"}-#{Date.current.iso8601}.xlsx"
+    send_data xlsx.to_s, filename: filename, type: XlsxWriter::MIME
+  end
+
   helper_method :movement_label, :status_label, :who, :other_who, :other_labels, :other_targets
 
   # Who can be given an account on the other side, from "Répartition projetée".

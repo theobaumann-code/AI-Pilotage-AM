@@ -1,0 +1,37 @@
+<%# locals: eur, tranches, title, sub
+    Share of the accounts followed per ARR bracket (see AttributionPortefeuilleController.tranches_arr): one 100%
+    stacked bar plus a legend with each bracket's count, share and ARR. Used on the attribution page (BI / raw view,
+    AM / CSM suivi) and twice on the projection (BO, projected). %>
+<% colors = [ "var(--sc-chart-teal)", "var(--sc-chart-blue)", "var(--sc-chart-violet)" ] %>
+<% pct = ->(v) { "#{number_with_precision(v, precision: 1, strip_insignificant_zeros: true)} %" } %>
+<% total = tranches.sum { |t| t[:comptes] } %>
+<div class="section-card tranches-arr">
+  <h2><%= title %></h2>
+  <p class="section-sub"><%= sub %></p>
+  <% if total.zero? %>
+    <p class="empty-state">Aucun compte attribué.</p>
+  <% else %>
+    <div class="tranches-bar" role="img"
+         aria-label="<%= tranches.map { |t| "#{t[:label]} : #{t[:comptes]} comptes (#{pct.call(t[:part])})" }.join(", ") %>">
+      <% tranches.each_with_index do |t, i| %>
+        <% next if t[:comptes].zero? %>
+        <div class="tranches-segment" style="width:<%= t[:part].round(2) %>%;background:<%= colors[i] %>;"
+             title="<%= t[:label] %> : <%= t[:comptes] %> comptes (<%= pct.call(t[:part]) %>)">
+          <% if t[:part] >= 8 %><span><%= pct.call(t[:part].round) %></span><% end %>
+        </div>
+      <% end %>
+    </div>
+    <div class="tranches-legend">
+      <% tranches.each_with_index do |t, i| %>
+        <div class="tranches-item">
+          <i style="background:<%= colors[i] %>"></i>
+          <div>
+            <div class="tranches-label"><%= t[:label] %></div>
+            <div class="tranches-value"><strong><%= t[:comptes] %></strong> compte<%= "s" if t[:comptes] > 1 %> · <%= pct.call(t[:part]) %></div>
+            <div class="tranches-arr-sum"><%= eur.call(t[:arr]) %> d'ARR</div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

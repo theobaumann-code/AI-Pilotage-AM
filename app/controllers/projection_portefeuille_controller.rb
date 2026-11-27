@@ -277,6 +277,8 @@ class ProjectionPortefeuilleController < ApplicationController
     # Teams have no ceiling: their accounts don't use up the AMs' capacity.
     @totals[:remaining] = @totals[:capacity] - @rows.reject { |r| r[:limit].nil? }.sum { |r| r[:comptes] }
     @totals[:real_remaining] = @rows.sum { |r| r[:real_remaining].to_i }
+    @real_tranches = AttributionPortefeuilleController.tranches_arr(@rows.flat_map { |r| r[:real_arrs] })
+    @tranches = AttributionPortefeuilleController.tranches_arr(@rows.flat_map { |r| r[:entries].map { |e| e.account.arr.to_f } })
     @reserve = @projection.place_total(PortfolioProjection::RESERVE)
     @dropped = @projection.place_total(PortfolioProjection::DROP)
     @terminated = @projection.place_total(PortfolioProjection::TERMINATED)

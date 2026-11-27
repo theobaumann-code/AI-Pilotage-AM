@@ -192,6 +192,24 @@ class AttributionPortefeuilleBiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the accounts followed are split by ARR bracket, on the AM and the CSM suivi alike" do
+    account(am_email: "am-bi@sidecare.com", csm_email: "csm-bi@sidecare.com", arr: 4_999)
+    account(am_email: "am-bi@sidecare.com", arr: 5_000)
+    account(am_email: "am-bi@sidecare.com", arr: 20_000)
+    account(am_email: "am-bi@sidecare.com", csm_email: "csm-bi@sidecare.com", arr: 20_001)
+    account(arr: 50_000) # no AM: not followed
+
+    sign_in @admin
+    get attribution_portefeuille_path
+    assert_response :success
+    assert_equal [ [ 1, 25.0 ], [ 2, 50.0 ], [ 1, 25.0 ] ],
+      @controller.instance_variable_get(:@tranches).map { |t| t.values_at(:comptes, :part) }
+    assert_match "Comptes accompagnés par tranche d&#39;ARR", @response.body
+
+    get attribution_portefeuille_path(suivi: "csm")
+    assert_equal [ 1, 0, 1 ], @controller.instance_variable_get(:@tranches).map { |t| t[:comptes] }
+  end
+
   test "AMs can't export" do
     sign_in @am
     get export_attribution_portefeuille_path(table: "entreprises")

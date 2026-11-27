@@ -20,6 +20,22 @@ class AttributionPortefeuilleController < ApplicationController
   # The page's tables that can be exported ("sans_am" exists only in the BI view).
   EXPORTS = %w[repartition roles entreprises sans_am].freeze
 
+  # The ARR brackets of the accounts followed (chart under the summary cards): [label, test on the account's ARR].
+  TRANCHES_ARR = [
+    [ "ARR < 5 000 €", ->(arr) { arr < 5_000 } ],
+    [ "5 000 € – 20 000 €", ->(arr) { arr >= 5_000 && arr <= 20_000 } ],
+    [ "ARR > 20 000 €", ->(arr) { arr > 20_000 } ]
+  ].freeze
+
+  # Each bracket with its number of accounts, their ARR and their share of the accounts, from every account's ARR.
+  def self.tranches_arr(arrs)
+    TRANCHES_ARR.map do |label, test|
+      in_bracket = arrs.select(&test)
+      { label: label, comptes: in_bracket.size, arr: in_bracket.sum,
+        part: arrs.any? ? in_bracket.size * 100.0 / arrs.size : 0.0 }
+    end
+  end
+
   def show
     read_vue
 
@@ -170,7 +186,8 @@ class AttributionPortefeuilleController < ApplicationController
     fully_churned, active = companies.partition { |c| c.produit_deals.any? && c.produit_deals.all?(&:churned?) }
     arr = active.sum { |c| c.produit_deals.reject(&:churned?).sum { |d| d.arr.to_f } }
     row(user: user, name: user.name, role: user.role_label, limit: @suivi.account_limit(user.role),
-      comptes: active.size, churned: fully_churned.size, arr: arr)
+      comptes: active.size, churned: fully_churned.size, arr: arr,
+      arrs: active.map { |c| c.produit_deals.reject(&:churned?).sum { |d| d.arr.to_f } })
   end
 
   # The BO names each account's AM (or CSM) by their e-mail, matched to the app's users. A holder the BO knows but the
@@ -190,11 +207,13 @@ class AttributionPortefeuilleController < ApplicationController
 
   # Accounts without any active contract never get here (BiAccount.active); ARR is the BI's (see BiAccount).
   def bi_row(accounts, **attrs)
-    row(**attrs, comptes: accounts.size, churned: 0, arr: accounts.sum { |a| a.arr.to_f })
+    arrs = accounts.map { |a| a.arr.to_f }
+    row(**attrs, comptes: accounts.size, churned: 0, arr: arrs.sum, arrs: arrs)
   end
 
-  def row(user:, name:, role:, limit:, comptes:, churned:, arr:)
-    { user: user, name: name, role: role, comptes: comptes, churned: churned, arr: arr,
+  # arrs: each account's ARR, for the ARR brackets chart.
+  def row(user:, name:, role:, limit:, comptes:, churned:, arr:, arrs:)
+    { user: user, name: name, role: role, comptes: comptes, churned: churned, arr: arr, arrs: arrs,
       basket: comptes > 0 ? arr / comptes : 0.0, limit: limit, remaining: limit - comptes, over: comptes > limit }
   end
 
@@ -209,6 +228,7 @@ class AttributionPortefeuilleController < ApplicationController
     }
     @totals[:remaining] = @totals[:capacity] - @totals[:comptes]
     @totals[:basket] = @totals[:comptes] > 0 ? total_arr / @totals[:comptes] : 0.0
+    @tranches = self.class.tranches_arr(@rows.flat_map { |r| r[:arrs] })
     @by_role = ROLES_ORDER.filter_map do |label|
       group = @rows.select { |r| r[:role] == label }
       next if group.empty?

@@ -41,6 +41,15 @@
     </span>
   </div>
 
+  <div class="tranches-pair">
+    <%= render "attribution_portefeuille/tranches_arr", eur: eur, tranches: @real_tranches,
+          title: "Comptes accompagnés par tranche d'ARR · actuel (BO)",
+          sub: "Les #{@totals[:real_comptes]} comptes #{who} tels que le BO les attribue." %>
+    <%= render "attribution_portefeuille/tranches_arr", eur: eur, tranches: @tranches,
+          title: "Comptes accompagnés par tranche d'ARR · projeté",
+          sub: "Les #{@totals[:comptes]} comptes #{who} après vos hypothèses (hors réattribution, plus accompagnés et résiliés)." %>
+  </div>
+
   <%= render "equipe" %>
   <%= render "repartition", eur: eur, delta: delta %>
   <%= render "comptes", eur: eur %>

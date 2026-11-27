@@ -460,6 +460,15 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal "Alice", @controller.instance_variable_get(:@pager).records.first[:holder].name
   end
 
+  test "accounts per ARR bracket, as the BO has them and as projected" do
+    bulk("assign", keys: [ key(@free) ], target: "user:#{@bob.id}")
+    get projection_portefeuille_path
+    counts = ->(ivar) { @controller.instance_variable_get(ivar).map { |t| t[:comptes] } }
+    assert_equal [ 1, 2, 0 ], counts.call(:@real_tranches)
+    assert_equal [ 1, 3, 0 ], counts.call(:@tranches)
+    assert_match "Comptes accompagnés par tranche d&#39;ARR · projeté", @response.body
+  end
+
   test "an unknown action or recipient is refused" do
     bulk("assign", keys: [ key(@a1) ], target: "user:0")
     assert_equal "Destinataire introuvable.", flash[:alert]

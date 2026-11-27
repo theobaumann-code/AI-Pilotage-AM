@@ -13,6 +13,10 @@
   <% end %>
 </div>
 
+<%= render "attribution_portefeuille/tranches_arr", eur: eur, tranches: @tranches,
+      title: "Comptes accompagnés par tranche d'ARR",
+      sub: "Répartition des #{@totals[:comptes]} comptes #{bi ? "suivis par un #{@suivi.label}" : "attribués"} selon leur ARR." %>
+
 <% if bi %>
   <%# BI view: the "Dans le rouge" card and the red rows already say who is over their ceiling. %>
 <% elsif @over.any? %>

@@ -2129,6 +2129,26 @@ table.client-evo-table { min-width: 900px; }
 .risque-legend i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 999px; }
 .risque-legend i.limit { width: 2px; height: 0.875rem; border-radius: 0; background: var(--sc-secondary); }
 
+/* Attribution portefeuille: accounts per ARR bracket, one 100% stacked bar + legend. */
+.tranches-bar {
+  display: flex;
+  height: 2rem;
+  border-radius: var(--sc-radius-sm);
+  overflow: hidden;
+  background: var(--sc-border);
+  gap: 2px;
+  margin: 0.75rem 0 1rem;
+}
+.tranches-segment { display: flex; align-items: center; justify-content: center; min-width: 2px; }
+.tranches-segment span { color: #fff; font-size: 0.8125rem; font-weight: 600; }
+.tranches-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem 1.5rem; }
+.tranches-item { display: flex; gap: 0.5rem; align-items: flex-start; }
+.tranches-item i { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 999px; margin-top: 0.25rem; }
+.tranches-label { color: var(--sc-text-secondary); font-size: 0.75rem; font-weight: 500; }
+.tranches-value { color: var(--sc-text-strong); }
+.tranches-arr-sum { color: var(--sc-text-subtle); font-size: 0.75rem; }
+.tranches-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 0 1.5rem; }
+
 .risque-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.125rem 2.5rem; }
 .risque-block { display: flex; flex-direction: column; gap: 0.75rem; }
 

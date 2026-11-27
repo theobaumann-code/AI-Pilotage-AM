@@ -1,10 +1,15 @@
 <% people = @projection.holders.select(&:user) %>
 <% recruits = @projection.holders.select(&:recruit?) %>
 <% teams = @projection.holders.select(&:team?) %>
-<div class="section-card" id="equipe">
-  <div class="table-toolbar">
+<%# Folded by default: it is set up once, then mostly in the way. An action from inside it comes back open (equipe_open). %>
+<details class="section-card section-collapsible" id="equipe" <%= "open" if params[:equipe_open] == "1" %>>
+  <summary class="table-toolbar">
     <h2>Équipe projetée</h2>
-  </div>
+    <span class="section-collapsible-meta">
+      <%= people.size %> <%= who %><%= "s" if people.size > 1 %><%= " · #{people.count(&:departing)} sortant#{"s" if people.count(&:departing) > 1}" if people.any?(&:departing) %>
+      · <%= recruits.size %> recrue<%= "s" if recruits.size > 1 %> · <%= teams.size %> équipe<%= "s" if teams.size > 1 %>
+    </span>
+  </summary>
   <p class="section-sub">
     Un <%= who %> « sortant » ne compte plus de capacité et ses comptes du BO passent dans « À réattribuer ».
     Une recrue est fictive : elle peut reprendre des comptes qui ont déjà un <%= who %> dans le BO, jamais des comptes sans <%= who %>.
@@ -72,4 +77,4 @@
       <% end %>
     </div>
   </div>
-</div>
+</details>

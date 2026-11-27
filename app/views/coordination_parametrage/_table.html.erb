@@ -1,0 +1,89 @@
+<%# locals: table - :souscription or :parametrage (CoordinationParametrageController::TABLES); id, title, column - the
+    section's id, title and status column; intro - what the statuses mean. %>
+<% t = CoordinationParametrageController::TABLES.fetch(table) %>
+<% pager = @pagers.fetch(table) %>
+<% selected = @filters.fetch(table) %>
+<% day = ->(d) { d && l(d, format: "%d/%m/%Y") } %>
+<% status_class = { BoSubscriptions::SIGNED => "ok", BoSubscriptions::WAITING => "warn", BoSubscriptions::NOT_STARTED => "reader",
+                    BoSubscriptions::SET_UP => "ok", BoSubscriptions::PARTLY_SET_UP => "warn", BoSubscriptions::NOT_SET_UP => "reader" } %>
+<%# A product reads its subscription status, or its set-up. %>
+<% product_status = table == :souscription ? :status : :setting %>
+<% product_statuses = table == :souscription ? BoSubscriptions::STATUSES : [ BoSubscriptions::SET_UP, BoSubscriptions::NOT_SET_UP ] %>
+<% counts = ->(card) { product_statuses.filter_map { |s| n = card.products.count { |p| p.public_send(product_status) == s }; "#{n} #{s.downcase}" if n.positive? }.join(" · ") } %>
+
+<div class="section-card" id="<%= id %>">
+  <div class="table-toolbar">
+    <h2><%= title %> <span class="badge"><%= pager.total_count %></span></h2>
+    <% if @subscriptions %>
+      <div class="table-toolbar-controls">
+        <%= form_with url: coordination_parametrage_path, method: :get, data: { turbo_action: "replace" } do %>
+          <%= preserved_query_fields(t[:filter], "#{t[:filter]}_open", "#{t[:prefix]}_page") %>
+          <%= render "shared/checklist_filter", param_name: t[:filter], options: t[:statuses], selected: selected, legend: column %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <p class="section-sub"><%= intro %></p>
+  <% if pager.total_count.zero? %>
+    <p class="empty-state"><%= selected.any? ? "Aucun onboarding avec ce statut." : "Aucun onboarding attribué." %></p>
+  <% else %>
+    <div class="table-scroll">
+      <table class="deals-table coordination-table">
+        <thead><tr>
+          <%= sortable_th(pager, :compte, "Compte") %>
+          <%= sortable_th(pager, :am, "AM") %>
+          <%= sortable_th(pager, :csm, "CSM") %>
+          <%= sortable_th(pager, :etape, "Étape") %>
+          <%= sortable_th(pager, :attribution, "Date d'attribution") %>
+          <%= sortable_th(pager, :rdv, "Date rdv") %>
+          <%= sortable_th(pager, table, column) %>
+        </tr></thead>
+        <tbody>
+          <% pager.records.each do |a| %>
+            <tr>
+              <td>
+                <strong><%= a.deal_name || "Deal #{a.hubspot_deal_id}" %></strong>
+                <% if a.inbound? %><span class="badge">Inbound</span><% end %>
+              </td>
+              <td><%= a.user.name %></td>
+              <td><%= a.csm&.name || "—" %></td>
+              <td><%= a.onboarding_step %></td>
+              <td><%= day.call(a.created_at.in_time_zone("Europe/Paris").to_date) %></td>
+              <td><%= day.call(a.date_rdv) || "Non programmée" %></td>
+              <td class="coordination-subscription">
+                <% card = @subscriptions && a.hubspot_deal_id && @subscriptions[a.hubspot_deal_id] %>
+                <% status = card&.public_send(t[:status]) %>
+                <% if card.nil? %>
+                  <span class="muted-count"><%= a.inbound? ? "Carte Inbound : pas de deal HubSpot" : "—" %></span>
+                <% elsif card.products.empty? %>
+                  <span class="badge <%= status_class[status] %>"><%= status %></span>
+                  <small class="muted-count">Aucun contrat interne</small>
+                <% else %>
+                  <details class="subscription-products">
+                    <summary aria-label="Produits de <%= a.deal_name %>">
+                      <span class="badge <%= status_class[status] %>"><%= status %></span>
+                      <span class="subscription-products-toggle">
+                        <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+                        <span class="subscription-products-open-label">Voir les <%= pluralize(card.products.size, "produit") %></span>
+                        <span class="subscription-products-close-label">Masquer</span>
+                        <i class="fa-solid fa-chevron-down subscription-products-caret" aria-hidden="true"></i>
+                      </span>
+                      <small class="muted-count">(<%= counts.call(card) %>)</small>
+                    </summary>
+                    <ul>
+                      <% card.products.each do |p| %>
+                        <% s = p.public_send(product_status) %>
+                        <li><span><%= p.label %></span> <span class="badge <%= status_class[s] %>"><%= s %></span></li>
+                      <% end %>
+                    </ul>
+                  </details>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% if pager.total_pages > 1 %><%= pagination_controls(pager) %><% end %>
+  <% end %>
+</div>

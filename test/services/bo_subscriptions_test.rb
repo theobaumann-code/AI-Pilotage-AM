@@ -12,9 +12,9 @@ class BoSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
-  def contract(deal, type, name, college, status)
+  def contract(deal, type, name, college, status, ops = 0)
     { "deal_id" => deal, "type" => "Company#{type}InternalContract", "product_name" => name, "college" => college,
-      "subscription_status" => status }
+      "subscription_status" => status, "operation_status" => ops }
   end
 
   test "a product takes the best status of its contracts; a card is signed once all its products are" do
@@ -35,6 +35,21 @@ class BoSubscriptionsTest < ActiveSupport::TestCase
     assert_equal [], cards["18"].products, "no BO record: no product"
     assert_equal "Souscription non démarrée", cards["18"].status
     assert_match "STRUCT('12' AS deal_id, 501 AS user_pro_id)", client.sqls.first
+  end
+
+  test "a product is set up once one of its contracts is past « Contrat à revoir »" do
+    rows = [ contract("12", "HealthMutual", "MH", "Cadres", 5, 0), contract("12", "HealthMutual", "MH", "Cadres", 5, 3),
+             contract("12", "ProvidentInsurance", "Allianz", "Cadres", 5, 0),
+             contract("16", "ProvidentInsurance", "Generali", "Cadres", 5, 2),
+             contract("17", "HealthMutual", "AXA", "Cadres", 3, nil) ]
+    cards = BoSubscriptions.new(client: FakeClient.new(rows, []), links: FakeLinks.new({ "12" => [ 1 ], "16" => [ 2 ], "17" => [ 3 ] }),
+                                cache: ActiveSupport::Cache::NullStore.new).read(%w[12 16 17 18])
+    assert_equal [ [ "Prévoyance · Allianz · Cadres", "Non paramétré" ], [ "Santé · MH · Cadres", "Paramétré" ] ],
+                 cards["12"].products.map { |p| [ p.label, p.setting ] }
+    assert_equal "Partiellement paramétré", cards["12"].setting_status
+    assert_equal "Paramétré", cards["16"].setting_status
+    assert_equal "Non paramétré", cards["17"].setting_status, "no Ops status yet: still to review"
+    assert_equal "Non paramétré", cards["18"].setting_status, "no contract"
   end
 
   test "no BO record at all: no query" do

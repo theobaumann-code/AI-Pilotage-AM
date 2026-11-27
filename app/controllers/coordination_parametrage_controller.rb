@@ -1,7 +1,8 @@
 # "Coordination du paramétrage": every onboarding already handed to an AM ("Onboarding en cours"), with its AM, its
-# CSM, its step, the date it was handed (the card's creation), its appointment ("Date rdv") and where the subscription
-# of each of its products stands in the BO (BoSubscriptions). By default, soonest appointment first, then the cards
-# without one, oldest handed first; every column sorts. An AM sees their own; admins and lecteurs every one.
+# CSM, its step, the date it was handed (the card's creation) and its appointment ("Date rdv"), in two tables read
+# from the BO (BoSubscriptions): where the subscription of each product stands, then its set-up (Ops status). By
+# default, soonest appointment first, then the cards without one, oldest handed first; every column sorts, and each
+# table filters on its status. An AM sees their own; admins and lecteurs every one.
 class CoordinationParametrageController < ApplicationController
   SORTS = {
     compte: ->(a, _) { a.deal_name.to_s.downcase },
@@ -9,8 +10,13 @@ class CoordinationParametrageController < ApplicationController
     csm: ->(a, _) { a.csm&.name&.downcase },
     etape: ->(a, _) { HubspotDealAssignment::ONBOARDING_STEPS.index(a.onboarding_step) },
     attribution: ->(a, _) { a.created_at.to_f },
-    rdv: ->(a, _) { a.date_rdv&.jd },
-    souscription: ->(a, subs) { subs && a.hubspot_deal_id && subs[a.hubspot_deal_id]&.rank }
+    rdv: ->(a, _) { a.date_rdv&.jd }
+  }.freeze
+  # Each table: its query prefix, its filter param, the statuses it filters on, and how a card reads its status / rank.
+  TABLES = {
+    souscription: { prefix: "co", filter: "souscriptions", statuses: BoSubscriptions::STATUSES, status: :status, rank: :rank },
+    parametrage: { prefix: "pa", filter: "parametrages", statuses: BoSubscriptions::SETTING_STATUSES, status: :setting_status,
+                   rank: :setting_rank }
   }.freeze
 
   def show
@@ -18,20 +24,31 @@ class CoordinationParametrageController < ApplicationController
     scope = scope.where(user: current_user) unless current_user.privileged? || current_user.read_only?
     assignments = scope.to_a
     load_subscriptions(assignments)
-    @pager = TablePager.new(assignments, params: params.reverse_merge("co_size" => 100), prefix: "co",
-                            sort_procs: sort_procs, default_sort: :defaut)
+    @filters = TABLES.to_h { |key, t| [ key, Array(params[t[:filter]]).map(&:to_s) & t[:statuses] ] }
+    @pagers = TABLES.to_h do |key, t|
+      rows = @subscriptions && @filters[key].any? ? assignments.select { |a| @filters[key].include?(card(a)&.public_send(t[:status])) } : assignments
+      [ key, TablePager.new(rows, params: params.reverse_merge("#{t[:prefix]}_size" => 100), prefix: t[:prefix],
+                            sort_procs: sort_procs(key), default_sort: :defaut) ]
+    end
   end
 
   private
 
-  # A missing value (no CSM, no appointment, no subscription read) stays last whichever the direction. Ties keep the
+  # A card's BoSubscriptions::Card: nil when the BI couldn't be read, or for an Inbound card (no HubSpot deal).
+  def card(assignment)
+    @subscriptions && assignment.hubspot_deal_id && @subscriptions[assignment.hubspot_deal_id]
+  end
+
+  # A missing value (no CSM, no appointment, no status read) stays last whichever the direction. Ties keep the
   # oldest handed first, so the order never depends on the machine.
-  def sort_procs
-    desc = params[:co_dir] == "desc"
-    procs = SORTS.transform_values do |value|
+  def sort_procs(table)
+    desc = params["#{TABLES[table][:prefix]}_dir"] == "desc"
+    rank = TABLES[table][:rank]
+    sorts = SORTS.merge(table => ->(a, _) { card(a)&.public_send(rank) })
+    procs = sorts.transform_values do |value|
       lambda do |a|
         tie = desc ? -a.created_at.to_f : a.created_at.to_f
-        (v = value.call(a, @subscriptions)).nil? ? [ desc ? 0 : 1, 0, tie ] : [ desc ? 1 : 0, v, tie ]
+        (v = value.call(a, nil)).nil? ? [ desc ? 0 : 1, 0, tie ] : [ desc ? 1 : 0, v, tie ]
       end
     end
     procs.merge(defaut: ->(a) { a.date_rdv ? [ 0, a.date_rdv.jd, a.created_at.to_f ] : [ 1, 0, a.created_at.to_f ] })
@@ -42,6 +59,6 @@ class CoordinationParametrageController < ApplicationController
     @subscriptions = BoSubscriptions.new.read(assignments.filter_map(&:hubspot_deal_id))
   rescue BigQueryClient::QueryError => error
     @subscriptions = nil
-    @subscriptions_error = "Statuts de souscription indisponibles : #{error.message}"
+    @subscriptions_error = "Statuts de souscription et de paramétrage indisponibles : #{error.message}"
   end
 end

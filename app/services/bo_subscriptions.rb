@@ -7,7 +7,10 @@ require "digest"
 #   Signé                      - signed, in analysis by the ops (4) or sent to the insurer (5), on at least one contract;
 #   En attente de signature    - waiting for the client's signature (3) on at least one;
 #   Souscription non démarrée  - any other status (initiated, incomplete, contract preparation, canceled...).
-# The codes were matched to the BO's names on s_internal_contract_subscription_status_transitions (2026-11-26).
+# Its set-up, from the contracts' operation_status (the Ops status): Non paramétré while every contract is "Contrat à
+# revoir" (0, to_be_reviewed), Paramétré once at least one has any other status.
+# The codes were matched to the BO's names on s_internal_contract_subscription_status_transitions and
+# s_internal_contract_operation_status_transitions (2026-11-26).
 class BoSubscriptions
   CACHE_TTL = 15.minutes
   SIGNED = "Signé".freeze
@@ -17,16 +20,23 @@ class BoSubscriptions
   STATUSES = [ SIGNED, WAITING, NOT_STARTED ].freeze
   SIGNED_CODES = [ 4, 5 ].freeze
   WAITING_CODES = [ 3 ].freeze
+  SET_UP = "Paramétré".freeze
+  PARTLY_SET_UP = "Partiellement paramétré".freeze
+  NOT_SET_UP = "Non paramétré".freeze
+  # A product is Paramétré or not; a card can be partly so.
+  SETTING_STATUSES = [ SET_UP, PARTLY_SET_UP, NOT_SET_UP ].freeze
+  TO_REVIEW_CODE = 0
   RISKS = { "CompanyHealthMutualInternalContract" => "Santé", "CompanyProvidentInsuranceInternalContract" => "Prévoyance" }.freeze
 
-  Product = Struct.new(:risk, :name, :college, :status, keyword_init: true) do
+  Product = Struct.new(:risk, :name, :college, :status, :setting, keyword_init: true) do
     def label
       [ risk, name.presence, college.presence ].compact.join(" · ")
     end
   end
 
-  # One card's products, and the status it shows: Signé once every product is signed, Souscription non démarrée when
-  # none has started (or there is no contract at all), En attente de signature in between.
+  # One card's products, and the statuses it shows. Subscription: Signé once every product is signed, Souscription non
+  # démarrée when none has started (or there is no contract at all), En attente de signature in between. Set-up:
+  # Paramétré once every product is, Non paramétré when none is (or no contract), Partiellement paramétré in between.
   Card = Struct.new(:products) do
     def status
       return NOT_STARTED if products.empty? || products.all? { |p| p.status == NOT_STARTED }
@@ -35,14 +45,29 @@ class BoSubscriptions
       WAITING
     end
 
+    def setting_status
+      return NOT_SET_UP if products.empty? || products.all? { |p| p.setting == NOT_SET_UP }
+      return SET_UP if products.all? { |p| p.setting == SET_UP }
+
+      PARTLY_SET_UP
+    end
+
     def count(status)
       products.count { |p| p.status == status }
+    end
+
+    def setting_count(setting)
+      products.count { |p| p.setting == setting }
     end
 
     # Sorts the cards from the furthest on: their status, then how many products are signed, then waiting, then one
     # with contracts before one with none.
     def rank
       [ STATUSES.index(status), -count(SIGNED), -count(WAITING), -products.size ]
+    end
+
+    def setting_rank
+      [ SETTING_STATUSES.index(setting_status), -setting_count(SET_UP), -products.size ]
     end
   end
 
@@ -71,7 +96,7 @@ class BoSubscriptions
       []
     else
       key = Digest::SHA256.hexdigest(user_pros.sort.to_json)
-      @cache.fetch([ "bo-subscriptions-v1", key ], expires_in: CACHE_TTL) { client.query(sql(user_pros)) }
+      @cache.fetch([ "bo-subscriptions-v2", key ], expires_in: CACHE_TTL) { client.query(sql(user_pros)) }
     end
     by_deal = rows.group_by { |row| row["deal_id"].to_s }
     ids.index_with { |id| Card.new(products(by_deal.fetch(id, []))) }
@@ -99,7 +124,7 @@ class BoSubscriptions
       ),
       contracts AS (
         SELECT id, user_pro_id, group_id, type, TRIM(IFNULL(product_name, '')) AS product_name,
-          TRIM(IFNULL(college, '')) AS college, subscription_status
+          TRIM(IFNULL(college, '')) AS college, subscription_status, operation_status
         FROM #{dataset}.internal_contracts
         WHERE contract_status = 'Actif' AND type IN UNNEST(#{RISKS.keys.to_json.tr('"', "'")})
         QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY updated_at DESC) = 1
@@ -109,7 +134,7 @@ class BoSubscriptions
         FROM deal_user_pros d JOIN contracts c USING (user_pro_id)
         WHERE c.group_id IS NOT NULL
       )
-      SELECT DISTINCT deal_id, id, type, product_name, college, subscription_status FROM (
+      SELECT DISTINCT deal_id, id, type, product_name, college, subscription_status, operation_status FROM (
         SELECT d.deal_id, c.* FROM deal_user_pros d JOIN contracts c USING (user_pro_id)
         UNION ALL
         SELECT g.deal_id, c.* FROM deal_groups g JOIN contracts c USING (group_id)
@@ -123,7 +148,9 @@ class BoSubscriptions
   def products(rows)
     rows.group_by { |r| [ RISKS[r["type"]], r["product_name"].to_s.squish, r["college"].to_s.squish ] }.map do |(risk, name, college), contracts|
       status = contracts.map { |c| self.class.status_for(c["subscription_status"].to_i) }.min_by { |s| STATUSES.index(s) }
-      Product.new(risk: risk, name: name, college: college, status: status)
+      # A contract with no Ops status yet counts as still to review.
+      set_up = contracts.any? { |c| !c["operation_status"].nil? && c["operation_status"].to_i != TO_REVIEW_CODE }
+      Product.new(risk: risk, name: name, college: college, status: status, setting: set_up ? SET_UP : NOT_SET_UP)
     end.sort_by { |p| [ p.risk.to_s, p.name.downcase, p.college.downcase ] }
   end
 

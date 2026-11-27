@@ -29,13 +29,17 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
 
   def names = rows.map(&:first)
 
-  # Deal "3": one product signed, one waiting; "4": all signed; "2": a contract not started; "1": none.
+  # Deal "3": one product signed and set up, one waiting and not set up; "4": all signed and set up; "2": a contract
+  # not started nor set up; "1": none.
   def stub_subscriptions
-    product = ->(risk, status) { BoSubscriptions::Product.new(risk: risk, name: "Offre #{risk}", college: "Cadres", status: status) }
+    product = lambda do |risk, status, setting|
+      BoSubscriptions::Product.new(risk: risk, name: "Offre #{risk}", college: "Cadres", status: status, setting: setting)
+    end
     cards = { "1" => BoSubscriptions::Card.new([]),
-              "2" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::NOT_STARTED) ]),
-              "3" => BoSubscriptions::Card.new([ product.call("Prévoyance", BoSubscriptions::WAITING), product.call("Santé", BoSubscriptions::SIGNED) ]),
-              "4" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::SIGNED) ]) }
+              "2" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::NOT_STARTED, BoSubscriptions::NOT_SET_UP) ]),
+              "3" => BoSubscriptions::Card.new([ product.call("Prévoyance", BoSubscriptions::WAITING, BoSubscriptions::NOT_SET_UP),
+                                                 product.call("Santé", BoSubscriptions::SIGNED, BoSubscriptions::SET_UP) ]),
+              "4" => BoSubscriptions::Card.new([ product.call("Santé", BoSubscriptions::SIGNED, BoSubscriptions::SET_UP) ]) }
     fake = Object.new
     fake.define_singleton_method(:read) { |ids| cards.slice(*ids) }
     BoSubscriptions.define_singleton_method(:new) { |**| fake }
@@ -49,7 +53,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
     assert_equal [ "Rdv lointain", "Claire AM", "Chloé CSM", "Onboarding en cours", "01/09/2026", "15/12/2026" ], rows.second
     assert_equal [ "Sans rdv récent", "Claire AM", "—", "Onboarding à faire", "20/11/2026", "Non programmée" ], rows.last
-    assert_select "[role=alert]", text: /Statuts de souscription indisponibles/, message: "without the BI, the rest still shows"
+    assert_select "[role=alert]", text: /Statuts de souscription et de paramétrage indisponibles/, message: "without the BI, the rest still shows"
   end
 
   test "every column sorts, a missing value last" do
@@ -69,7 +73,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     assert_equal [ "Onboarding en cours" ] * 2, rows.first(2).map { |r| r[3] }
     get coordination_parametrage_path(co_sort: "souscription")
     assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ], names
-    assert_select "th.sortable a", count: 7
+    assert_select "#onboardings-attribues th.sortable a", count: 7
   end
 
   test "each card lists its products with their subscription status" do
@@ -79,7 +83,7 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     assert_select "[role=alert]", count: 0
     assert_select "tr", text: /Rdv lointain/ do
       assert_select ".subscription-products summary .badge.warn", text: BoSubscriptions::WAITING
-      assert_select ".subscription-products summary", text: /2 produits \(1 signé · 1 en attente de signature\)/
+      assert_select ".subscription-products summary", text: /Voir les 2 produits Masquer \(1 signé · 1 en attente de signature\)/
       assert_select ".subscription-products li", text: /Prévoyance · Offre Prévoyance · Cadres\s*En attente de signature/
       assert_select ".subscription-products li", text: /Santé · Offre Santé · Cadres\s*Signé/
     end
@@ -89,6 +93,38 @@ class CoordinationParametrageTest < ActionDispatch::IntegrationTest
     assert_select "tr", text: /Sans rdv récent/ do
       assert_select ".badge.reader", text: BoSubscriptions::NOT_STARTED
       assert_select ".muted-count", text: "Aucun contrat interne"
+    end
+  end
+
+  test "each table filters on its own status" do
+    stub_subscriptions
+    sign_in @admin
+    get coordination_parametrage_path(souscriptions: [ BoSubscriptions::SIGNED, BoSubscriptions::WAITING ])
+    assert_equal [ "Rdv proche", "Rdv lointain" ], names
+    assert_equal 4, css_select("#parametrage tbody tr").size, "the other table keeps every card"
+    assert_select "#onboardings-attribues input[type=checkbox][name='souscriptions[]'][checked]", count: 2
+
+    get coordination_parametrage_path(parametrages: [ BoSubscriptions::NOT_SET_UP ])
+    assert_equal [ "Sans rdv ancien", "Sans rdv récent" ], css_select("#parametrage tbody tr td:first-child").map { |td| td.text.squish }
+    assert_equal 4, rows.size
+
+    get coordination_parametrage_path(souscriptions: [ "Nope" ])
+    assert_equal 4, rows.size, "an unknown status filters nothing"
+  end
+
+  test "the set-up table reads each product's Ops status" do
+    stub_subscriptions
+    sign_in @admin
+    get coordination_parametrage_path(pa_sort: "parametrage")
+    assert_equal [ "Rdv proche", "Rdv lointain", "Sans rdv ancien", "Sans rdv récent" ],
+                 css_select("#parametrage tbody tr td:first-child").map { |td| td.text.squish }
+    assert_select "#parametrage tr", text: /Rdv lointain/ do
+      assert_select "summary .badge.warn", text: BoSubscriptions::PARTLY_SET_UP
+      assert_select "summary", text: /\(1 paramétré · 1 non paramétré\)/
+      assert_select "li", text: /Prévoyance · Offre Prévoyance · Cadres\s*Non paramétré/
+    end
+    assert_select "#parametrage tr", text: /Sans rdv récent/ do
+      assert_select ".badge.reader", text: BoSubscriptions::NOT_SET_UP
     end
   end
 

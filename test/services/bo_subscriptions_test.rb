@@ -1,8 +1,9 @@
 require "test_helper"
 
 class BoSubscriptionsTest < ActiveSupport::TestCase
-  FakeLinks = Struct.new(:found) do
+  FakeLinks = Struct.new(:found, :by_name) do
     def read(_ids) = found
+    def read_by_name(ids) = (by_name || {}).slice(*ids)
   end
 
   FakeClient = Struct.new(:rows, :sqls) do
@@ -52,7 +53,20 @@ class BoSubscriptionsTest < ActiveSupport::TestCase
     assert_equal "Non paramétré", cards["18"].setting_status, "no contract"
   end
 
-  test "no BO record at all: no query" do
+test "a deal with no BO record falls back on its company's name, and says so" do
+  rows = [ contract("12", "HealthMutual", "MH", "Cadres", 5), contract("16", "HealthMutual", "AXA", "Cadres", 5) ]
+  client = FakeClient.new(rows, [])
+  cards = BoSubscriptions.new(client: client, links: FakeLinks.new({ "12" => [ 1 ] }, { "12" => [ 9 ], "16" => [ 2 ] }),
+                              cache: ActiveSupport::Cache::NullStore.new).read(%w[12 16 17])
+  assert_equal "Signé", cards["16"].status
+  assert cards["16"].by_name
+  assert_not cards["12"].by_name, "a deal found by its links keeps them"
+  assert_match "STRUCT('12' AS deal_id, 1 AS user_pro_id)", client.sqls.first
+  assert_no_match(/9 AS user_pro_id/, client.sqls.first)
+  assert_not cards["17"].by_name
+end
+
+test "no BO record at all: no query" do
     client = FakeClient.new([], [])
     cards = BoSubscriptions.new(client: client, links: FakeLinks.new({})).read(%w[12])
     assert_equal [], cards["12"].products

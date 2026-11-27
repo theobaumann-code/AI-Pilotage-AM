@@ -1,8 +1,8 @@
 require "digest"
 
 # "Coordination du paramétrage": where the subscription of each onboarding card stands, product by product. The card's
-# HubSpot deal leads to its BO user pros (DealBoLinks); their group - the other user pros of their company set, and
-# those sharing a contract group - holds the active internal contracts (santé, prévoyance). One product per contract
+# HubSpot deal leads to its BO user pros (DealBoLinks, or failing that DealBoLinks#read_by_name); their group - the
+# other user pros of their company set, and those sharing a contract group - holds the active internal contracts (santé, prévoyance). One product per contract
 # offer and collège; its status is the best of its contracts' subscription_status:
 #   Signé                      - signed, in analysis by the ops (4) or sent to the insurer (5), on at least one contract;
 #   En attente de signature    - waiting for the client's signature (3) on at least one;
@@ -37,7 +37,8 @@ class BoSubscriptions
   # One card's products, and the statuses it shows. Subscription: Signé once every product is signed, Souscription non
   # démarrée when none has started (or there is no contract at all), En attente de signature in between. Set-up:
   # Paramétré once every product is, Non paramétré when none is (or no contract), Partiellement paramétré in between.
-  Card = Struct.new(:products) do
+  # by_name: its BO records were found only by the HubSpot company's name (DealBoLinks#read_by_name), to be checked.
+  Card = Struct.new(:products, :by_name) do
     def status
       return NOT_STARTED if products.empty? || products.all? { |p| p.status == NOT_STARTED }
       return SIGNED if products.all? { |p| p.status == SIGNED }
@@ -92,6 +93,8 @@ class BoSubscriptions
     return {} if ids.empty?
 
     user_pros = links.read(ids)
+    by_name = links.read_by_name(ids - user_pros.keys)
+    user_pros = user_pros.merge(by_name)
     rows = if user_pros.empty?
       []
     else
@@ -99,7 +102,7 @@ class BoSubscriptions
       @cache.fetch([ "bo-subscriptions-v2", key ], expires_in: CACHE_TTL) { client.query(sql(user_pros)) }
     end
     by_deal = rows.group_by { |row| row["deal_id"].to_s }
-    ids.index_with { |id| Card.new(products(by_deal.fetch(id, []))) }
+    ids.index_with { |id| Card.new(products(by_deal.fetch(id, [])), by_name.key?(id)) }
   end
 
   def sql(user_pros)

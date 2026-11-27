@@ -31,11 +31,35 @@ document.addEventListener("turbo:before-stream-render", (event) => {
   const render = event.detail.render;
   event.detail.render = async (streamElement) => {
     await render(streamElement);
-    // "instant": the page's smooth scrolling would otherwise animate the way back down from the top.
-    if (window.scrollX !== saved.x || window.scrollY !== saved.y) {
-      window.scrollTo({ left: saved.x, top: saved.y, behavior: "instant" });
-    }
+    // "instant", and unconditionally: a smooth scroll to the top may have started without having moved yet, and
+    // only an instant scroll cancels it.
+    window.scrollTo({ left: saved.x, top: saved.y, behavior: "instant" });
   };
+});
+
+// Every other reload of the page you're on - a filter, a search, a sort, a page change, or an edit answered by a
+// redirect back to this page - keeps it where it was too, on every rubric, not only the ones that opted into
+// keep_scroll_on_table_reloads: Turbo would otherwise send an ordinary ("advance") visit back to the top. Only a
+// visit to the same path counts, and never one started from the header or the sidebar menu (clicking the current
+// rubric there starts it over), nor back/forward, which Turbo already scrolls itself.
+let samePageScroll = null;
+let navigationClick = false;
+document.addEventListener("turbo:click", (event) => {
+  navigationClick = !!event.target.closest(".sc-sidebar, .sc-header, header, #sc-mobile-navigation");
+});
+document.addEventListener("turbo:visit", (event) => {
+  const fromNav = navigationClick;
+  navigationClick = false;
+  const url = new URL(event.detail.url, window.location.href);
+  samePageScroll = !fromNav && event.detail.action !== "restore" && url.pathname === window.location.pathname
+    ? { x: window.scrollX, y: window.scrollY } : null;
+});
+document.addEventListener("turbo:load", () => {
+  const saved = samePageScroll;
+  samePageScroll = null;
+  // Always scroll, even when the position still looks right: Turbo's own scroll to the top is a smooth animation
+  // (the page's scroll-behavior) that hasn't moved yet at this point - an instant scroll is what cancels it.
+  if (saved) window.scrollTo({ left: saved.x, top: saved.y, behavior: "instant" });
 });
 
 // A live search (see live_search_field) re-renders its table, or the whole page, while the user is still typing:

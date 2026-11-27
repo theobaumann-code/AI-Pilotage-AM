@@ -60,18 +60,20 @@ class PortfolioSuivi
     csm? ? User::CSM_PORTFOLIO_ROLES : User::PORTFOLIO_ROLES
   end
 
-  # A person's ceiling of accounts on this side, by role (User::ACCOUNT_LIMITS or User::CSM_ACCOUNT_LIMITS).
+  # A person's ceiling of accounts on this side, by role, as set in "Gestion des droits" (AccountLimit).
   def account_limit(role)
-    if csm?
-      User::CSM_ACCOUNT_LIMITS.fetch(role, User::CSM_DEFAULT_ACCOUNT_LIMIT)
-    else
-      User::ACCOUNT_LIMITS.fetch(role, User::DEFAULT_ACCOUNT_LIMIT)
-    end
+    return AccountLimit.default_for(key, nil) if role.nil?
+    account_limits.fetch(role)
+  end
+
+  # { role => ceiling } on this side, read once per PortfolioSuivi.
+  def account_limits
+    @account_limits ||= AccountLimit.table(key)
   end
 
   # A BO holder unknown to the app: on the CSM side, most likely a CSM not created yet.
   def hors_outil_limit
-    csm? ? User::CSM_ACCOUNT_LIMITS.fetch(:csm) : User::DEFAULT_ACCOUNT_LIMIT
+    csm? ? account_limits.fetch(:csm) : AccountLimit.default_for(key, nil)
   end
 
   def ==(other)

@@ -2745,6 +2745,7 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
 }
 .capacity-objective input { width: 8.5rem; text-align: right; }
 .capacity-objective input.is-custom { border-color: var(--sc-secondary); font-weight: 600; }
+.limits-table input.is-custom { border-color: var(--sc-secondary); font-weight: 600; }
 
 @media (max-width: 1100px) { .takt-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .takt-figures { grid-template-columns: 1fr; } }

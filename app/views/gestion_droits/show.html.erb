@@ -43,7 +43,11 @@
       <h2>AM</h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("am_q", "am_page") %>
+          <%= preserved_query_fields("am_q", "am_role", "am_access", "am_page") %>
+          <%= select_tag :am_role, options_for_select([ [ "Tous les rôles", "" ], *User::POSTES, [ User::NO_ROLE_LABEL, GestionDroitsController::NO_ROLE_FILTER ] ], @am_role),
+                class: "ui-control", "aria-label": "Filtrer par rôle", onchange: "this.form.requestSubmit()" %>
+          <%= select_tag :am_access, options_for_select([ [ "Tous les accès", "" ], *User::ACCESS_LEVELS ], @am_access),
+                class: "ui-control", "aria-label": "Filtrer par accès", onchange: "this.form.requestSubmit()" %>
           <%= live_search_field :am_q, @am_q, placeholder: "Rechercher un AM…" %>
         <% end %>
       </div>
@@ -160,5 +164,44 @@
     </script>
     <%= pagination_controls(@am_pager) %>
     <%= page_size_select(@am_pager) %>
+  <% end %>
+</div>
+
+<div class="section-card" id="plafonds">
+  <div class="table-toolbar">
+    <h2>Plafonds de comptes par rôle</h2>
+  </div>
+  <p class="section-sub">Nombre maximum de comptes qu'une personne peut suivre selon son rôle, en tant qu'AM et en tant que CSM. Utilisé par « Attribution portefeuille », la projection de portefeuille et la capacité des onboardings. Une personne sans rôle a le plafond par défaut (<%= AccountLimit.default_for("am", nil) %> côté AM, <%= AccountLimit.default_for("csm", nil) %> côté CSM).</p>
+  <%= form_with url: account_limits_gestion_droits_path, method: :patch, data: { turbo_frame: "_top" } do %>
+    <div class="table-scroll">
+      <table class="am-table limits-table">
+        <thead>
+          <tr>
+            <th scope="col">Rôle</th>
+            <th scope="col" class="numeric">Plafond AM</th>
+            <th scope="col" class="numeric">Plafond CSM</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% User::POSTES.each do |poste| %>
+            <% role = User::ROLE_KEYS.fetch(poste) %>
+            <tr>
+              <td><strong><%= poste %></strong></td>
+              <% AccountLimit::SIDES.each do |side| %>
+                <% value = @account_limits[side][role]; default = AccountLimit.default_for(side, role) %>
+                <td class="numeric">
+                  <%= number_field_tag "limits[#{side}][#{role}]", value, min: 0, max: AccountLimit::MAX, step: 1, required: true,
+                        class: "ui-control#{" is-custom" if value != default}", style: "width:6rem;text-align:right;",
+                        title: "Par défaut : #{default}", "aria-label": "Plafond #{side.upcase} — #{poste}" %>
+                </td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <%= submit_tag "Enregistrer les plafonds", class: "ui-button" %>
+    </div>
   <% end %>
 </div>

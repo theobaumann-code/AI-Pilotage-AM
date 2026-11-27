@@ -72,8 +72,8 @@ class User < ApplicationRecord
   DEFAULT_ACCESS_BY_ROLE = { POSTE_TL_AM => ACCESS_ADMIN, POSTE_HEAD_CSM => ACCESS_ADMIN, POSTE_CSM => ACCESS_READER,
                              POSTE_USER_CARE_EXPERT => ACCESS_READER }.freeze
 
-  # Maximum number of client accounts one person can carry, by role - an unlisted role (AM Small or Mid Market, no
-  # role...) gets the default. Used by "Attribution portefeuille".
+  # Default maximum number of client accounts one person can carry, by role - an unlisted role (AM Small or Mid Market,
+  # no role...) gets the default. Admins change them in "Gestion des droits" (AccountLimit).
   DEFAULT_ACCOUNT_LIMIT = 54
   # A User Care Expert is not an AM: no AM account at all, so that one the BO names as AM shows up over their ceiling.
   ACCOUNT_LIMITS = { am_senior: 45, kam_junior: 35, kam: 35, kam_senior: 35, tl_am: 9, tl_csm: 24, head_csm: 4, user_care_expert: 0 }.freeze
@@ -175,8 +175,9 @@ class User < ApplicationRecord
     kam? ? POSTE_KAM : TEAM_AM
   end
 
+  # Their ceiling of AM accounts, as set in "Gestion des droits" (AccountLimit).
   def account_limit
-    ACCOUNT_LIMITS.fetch(role, DEFAULT_ACCOUNT_LIMIT)
+    AccountLimit.for("am", role)
   end
 
   # The tier of ARR expected of them (ArrTier): their own, or their role's (none for a team lead).

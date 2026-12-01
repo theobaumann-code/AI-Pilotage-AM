@@ -447,4 +447,39 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_match "lecture seule", flash[:alert]
     assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(company: acme).step
   end
+
+  test "a new-contracts card carries the day its renewal mail was sent, its step changing by dragging only" do
+    acme = @nouveau.company
+    sign_in @am
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_select ".kanban-card select", { count: 0 }, "no step select on the cards"
+    assert_select ".kanban-card form[data-kanban-step-form][hidden] input[name=company_id][value='#{acme.id}']"
+    assert_select ".kanban-card .onboarding-card-rdv.is-empty input[type=date][name=mail_sent_on]"
+
+    post onboarding_mail_date_resiliations_en_attente_path, params: { company_id: acme.id, mail_sent_on: "2026-12-03" }
+    o = NewContractOnboarding.find_by!(company: acme)
+    assert_equal [ Date.new(2026, 12, 3), "Fichier Sales à créer" ], [ o.mail_sent_on, o.step ]
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_select ".kanban-card input[name=mail_sent_on][value='2026-12-03']"
+    assert_select ".kanban-card .onboarding-card-rdv.is-empty", count: 0
+
+    post onboarding_mail_date_resiliations_en_attente_path, params: { company_id: acme.id, mail_sent_on: "pas une date" }
+    assert_equal "Date d'envoi du mail invalide.", flash[:alert]
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: acme.id, step: "Signature en attente" }, as: :json
+    assert_equal [ Date.new(2026, 12, 3), "Signature en attente" ], o.reload.then { |x| [ x.mail_sent_on, x.step ] }
+    post onboarding_mail_date_resiliations_en_attente_path, params: { company_id: acme.id, mail_sent_on: "" }
+    assert_nil o.reload.mail_sent_on
+
+    other = Company.create!(name: "Autre Mail", user: User.create!(email: "am-mail@example.com", name: "Am Mail", active: true))
+    deal(other, "Mutuelle", "Cadre", statut_renouvellement: "Nouveau contrat")
+    post onboarding_mail_date_resiliations_en_attente_path, params: { company_id: other.id, mail_sent_on: "2026-12-03" }
+    assert_equal "Élément introuvable.", flash[:alert]
+    assert_not NewContractOnboarding.exists?(company: other)
+
+    reader = User.create!(email: "lecteur-mail@example.com", name: "Lecteur Mail", reader: true, active: true)
+    sign_in reader
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_select ".kanban-card input[name=mail_sent_on]", count: 0
+    assert_select ".kanban-card", text: /Date envoi mail : non renseignée/
+  end
 end

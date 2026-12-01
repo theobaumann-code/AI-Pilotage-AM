@@ -68,7 +68,7 @@ class HubspotDealAssignment < ApplicationRecord
   def csm_in_csm_team
     return if csm.nil? || User.csm_assignable.exists?(csm.id)
 
-    errors.add(:base, "#{csm.name} ne fait pas partie de l'équipe CSM.")
+    errors.add(:base, "#{csm.name} ne peut pas être CSM : réservé à l'équipe CSM et aux AM.")
   end
 
   def checks_done_when_onboarded

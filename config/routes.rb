@@ -7,6 +7,9 @@ Rails.application.routes.draw do
     get "users/sign_in", to: "devise/sessions#new", as: :new_user_session
     delete "users/sign_out", to: "devise/sessions#destroy", as: :destroy_user_session
   end
+  # A fresh CSRF token for a page left open while the session was renewed in another tab (lib/csrf_fetch.js).
+  get "csrf-token", to: "csrf_tokens#show", as: :csrf_token
+
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

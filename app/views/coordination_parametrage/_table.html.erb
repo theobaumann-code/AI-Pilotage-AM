@@ -34,36 +34,41 @@
       <table class="deals-table coordination-table">
         <thead><tr>
           <%= sortable_th(pager, :compte, "Compte") %>
+          <%= sortable_th(pager, :origine, "Origine") %>
           <%= sortable_th(pager, :am, "AM") %>
           <%= sortable_th(pager, :csm, "CSM") %>
           <%= sortable_th(pager, :etape, "Étape") %>
           <%= sortable_th(pager, :attribution, "Date d'attribution") %>
-          <%= sortable_th(pager, :rdv, "Date rdv") %>
+          <%= sortable_th(pager, :rdv, "Date rdv / envoi mail") %>
           <%= sortable_th(pager, table, column) %>
         </tr></thead>
         <tbody>
+          <%# A row is an onboarding (Acquisition: its Date rdv) or a renew (its Date envoi mail), see the controller. %>
           <% pager.records.each do |a| %>
             <tr>
               <td>
-                <strong><%= a.deal_name || "Deal #{a.hubspot_deal_id}" %></strong>
-                <% if a.inbound? %><span class="badge">Inbound</span><% end %>
+                <strong><%= a.name %></strong>
+                <% if a.inbound %><span class="badge">Inbound</span><% end %>
               </td>
+              <td><span class="badge <%= a.renew? ? "warn" : "reader" %>"><%= a.origin %></span></td>
               <td><%= a.user.name %></td>
               <td><%= a.csm&.name || "—" %></td>
-              <td><%= a.onboarding_step %></td>
-              <td><%= day.call(a.created_at.in_time_zone("Europe/Paris").to_date) %></td>
-              <td><%= day.call(a.date_rdv) || "Non programmée" %></td>
+              <td><%= a.step %></td>
+              <td><%= day.call(a.attributed_on) || "—" %></td>
+              <td><%= day.call(a.date) || (a.renew? ? "Mail non envoyé" : "Non programmée") %></td>
               <td class="coordination-subscription">
-                <% card = @subscriptions && a.hubspot_deal_id && @subscriptions[a.hubspot_deal_id] %>
+                <% card = card(a) %>
                 <% status = card&.public_send(t[:status]) %>
                 <% if card.nil? %>
-                  <span class="muted-count"><%= a.inbound? ? "Carte Inbound : pas de deal HubSpot" : "—" %></span>
+                  <span class="muted-count"><%= if a.renew? then "Renew : suivi dans Démarches de renouvellement"
+                                                elsif a.inbound then "Carte Inbound : pas de deal HubSpot"
+                                                else "—" end %></span>
                 <% elsif card.products.empty? %>
                   <span class="badge <%= status_class[status] %>"><%= status %></span>
                   <small class="muted-count">Aucun contrat interne</small>
                 <% else %>
                   <details class="subscription-products">
-                    <summary aria-label="Produits de <%= a.deal_name %>">
+                    <summary aria-label="Produits de <%= a.name %>">
                       <span class="badge <%= status_class[status] %>"><%= status %></span>
                       <span class="subscription-products-toggle">
                         <i class="fa-solid fa-list-ul" aria-hidden="true"></i>

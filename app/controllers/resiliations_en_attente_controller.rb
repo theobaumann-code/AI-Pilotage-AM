@@ -151,18 +151,11 @@ class ResiliationsEnAttenteController < ApplicationController
     redirect_back_or_to resiliations_en_attente_path, notice: "#{[ deal.company.name, deal.produit, deal.college ].compact.join(" - ")} #{done}."
   end
 
-  # Moves a company's new contracts to another step of their set-up.
+  # Moves a company's new contracts to another step of their set-up: a card dropped on another column, in JSON (the
+  # page staying as it is).
   def onboarding_step
-    company = Company.find_by(id: params[:company_id])
-    # A produit's AM is always its company's: an AM only moves their own companies.
-    unless company && (sees_every_am? || company.user == current_user)
-      return redirect_back_or_to(resiliations_en_attente_path, alert: "Élément introuvable.")
-    end
-    unless company.produit_deals.exists?(statut_renouvellement: "Nouveau contrat")
-      return redirect_back_or_to(resiliations_en_attente_path, alert: "Cette entreprise n'a aucun nouveau contrat.")
-    end
+    company = onboarding_company or return
 
-    # A card dropped on another column is moved in JSON, the page staying as it is; its select reloads the page.
     onboarding = NewContractOnboarding.find_or_initialize_by(company: company)
     if onboarding.update(step: params[:step].to_s, user: current_user)
       respond_to do |format|
@@ -179,7 +172,39 @@ class ResiliationsEnAttenteController < ApplicationController
     end
   end
 
+  # Sets the day the renewal mail was sent to the client ("Date envoi mail"), or takes it off (blank). It is the card's
+  # date in "Coordination du paramétrage", as an onboarding's Date rdv.
+  def onboarding_mail_date
+    company = onboarding_company or return
+    raw = params[:mail_sent_on].to_s.strip
+    date = raw.presence && (Date.iso8601(raw) rescue nil)
+    return redirect_back_or_to(resiliations_en_attente_path, alert: "Date d'envoi du mail invalide.") if raw.present? && date.nil?
+
+    onboarding = NewContractOnboarding.find_or_initialize_by(company: company) { |o| o.step = NewContractOnboarding::STEPS.first }
+    if onboarding.update(mail_sent_on: date)
+      notice = date ? "#{company.name} : mail envoyé le #{l(date, format: "%d/%m/%Y")}." : "#{company.name} n'a plus de date d'envoi du mail."
+      redirect_back_or_to resiliations_en_attente_path, notice: notice
+    else
+      redirect_back_or_to resiliations_en_attente_path, alert: onboarding.errors.full_messages.to_sentence
+    end
+  end
+
   private
+
+  # The company of a new-contracts card, or nil once redirected: a produit's AM is always its company's, so an AM only
+  # changes their own companies; and it must still have a "Nouveau contrat".
+  def onboarding_company
+    company = Company.find_by(id: params[:company_id])
+    unless company && (sees_every_am? || company.user == current_user)
+      redirect_back_or_to(resiliations_en_attente_path, alert: "Élément introuvable.")
+      return
+    end
+    unless company.produit_deals.exists?(statut_renouvellement: "Nouveau contrat")
+      redirect_back_or_to(resiliations_en_attente_path, alert: "Cette entreprise n'a aucun nouveau contrat.")
+      return
+    end
+    company
+  end
 
   def sees_every_am?
     current_user.privileged? || current_user.read_only?

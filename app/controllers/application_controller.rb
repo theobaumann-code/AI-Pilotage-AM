@@ -8,7 +8,26 @@ class ApplicationController < ActionController::Base
   before_action :authenticate_user!
   before_action :block_read_only_users!
 
+  rescue_from ActionController::InvalidAuthenticityToken, with: :stale_csrf_token
+
   private
+
+  STALE_CSRF_MESSAGE = "La page avait expiré (reconnexion dans un autre onglet) : rechargez-la puis recommencez."
+
+  # A form or JSON save sent from a page opened before the session was renewed - signing in again in another tab gives
+  # it a new CSRF token, so every page left open sends a stale one. Nothing is saved: a JSON save gets a 422 with its
+  # reason and X-CSRF-Expired, on which lib/csrf_fetch.js sends it again with a fresh token; a form goes back to its
+  # page, reloaded with a valid token, instead of the bare "Unprocessable Content" page. Signing in and out (Devise's
+  # controllers) keep their plain 422.
+  def stale_csrf_token(exception)
+    raise exception if devise_controller?
+
+    response.set_header("X-CSRF-Expired", "1")
+    respond_to do |format|
+      format.json { render json: { error: STALE_CSRF_MESSAGE }, status: :unprocessable_entity }
+      format.any { redirect_back_or_to root_path, alert: STALE_CSRF_MESSAGE, status: :see_other }
+    end
+  end
 
   # "Lecteurs" can look at everything but change nothing: every request that isn't a plain read (anything
   # other than GET/HEAD — inline edits, form posts, deletes, imports) is refused here, before any action

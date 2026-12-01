@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { csrfFetch } from "lib/csrf_fetch"
 
 // "Onboarding en cours": picking a card's CSM saves it in JSON, the page staying where it is - so CSMs can be named on
 // several cards in a row. The pill turns blue once named; if the server refuses, the select goes back to the previous CSM.
@@ -28,10 +29,10 @@ export default class extends Controller {
   // null once saved; otherwise the server's reason, or "" without one.
   async post(body) {
     try {
-      const response = await fetch(this.element.action, {
+      const response = await csrfFetch(this.element.action, {
         method: "POST",
         body,
-        headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content }
+        headers: { Accept: "application/json" }
       })
       if (response.status === 204) return null
       const answer = await response.json().catch(() => ({}))

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { csrfFetch } from "lib/csrf_fetch"
 
 // "Pipeline Sales PRO": picking an AM on a deal's card saves it in JSON, the page staying where it is. A signed deal
 // left without an AM stays highlighted; if the server refuses, the select goes back to the previous AM.
@@ -16,10 +17,10 @@ export default class extends Controller {
     try {
       const body = new FormData(form)
       body.set("user_id", select.value)
-      const response = await fetch(form.action, {
+      const response = await csrfFetch(form.action, {
         method: "POST",
         body,
-        headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content }
+        headers: { Accept: "application/json" }
       })
       saved = response.status === 204
     } catch {

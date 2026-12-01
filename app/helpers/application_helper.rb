@@ -210,9 +210,9 @@ module ApplicationHelper
 
   # Auto-submits the enclosing form shortly after the user stops typing, so a table's search box filters
   # live (inside its turbo-frame) without waiting for Enter or a button click.
-  def live_search_field(name, value, placeholder: "Rechercher une entreprise…")
+  def live_search_field(name, value, placeholder: "Rechercher une entreprise…", **options)
     search_field_tag(name, value, placeholder: placeholder, class: "ui-control table-search", "aria-label": placeholder.delete_suffix("…"),
-      oninput: "clearTimeout(this._debounce); this._debounce = setTimeout(() => this.form.requestSubmit(), 350);")
+      oninput: "clearTimeout(this._debounce); this._debounce = setTimeout(() => this.form.requestSubmit(), 350);", **options)
   end
 
   def page_size_select(pager)

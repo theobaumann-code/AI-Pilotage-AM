@@ -2567,7 +2567,7 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
   cursor: pointer;
 }
 
-/* Le CSM à côté de l'AM : pastille cerclée, en pointillés tant qu'aucun n'est nommé. */
+/* Le CSM à côté de l'AM : pastille bleue une fois nommé, grise en pointillés tant qu'aucun ne l'est. */
 .onboarding-card-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
 .onboarding-card-people .sales-pro-assign { margin: 0; }
 .onboarding-card-csm {
@@ -2575,15 +2575,16 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
   align-items: center;
   gap: 0.375rem;
   max-width: 100%;
-  border: 1px solid var(--sc-border-strong);
+  border: 1px solid color-mix(in srgb, var(--sc-info) 40%, transparent);
   border-radius: 999px;
+  background: var(--sc-info-soft);
   padding: 0.125rem 0.625rem;
-  color: var(--sc-text-strong);
+  color: var(--sc-info-text);
   font-size: 0.75rem;
   font-weight: 600;
 }
-.onboarding-card-csm.is-empty { border-style: dashed; color: var(--sc-text-secondary); font-weight: 500; }
-.onboarding-card-csm-tag { color: var(--sc-text-secondary); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; }
+.onboarding-card-csm.is-empty { border: 1px dashed var(--sc-border-strong); background: transparent; color: var(--sc-text-secondary); font-weight: 500; }
+.onboarding-card-csm-tag { color: inherit; opacity: 0.75; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; }
 
 /* Les commentaires de la carte, ouverts depuis un lien en pied de carte. */
 .onboarding-notes > summary {

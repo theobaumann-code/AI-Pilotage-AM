@@ -60,6 +60,11 @@ module Internal
         set_aside = TerminationExclusion.where(deal_id: followed.map(&:id)).pluck(:deal_id, :kind).to_h
         data[:terminationRows] = followed.map { |deal| termination_row(deal, set_aside[deal.id]) }
       end
+      # Every onboarding card handed to an AM (HubSpot deal or Inbound), with its appointment date: OSP tools'
+      # "Suivi des deals" ranks the signed contracts still to set up by it.
+      if params[:include_onboardings] == "true"
+        data[:onboardingRows] = HubspotDealAssignment.order(:id).map { |card| onboarding_row(card) }
+      end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
         # Same weights as the unfiltered product table. Other statuses are only
@@ -121,6 +126,12 @@ module Internal
         status: upsell ? deal.statut_signature : deal.statut_renouvellement, aResilier: !upsell && deal.a_resilier,
         accountManager: deal.effective_user&.name, excluded: set_aside == TerminationExclusion::EXCLUDED,
         forcedSigned: set_aside == TerminationExclusion::FORCED_SIGNED, updatedAt: deal.updated_at.iso8601 }
+    end
+
+    def onboarding_row(card)
+      { hubspotDealId: card.hubspot_deal_id, dealName: card.deal_name, source: card.source,
+        dateRdv: card.date_rdv&.iso8601, onboardingStep: card.onboarding_step, onboardingAt: card.onboarding_at&.iso8601,
+        assignedAt: card.created_at.iso8601 }
     end
 
     def authenticate_reader!

@@ -104,7 +104,7 @@
     <h2>Onboarding des deals signés</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "origins", "origins_open", "roles", "roles_open", "ams", "ams_open") %>
+        <%= preserved_query_fields("q", "origins", "roles", "ams") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
         <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
         <% if @every_am %>
@@ -172,11 +172,13 @@
                     <%= select_tag :user_id, options_from_collection_for_select(@assignable, :id, :name, a.user_id), id: nil,
                           title: "Changer d'AM", aria: { label: "AM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
                   <% end %>
-                  <%= form_with url: csm_onboarding_en_cours_path, class: "onboarding-card-csm sales-pro-assign #{"is-empty" unless a.csm}" do %>
+                  <%= form_with url: csm_onboarding_en_cours_path, class: "onboarding-card-csm sales-pro-assign #{"is-empty" unless a.csm}",
+                        data: { controller: "csm-assign", action: "submit->csm-assign#save:prevent" } do %>
                     <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                     <span class="onboarding-card-csm-tag">CSM</span>
                     <%= select_tag :csm_id, options_from_collection_for_select(@csm_assignable, :id, :name, a.csm_id), include_blank: "À attribuer",
-                          id: nil, title: "Changer de CSM", aria: { label: "CSM de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                          id: nil, title: "Changer de CSM", aria: { label: "CSM de #{a.deal_name}" },
+                          data: { csm_assign_target: "select", action: "change->csm-assign#save" } %>
                   <% end %>
                 <% else %>
                   <div class="onboarding-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %></div>

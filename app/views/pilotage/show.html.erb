@@ -20,7 +20,7 @@
 
 <div class="toolbar" style="margin-bottom:14px;">
   <%= form_with url: pilotage_path, method: :get do %>
-    <%= preserved_query_fields("summary_ams", "summary_ams_open", "summary_roles", "summary_roles_open") %>
+    <%= preserved_query_fields("summary_ams", "summary_roles") %>
     <%= render "shared/checklist_filter", param_name: "summary_roles", options: @available_summary_roles, selected: @summary_roles, legend: "Équipe" %>
     <%= render "shared/checklist_filter", param_name: "summary_ams", options: @available_summary_ams, selected: @summary_ams, legend: "AM" %>
   <% end %>
@@ -126,8 +126,8 @@
     <div class="table-toolbar">
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("risque_q", "risque_ams", "risque_ams_open", "risque_roles", "risque_roles_open",
-                "risque_produits", "risque_produits_open", "risque_assureurs", "risque_assureurs_open", "risque_referents", "risque_referents_open", "risque_statuts", "risque_statuts_open", "risque_manque_offres", "rque_page") %>
+          <%= preserved_query_fields("risque_q", "risque_ams", "risque_roles",
+                "risque_produits", "risque_assureurs", "risque_referents", "risque_statuts", "risque_manque_offres", "rque_page") %>
           <%= live_search_field :risque_q, @risque_q %>
           <%= render "shared/checklist_filter", param_name: "risque_roles", options: @available_roles, selected: @risque_roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "risque_ams", options: @available_risque_ams, selected: @risque_ams, legend: "AM" %>
@@ -215,8 +215,8 @@
     <div class="table-toolbar">
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("produit_q", "produit_ams", "produit_ams_open", "produit_roles", "produit_roles_open",
-                "produit_produits", "produit_produits_open", "produit_assureurs", "produit_assureurs_open", "produit_taux_min", "produit_taux_max", "produit_statuts", "produit_statuts_open", "gprod_page") %>
+          <%= preserved_query_fields("produit_q", "produit_ams", "produit_roles",
+                "produit_produits", "produit_assureurs", "produit_taux_min", "produit_taux_max", "produit_statuts", "gprod_page") %>
           <%= live_search_field :produit_q, @produit_q %>
           <%= render "shared/checklist_filter", param_name: "produit_roles", options: @available_roles, selected: @produit_roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "produit_ams", options: @available_produit_ams, selected: @produit_ams, legend: "AM" %>
@@ -282,8 +282,8 @@
     <div class="table-toolbar">
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("upsell_q", "upsell_ams", "upsell_ams_open", "upsell_roles", "upsell_roles_open",
-                "upsell_produits", "upsell_produits_open", "upsell_statuts", "upsell_statuts_open", "gups_page") %>
+          <%= preserved_query_fields("upsell_q", "upsell_ams", "upsell_roles",
+                "upsell_produits", "upsell_statuts", "gups_page") %>
           <%= live_search_field :upsell_q, @upsell_q %>
           <%= render "shared/checklist_filter", param_name: "upsell_roles", options: @available_roles, selected: @upsell_roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "upsell_ams", options: @available_upsell_ams, selected: @upsell_ams, legend: "AM" %>
@@ -351,8 +351,8 @@
     <div class="table-toolbar">
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("churn_q", "churn_ams", "churn_ams_open", "churn_roles", "churn_roles_open",
-                "churn_produits", "churn_produits_open", "churn_assureurs", "churn_assureurs_open", "churn_raisons", "churn_raisons_open", "gchurn_page") %>
+          <%= preserved_query_fields("churn_q", "churn_ams", "churn_roles",
+                "churn_produits", "churn_assureurs", "churn_raisons", "gchurn_page") %>
           <%= live_search_field :churn_q, @churn_q %>
           <%= render "shared/checklist_filter", param_name: "churn_roles", options: @available_roles, selected: @churn_roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "churn_ams", options: @available_churn_ams, selected: @churn_ams, legend: "AM" %>

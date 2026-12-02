@@ -8,7 +8,7 @@
 
 <div class="toolbar stats-filters">
   <%= form_with url: autres_statistiques_path, method: :get do %>
-    <%= preserved_query_fields("roles", "roles_open", "ams", "ams_open") %>
+    <%= preserved_query_fields("roles", "ams") %>
     <%= render "shared/checklist_filter", param_name: "roles", options: @available_roles, selected: @roles, legend: "Équipe" %>
     <%= render "shared/checklist_filter", param_name: "ams", options: @available_ams, selected: @ams, legend: "AM" %>
     <% if @filter_active %>

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { csrfFetch } from "lib/csrf_fetch"
 
 // "Démarches de renouvellement": a company's new-contracts card dropped on another column moves to that step. The card moves at
 // once and the step is saved in JSON (the page keeps its place); if the server refuses, it goes back where it was.
@@ -90,10 +91,10 @@ export default class extends Controller {
     const body = new FormData(form)
     body.set("step", step)
     try {
-      const response = await fetch(form.action, {
+      const response = await csrfFetch(form.action, {
         method: "POST",
         body,
-        headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content }
+        headers: { Accept: "application/json" }
       })
       if (response.status === 204) return null
       const answer = await response.json().catch(() => ({}))

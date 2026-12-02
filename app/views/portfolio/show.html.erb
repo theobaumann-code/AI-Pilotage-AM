@@ -83,7 +83,7 @@
       <h2>Taux de renouvellement et churn</h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("ren_q", "ren_produits", "ren_produits_open", "ren_assureurs", "ren_assureurs_open", "ren_taux_min", "ren_taux_max", "ren_statuts", "ren_statuts_open", "ren_page") %>
+          <%= preserved_query_fields("ren_q", "ren_produits", "ren_assureurs", "ren_taux_min", "ren_taux_max", "ren_statuts", "ren_page") %>
           <%= live_search_field :ren_q, @ren_q %>
           <%= render "shared/checklist_filter", param_name: "ren_produits", options: ProduitDeal::PRODUITS, selected: @ren_produits, legend: "Produit" %>
           <%= render "shared/checklist_filter", param_name: "ren_assureurs", options: ProduitDeal::ASSUREURS, selected: @ren_assureurs, legend: "Assureur" %>
@@ -146,7 +146,7 @@
       <h2>Upsells</h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("ups_q", "ups_produits", "ups_produits_open", "ups_statuts", "ups_statuts_open", "ups_page") %>
+          <%= preserved_query_fields("ups_q", "ups_produits", "ups_statuts", "ups_page") %>
           <%= live_search_field :ups_q, @ups_q %>
           <%= render "shared/checklist_filter", param_name: "ups_produits", options: UpsellDeal::PRODUITS, selected: @ups_produits, legend: "Produit" %>
           <%= render "shared/checklist_filter", param_name: "ups_statuts", options: UpsellDeal::STATUTS_SIGNATURE, selected: @ups_statuts, legend: "Statut" %>

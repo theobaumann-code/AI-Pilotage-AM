@@ -27,7 +27,7 @@
 <% else %>
   <div class="filter-panel onboarding-filters">
     <%= form_with url: pipeline_sales_pro_path, method: :get, class: "filter-panel-form", data: { turbo_action: "replace" } do %>
-      <%= preserved_query_fields("q", "periode", "etapes", "etapes_open", "sales", "sales_open", "am", "am_open", "exclusion") %>
+      <%= preserved_query_fields("q", "periode", "etapes", "sales", "am", "exclusion") %>
       <label class="filter-field">
         <span class="filter-field-label">Recherche</span>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales…" %>

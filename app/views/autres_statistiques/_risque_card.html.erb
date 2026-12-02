@@ -14,7 +14,7 @@
   <div class="risque-card-header">
     <h2><%= title %></h2>
     <%= form_with url: autres_statistiques_path, method: :get, class: "risque-filter" do %>
-      <%= preserved_query_fields(filter_param, "#{filter_param}_open") %>
+      <%= preserved_query_fields(filter_param) %>
       <%= render "shared/checklist_filter", param_name: filter_param, options: ProduitDeal::ASSUREURS, selected: selected, legend: "Assureur" %>
     <% end %>
   </div>

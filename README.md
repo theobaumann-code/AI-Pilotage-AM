@@ -60,6 +60,28 @@ La route utilise un jeton dédié `ANALYTICS_RENEWAL_UPLIFTS_TOKEN`, configuré
 uniquement sur Scalingo et transmis par Analytics dans l’en-tête Bearer.
 Sans jeton configuré ou valide, elle répond 401. Elle ne permet aucune écriture.
 
+## Date rdv d’onboarding depuis Google Agenda
+
+`OnboardingRdvSyncJob` (toutes les heures, 8h-19h en semaine, voir `config/recurring.yml`)
+lit l’agenda Google du sales de chaque carte « Onboarding en cours » et renseigne sa
+« Date rdv » à partir d’une réunion intitulée « Onboarding [client] ». Le sales est
+retrouvé par son nom (propriétaires HubSpot, puis comptes de l’app).
+
+- La date n’est remplie qu’en l’absence de doute : une seule journée de réunion pour
+  la carte, et une réunion qui ne peut correspondre à aucune autre carte du sales.
+  Sinon elle reste « À compléter » à la main.
+- Une date saisie à la main n’est jamais modifiée. Une date lue dans l’agenda (badge
+  « via Google Agenda ») suit la réunion si elle est déplacée, jusqu’à « Onboarding fait ».
+
+Configuration (une fois) :
+
+1. Dans la console d’administration Google Workspace, Sécurité › Contrôle des API ›
+   Délégation au niveau du domaine, autoriser l’ID client du compte de service avec le
+   scope `https://www.googleapis.com/auth/calendar.events.readonly`.
+2. Sur Scalingo, `GOOGLE_CALENDAR_CREDENTIALS_JSON` (clé JSON du compte de service).
+   À défaut, celle de `GOOGLE_SHEETS_CREDENTIALS_JSON` est utilisée. Sans identifiants,
+   le job ne fait rien.
+
 ## Connexion Google SSO
 
 Le SSO Google utilise Devise et OmniAuth. Il retrouve le compte AM existant par

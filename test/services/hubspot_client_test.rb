@@ -60,6 +60,8 @@ class HubspotClientTest < ActiveSupport::TestCase
     assert_equal({ "5" => "Léa Sales", "6" => "x@sidecare.com" }, client({ "/crm/v3/owners" => owners }).owners)
     refused = client({ "/crm/v3/owners" => -> { raise HubspotClient::Error, "403" }, "/account-info/v3/details" => -> { "<html>" } })
     assert_equal({}, refused.owners)
+    assert_equal({ "x@sidecare.com" => "x@sidecare.com" }, client({ "/crm/v3/owners" => owners }).owner_emails)
+    assert_equal({}, refused.owner_emails)
     assert_nil refused.portal_id
   end
 

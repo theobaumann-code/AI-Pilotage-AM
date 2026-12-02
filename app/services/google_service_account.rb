@@ -9,13 +9,14 @@ require "base64"
 module GoogleServiceAccount
   class Error < StandardError; end
 
-  def self.access_token(credentials_json, scope:)
+  # subject: the Workspace user to act as (domain-wide delegation), e.g. a sales whose Google Agenda is read.
+  def self.access_token(credentials_json, scope:, subject: nil)
     credentials = JSON.parse(credentials_json)
     now = Time.now.to_i
     segments = [
       { alg: "RS256", typ: "JWT" },
       { iss: credentials.fetch("client_email"), scope: scope,
-        aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }
+        aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600, sub: subject }.compact
     ].map { |segment| Base64.urlsafe_encode64(JSON.generate(segment), padding: false) }
 
     signing_input = segments.join(".")

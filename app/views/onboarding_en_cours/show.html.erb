@@ -194,13 +194,13 @@
                 <%= form_with url: rdv_onboarding_en_cours_path, class: "onboarding-card-rdv #{"is-empty" unless a.date_rdv}" do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <label>
-                    <i class="fa-regular fa-calendar<%= "-xmark" unless a.date_rdv %>" aria-hidden="true"></i> Date rdv<% unless a.date_rdv %> <span class="onboarding-card-rdv-todo">À compléter</span><% end %>
+                    <i class="fa-regular fa-calendar<%= "-xmark" unless a.date_rdv %>" aria-hidden="true"></i> Date rdv<% unless a.date_rdv %> <span class="onboarding-card-rdv-todo">À compléter</span><% end %><% if a.date_rdv && a.date_rdv_from_calendar %> <span class="onboarding-card-rdv-source" title="Lue dans l'agenda Google du sales (réunion « Onboarding … »)">via Google Agenda</span><% end %>
                     <%= date_field_tag :date_rdv, a.date_rdv, id: nil, aria: { label: "Date rdv de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
                   </label>
                 <% end %>
               <% else %>
                 <small class="onboarding-card-rdv <%= "is-empty" unless a.date_rdv %>">
-                  <i class="fa-regular fa-calendar" aria-hidden="true"></i> Date rdv : <%= a.date_rdv ? l(a.date_rdv, format: "%d/%m/%Y") : "non programmée" %>
+                  <i class="fa-regular fa-calendar" aria-hidden="true"></i> Date rdv : <%= a.date_rdv ? l(a.date_rdv, format: "%d/%m/%Y") : "non programmée" %><% if a.date_rdv && a.date_rdv_from_calendar %> <span class="onboarding-card-rdv-source">via Google Agenda</span><% end %>
                 </small>
               <% end %>
               <%# The day the onboarding mails were sent, counted in "TAKT par étape": set like the Date rdv. %>

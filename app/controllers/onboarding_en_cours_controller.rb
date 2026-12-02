@@ -175,7 +175,8 @@ class OnboardingEnCoursController < ApplicationController
     date = raw.presence && (Date.iso8601(raw) rescue nil)
     return respond(false, "Date de rendez-vous invalide.") if raw.present? && date.nil?
 
-    save(date_rdv: date) do |a|
+    # A date set by hand is the AM's: the Google Agenda sync (OnboardingRdvSync) no longer changes it.
+    save(date_rdv: date, date_rdv_from_calendar: false) do |a|
       date ? "#{a.deal_name || "Le deal"} : rendez-vous le #{l(date, format: "%d/%m/%Y")}." : "#{a.deal_name || "Le deal"} n'a plus de date de rendez-vous."
     end
   end

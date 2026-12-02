@@ -281,9 +281,9 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get capacite_onboarding_path
     rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
-    assert_includes rows, [ "Chloé CSM", "CSM", "50", "0", "50", "1", "49" ], "a done card no longer counts"
-    assert_includes rows, [ "Ugo Care", "User Care Expert", "40", "0", "40", "0", "40" ]
-    assert_includes rows, [ "Claire AM", "AM Small Market", "20", "0", "20", "0", "20" ], "an AM has a CSM ceiling too"
+    assert_includes rows, [ "Chloé CSM", "CSM", "50", "0", "50", "1", "1", "49" ], "a done card no longer counts"
+    assert_includes rows, [ "Ugo Care", "User Care Expert", "40", "0", "40", "0", "0", "40" ]
+    assert_includes rows, [ "Claire AM", "AM Small Market", "20", "0", "20", "0", "0", "20" ], "an AM has a CSM ceiling too"
     assert_not rows.any? { |r| r.first == "Paul AM" }, "a KAM takes no account as CSM"
 
     sign_in @am
@@ -428,11 +428,11 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     User.create!(email: "senior-onb@sidecare.com", name: "Sophie Senior", active: true, poste: User::POSTE_AM_SENIOR)
     User.create!(email: "tl-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
     get capacite_onboarding_path
-    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.strip } }
-    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "0", "54", "1", "53" ]
-    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ]
-    assert_includes rows, [ "Sophie Senior", "AM Senior", "45", "0", "45", "0", "45" ]
-    assert_includes rows, [ "Tom Lead", "TL AM", "9", "0", "9", "0", "9" ], "the team leads are listed too"
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(8).map { |td| td.text.strip } }
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "0", "54", "1", "1", "53" ]
+    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "1", "34" ]
+    assert_includes rows, [ "Sophie Senior", "AM Senior", "45", "0", "45", "0", "0", "45" ]
+    assert_includes rows, [ "Tom Lead", "TL AM", "9", "0", "9", "0", "0", "9" ], "the team leads are listed too"
 
     sign_in @am
     get capacite_onboarding_path
@@ -443,7 +443,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     BiAccount.create!(kind: "set", bi_id: 9001, name: "Groupe Gamma", am_email: @am.email, contracts_count: 1,
                       arr: 450_000, synced_at: Time.current)
     User.create!(email: "tl2-onb@sidecare.com", name: "Tom Lead", active: true, poste: User::POSTE_TL_AM)
-    arr_cells = -> { css_select("#capacite-am tbody tr").to_h { |tr| [ tr.css("td").first.text.strip, tr.css("td").drop(7).map { |td| td.text.squish } ] } }
+    arr_cells = -> { css_select("#capacite-am tbody tr").to_h { |tr| [ tr.css("td").first.text.strip, tr.css("td").drop(8).map { |td| td.text.squish } ] } }
 
     sign_in @reader
     get capacite_onboarding_path
@@ -488,9 +488,9 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     DealBoLinks.define_singleton_method(:new) { |**| links }
     sign_in @admin
     get capacite_onboarding_path
-    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(7).map { |td| td.text.squish } }
-    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "0 (+ 1 autre déjà dans les projetés)", "53" ]
-    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "34" ], "an account projected to another AM doesn't excuse the card"
+    rows = css_select("#capacite-am tbody tr").map { |tr| tr.css("td").first(8).map { |td| td.text.squish } }
+    assert_includes rows, [ "Claire AM", "AM Small Market", "54", "1", "53", "1 dont 1 déjà dans les comptes projetés", "0", "53" ]
+    assert_includes rows, [ "Paul AM", "KAM", "35", "0", "35", "1", "1", "34" ], "an account projected to another AM doesn't excuse the card"
 
     get projection_portefeuille_path
     assert_select ".badge", text: "En onboarding"

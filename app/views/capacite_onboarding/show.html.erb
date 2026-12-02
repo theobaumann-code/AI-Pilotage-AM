@@ -48,9 +48,11 @@
 <div class="section-card" id="capacite-am">
   <div class="table-toolbar"><h2>Comptes encore attribuables par AM, KAM et Team Leader</h2></div>
   <p class="section-sub">
-    Selon la projection AM d'Attribution portefeuille : plafond moins comptes projetés, puis moins les cartes attribuées
-    dans Onboarding en cours et pas encore onboardées (comptes qui vont s'ajouter à leur portefeuille). Une carte dont le client signé est
-    déjà dans le portefeuille de son AM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+    <strong>Encore attribuables = Restant projection − À déduire.</strong>
+    Restant projection : plafond moins comptes projetés (projection AM d'Attribution portefeuille).
+    Cartes en onboarding : toutes les cartes attribuées dans Onboarding en cours et pas encore onboardées. Celles dont
+    le client signé est déjà dans le portefeuille de l'AM dans le BO sont déjà comptées dans les comptes projetés ;
+    seules les autres (comptes qui vont s'ajouter au portefeuille) sont à déduire.
     L'ARR projeté est celui des comptes projetés ; l'ARR attendu, celui du palier de chacun (par défaut celui de son
     rôle) ou un montant qui lui est propre.
   </p>
@@ -75,10 +77,12 @@
   <div class="section-card" id="capacite-csm">
     <div class="table-toolbar"><h2>Comptes encore attribuables par CSM</h2></div>
     <p class="section-sub">
-      L'équipe CSM, et les AM et le TL AM qui suivent aussi quelques comptes en CSM. Selon la projection CSM
-      d'Attribution portefeuille : plafond CSM moins comptes projetés, puis moins les cartes dont
-      ils sont le CSM et pas encore onboardées. Une carte sans CSM ne compte pour personne. Une carte dont le client signé
-      est déjà dans le portefeuille CSM de son CSM dans le BO n'est comptée qu'une fois, parmi les comptes projetés.
+      L'équipe CSM, et les AM et le TL AM qui suivent aussi quelques comptes en CSM.
+      <strong>Encore attribuables = Restant projection − À déduire.</strong>
+      Restant projection : plafond CSM moins comptes projetés (projection CSM d'Attribution portefeuille).
+      Cartes en onboarding : les cartes pas encore onboardées dont ils sont le CSM (une carte sans CSM ne compte pour
+      personne). Celles dont le client signé est déjà dans leur portefeuille CSM dans le BO sont déjà comptées dans les
+      comptes projetés ; seules les autres sont à déduire.
     </p>
     <%= render "onboarding_en_cours/capacity_table", rows: @csm_capacity %>
   </div>

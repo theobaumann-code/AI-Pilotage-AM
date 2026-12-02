@@ -1247,6 +1247,10 @@ input.table-search {
   overflow-y: auto;
 }
 
+.date-filter-period { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem 0.75rem 0.25rem; border-top: 1px solid var(--sc-border); font-size: 0.75rem; }
+.date-filter-period label { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0; }
+.date-filter-period input[type="date"] { min-height: 1.75rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; }
+
 .checklist-filter-option {
   display: flex;
   align-items: center;

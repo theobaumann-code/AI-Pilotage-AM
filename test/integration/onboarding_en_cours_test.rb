@@ -166,6 +166,29 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-card-csm", text: /Chloé CSM/
   end
 
+  test "filters the cards by Date rdv and Date mail: with, without, or within a period" do
+    @mine.update!(date_rdv: Date.new(2026, 12, 3), mail_sent_on: Date.new(2026, 12, 10))
+    late = HubspotDealAssignment.create!(hubspot_deal_id: "17", deal_name: "Cabinet Zeta", user: @am, date_rdv: Date.new(2027, 1, 15))
+    sign_in @admin
+    names = -> { css_select(".kanban-card .onboarding-card-name strong").map { |n| n.text.strip }.sort }
+
+    get onboarding_en_cours_path(rdv: "sans")
+    assert_equal [ "Pharmacie Epsilon" ], names.call
+    get onboarding_en_cours_path(rdv: "avec")
+    assert_equal [ "Cabinet Zeta", "Garage Beta" ], names.call
+    get onboarding_en_cours_path(rdv_du: "2026-12-01", rdv_au: "2026-12-31")
+    assert_equal [ "Garage Beta" ], names.call
+    assert_select ".date-filter .checklist-filter-toggle.active", text: /Date rdv du 01\/12 au 31\/12/
+    get onboarding_en_cours_path(rdv_du: "2027-01-01")
+    assert_equal [ late.deal_name ], names.call
+    get onboarding_en_cours_path(mail: "sans")
+    assert_equal [ "Cabinet Zeta", "Pharmacie Epsilon" ], names.call
+    get onboarding_en_cours_path(mail_au: "2026-12-31", rdv: "avec")
+    assert_equal [ "Garage Beta" ], names.call
+    get onboarding_en_cours_path(rdv: "sans", rdv_du: "2026-12-01", mail_du: "pas une date")
+    assert_equal [ "Pharmacie Epsilon" ], names.call, "a period means nothing for cards without the date; a bad date is ignored"
+  end
+
   test "a Date rdv read from the agenda says so, until the AM sets it by hand" do
     @mine.update!(date_rdv: Date.new(2026, 12, 8), date_rdv_from_calendar: true)
     sign_in @am

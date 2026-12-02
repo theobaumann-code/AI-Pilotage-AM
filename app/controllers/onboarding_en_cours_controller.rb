@@ -10,6 +10,31 @@
 class OnboardingEnCoursController < ApplicationController
   before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :mail_date, :create_note ]
 
+  # The date filters of the board: { param => card date }. Each reads param ("avec", "sans", else every card) and a
+  # period param_du / param_au, which keeps only the cards dated within it.
+  DATE_FILTERS = { "rdv" => :date_rdv, "mail" => :mail_sent_on }.freeze
+
+  DateFilter = Struct.new(:param, :attribute, :state, :from, :to, keyword_init: true) do
+    def self.from_params(param, attribute, params)
+      state = params[param].to_s.presence_in(%w[avec sans]) || ""
+      from, to = %w[du au].map { |end_| Date.iso8601(params["#{param}_#{end_}"].to_s) rescue nil }
+      from = to = nil if state == "sans"
+      new(param: param, attribute: attribute, state: state, from: from, to: to)
+    end
+
+    def active?
+      state.present? || from || to
+    end
+
+    def keep?(assignment)
+      date = assignment.public_send(attribute)
+      return date.nil? if state == "sans"
+      return false if date.nil? && (state == "avec" || from || to)
+
+      (from.nil? || date >= from) && (to.nil? || date <= to)
+    end
+  end
+
   def show
     @every_am = every_am?
     scope = HubspotDealAssignment.includes(:user, :onboarding_by, :csm, notes: :user)
@@ -21,10 +46,11 @@ class OnboardingEnCoursController < ApplicationController
     @ams = @every_am ? Array(params[:ams]).map(&:to_s).compact_blank : []
     @origins = Array(params[:origins]).map(&:to_s) & HubspotDealAssignment::ORIGINS
     @q = params[:q].to_s.strip
+    @date_filters = DATE_FILTERS.to_h { |param, attribute| [ param, DateFilter.from_params(param, attribute, params) ] }
     words = fold(@q).split
     shown = assignments.select do |a|
       (@roles.empty? || @roles.include?(a.user.team_label)) && (@ams.empty? || @ams.include?(a.user.name)) &&
-        (@origins.empty? || @origins.include?(a.origin)) &&
+        (@origins.empty? || @origins.include?(a.origin)) && @date_filters.values.all? { |f| f.keep?(a) } &&
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name} #{a.csm&.name}").include?(w) })
     end
     @columns = shown.sort_by { |a| fold(a.deal_name) }.group_by(&:onboarding_step)

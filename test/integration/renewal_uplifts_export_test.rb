@@ -205,7 +205,7 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
   end
 
   test "terminations opt-in lists the Suivi des résiliations deals, upsells on their way and exclusions included" do
-    to_terminate = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "Alan",
+    to_terminate = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "AXA",
       identifiant: "123456789", statut_renouvellement: "En cours", a_resilier: true)
     upsell = @company.upsell_deals.create!(produit: "Mutuelle", nombre_salaries: 10, statut_signature: "Go Client", probabilite_signature: 80)
     @company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 10, statut_signature: "Non démarré", probabilite_signature: 10)

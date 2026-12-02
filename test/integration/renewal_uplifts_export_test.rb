@@ -227,6 +227,25 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_equal [ "upsell", "Go Client", false, nil ], rows[upsell.id.to_s].values_at("kind", "status", "aResilier", "college")
   end
 
+  test "onboardings opt-in lists every onboarding card with its appointment date" do
+    am = User.create!(email: "am-export@sidecare.com", name: "Claire AM", active: true, poste: User::POSTE_AM)
+    dated = HubspotDealAssignment.create!(hubspot_deal_id: "901", deal_name: "Garage Delta", user: am,
+      date_rdv: Date.new(2026, 12, 10), created_at: Time.zone.parse("2026-11-02 10:00"))
+    HubspotDealAssignment.create!(source: "inbound", deal_name: "Inbound Epsilon", user: am)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_not response.parsed_body.key?("onboardingRows")
+    assert_no_difference "HubspotDealAssignment.count" do
+      get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_onboardings: "true" }, headers: auth
+    end
+    assert_response :success
+    rows = response.parsed_body["onboardingRows"]
+    assert_equal 2, rows.size
+    assert_equal({ "hubspotDealId" => "901", "dealName" => "Garage Delta", "source" => "hubspot", "dateRdv" => "2026-12-10",
+                   "onboardingStep" => "Onboarding à faire", "onboardingAt" => nil, "assignedAt" => dated.created_at.iso8601 },
+                 rows.first)
+    assert_equal [ nil, "inbound", nil ], rows.last.values_at("hubspotDealId", "source", "dateRdv")
+  end
+
   private
 
   def auth

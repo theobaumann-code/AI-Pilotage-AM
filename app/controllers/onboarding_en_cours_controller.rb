@@ -41,6 +41,7 @@ class OnboardingEnCoursController < ApplicationController
   def takt
     return redirect_to(onboarding_en_cours_path, alert: "Réservé aux administrateurs.") unless current_user.privileged?
 
+    @show_past = params[:passes] == "1"
     load_takt
     @stages = OnboardingTaktStages.new(takt: @takt, assignments: HubspotDealAssignment.includes(:user).to_a)
   end

@@ -37,8 +37,7 @@ class AttributionTableScrollTest < ApplicationSystemTestCase
     "Projection · répartition : tri" => [ PROJECTION, "#repartition table", { link: "Comptes projetés" } ],
     "Projection · comptes : tri" => [ PROJECTION, "#comptes table", { link: "AM dans le BO" } ],
     "Projection · comptes : page suivante" => [ PROJECTION, "#comptes table", { link: "Suivant ›" } ],
-    "Projection · comptes : lignes par page" => [ PROJECTION, "#comptes table", { size: "#comptes select[name$=size]" } ],
-    "Projection · comptes sans AM : tri" => [ PROJECTION, "#sans_am table", { link: "ARR (€)" } ]
+    "Projection · comptes : lignes par page" => [ PROJECTION, "#comptes table", { size: "#comptes select[name$=size]" } ]
   }.freeze
 
   CASES.each do |name, ((path, params), table, control)|

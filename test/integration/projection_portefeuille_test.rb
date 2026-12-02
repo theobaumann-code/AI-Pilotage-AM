@@ -148,7 +148,7 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal [ "À réattribuer", "À réattribuer", "Bob" ], [ owner_of(@a1), owner_of(@a2), owner_of(@b1) ]
     assert_equal 2, @controller.instance_variable_get(:@reserve)[:count]
     assert_equal [ 0, 0 ], [ rows["Alice"][:real_comptes], rows["Alice"][:real_arr] ], "accounts to reassign count on neither side"
-    assert_equal [ "Compte Proj 3" ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name },
+    assert_equal [ "Compte Proj 3", "Compte Proj 4" ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }.sort,
                  "hidden from the accounts table by default"
     get projection_portefeuille_path(pc_owners: [ "À réattribuer" ])
     assert_equal 2, @controller.instance_variable_get(:@pc_total)[:count]
@@ -185,9 +185,6 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal [ "Recrue AM 1", "Sans AM" ], [ owner_of(@b1), owner_of(@free) ]
     assert_equal 1, rows["Recrue AM 1"][:comptes]
 
-    sans_am_targets = @controller.instance_variable_get(:@sans_am_targets).map(&:name)
-    assert_not_includes sans_am_targets, "Recrue AM 1"
-
     delete recruit_projection_portefeuille_path(recruit_id: recruit.id)
     assert_equal "Bob", owner_of(@b1), "removing the recruit gives the account back to the BO's AM"
   end
@@ -218,11 +215,29 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal "Dominique", recruit.reload.name
   end
 
-  test "unassigned accounts can be given to a real AM in bulk from the Comptes sans AM table" do
-    post bulk_projection_portefeuille_path, params: { bulk_action: "assign", table: "sans_am", all_filtered: "1", target: "user:#{@bob.id}" }
-    assert_redirected_to projection_portefeuille_path(anchor: "sans_am")
+  test "unassigned accounts are listed with the others, and can be given to a real AM in bulk" do
+    get projection_portefeuille_path
+    assert_includes @controller.instance_variable_get(:@pc_pager).records.map(&:account), @free, "in the one accounts table"
+    assert_includes @controller.instance_variable_get(:@pc_bo_options), "Sans AM"
+    assert_includes @controller.instance_variable_get(:@pc_owner_options), "Sans AM"
+    assert_select "#sans_am", count: 0
+
+    get projection_portefeuille_path(pc_q: "proj 4")
+    assert_equal [ @free ], @controller.instance_variable_get(:@pc_pager).records.map(&:account), "the search finds it"
+
+    bulk("assign", all_filtered: "1", pc_owners: [ "Sans AM" ], target: "user:#{@bob.id}")
+    assert_redirected_to projection_portefeuille_path(pc_owners: [ "Sans AM" ], anchor: "comptes")
     assert_equal "Bob", owner_of(@free)
-    assert_empty @controller.instance_variable_get(:@ps_pager).records
+    get projection_portefeuille_path(pc_owners: [ "Sans AM" ])
+    assert_empty @controller.instance_variable_get(:@pc_pager).records
+
+    # Still without an AM, it can't be "plus accompagné" (it already isn't), nor put in the reserve.
+    bulk("revert", keys: [ key(@free) ])
+    bulk("drop", keys: [ key(@free) ])
+    assert_match "1 ignoré", flash[:notice]
+    bulk("reserve", keys: [ key(@free) ])
+    assert_match "1 ignoré", flash[:notice]
+    assert_equal "Sans AM", owner_of(@free)
   end
 
   test "a move tells whether the BO has caught up with it" do
@@ -323,10 +338,10 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
       get projection_portefeuille_path(params)
       @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }.sort
     }
-    assert_equal [ "Compte Proj 1", "Compte Proj 3" ], names.call(pc_arr_min: "5000")
-    assert_equal [ "Compte Proj 2", "Compte Proj 3" ], names.call(pc_arr_max: "8000")
+    assert_equal [ "Compte Proj 1", "Compte Proj 3", "Compte Proj 4" ], names.call(pc_arr_min: "5000")
+    assert_equal [ "Compte Proj 2", "Compte Proj 3", "Compte Proj 4" ], names.call(pc_arr_max: "8000")
     assert_equal [ "Compte Proj 3" ], names.call(pc_arr_min: "5 000", pc_arr_max: "6000"), "bounds included, spaces tolerated"
-    assert_equal [ "Compte Proj 1", "Compte Proj 2", "Compte Proj 3" ], names.call(pc_arr_min: "abc"), "an unreadable bound is ignored"
+    assert_equal [ "Compte Proj 1", "Compte Proj 2", "Compte Proj 3", "Compte Proj 4" ], names.call(pc_arr_min: "abc"), "an unreadable bound is ignored"
     assert_match 'name="pc_arr_min"', @response.body
 
     bulk("reserve", all_filtered: "1", pc_arr_max: "5000")
@@ -346,10 +361,10 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_not_includes listed, "Compte Proj 1", "hidden from the accounts table by default"
     assert_not_includes @controller.instance_variable_get(:@pc_owner_options), "Résilié"
 
-    # An unassigned account can be terminated from "Comptes sans AM" too, and leaves that list.
-    post bulk_projection_portefeuille_path, params: { bulk_action: "terminate", table: "sans_am", keys: [ key(@free) ] }
+    # An unassigned account can be terminated too, and leaves the table.
+    bulk("terminate", keys: [ key(@free) ])
     get projection_portefeuille_path
-    assert_empty @controller.instance_variable_get(:@ps_pager).records
+    assert_not_includes @controller.instance_variable_get(:@pc_pager).records.map(&:account), @free
 
     get projection_portefeuille_path(pc_movements: [ "Résilié" ])
     assert_equal [ "Compte Proj 1", "Compte Proj 4" ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }.sort
@@ -374,10 +389,10 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal 1, @controller.instance_variable_get(:@terminated)[:count]
     assert_equal({ bo: "Bob", projected: "Résilié" }, PortfolioProjection.new(suivi: PortfolioSuivi.new("csm")).labels_of(key(@a1)))
 
-    # Terminated on the CSM side: out of the "Comptes sans AM" of the AM projection.
+    # Terminated on the CSM side: out of the AM projection's accounts table, where it waited without an AM.
     post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "terminate", table: "comptes", keys: [ key(@free) ] }
     assert_equal "Résilié", owner_of(@free)
-    assert_empty @controller.instance_variable_get(:@ps_pager).records
+    assert_not_includes @controller.instance_variable_get(:@pc_pager).records.map(&:account), @free
 
     # Undone from the CSM side: back on both sides.
     post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "revert", table: "comptes", keys: [ key(@a1), key(@free) ] }
@@ -400,9 +415,9 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_match "Sur mesure mutuelle", @response.body
     assert_includes @controller.instance_variable_get(:@targets).map(&:name), "CSM Juniors"
 
-    # Every account of the filter to the team, from the tracked table and from "Comptes sans AM".
+    # Every account of the filter to the team, those with an AM and those without one.
     bulk("assign", all_filtered: "1", target: "team:#{team.id}", pc_sm: "1", pc_arr_max: "5000")
-    post bulk_projection_portefeuille_path, params: { bulk_action: "assign", table: "sans_am", all_filtered: "1", ps_sm: "1", target: "team:#{team.id}" }
+    bulk("assign", all_filtered: "1", target: "team:#{team.id}", pc_sm: "1", pc_owners: [ "Sans AM" ])
     assert_equal [ "CSM Juniors", "CSM Juniors", "Alice" ], [ owner_of(@a2), owner_of(@free), owner_of(@a1) ]
 
     r = rows
@@ -418,21 +433,19 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_equal [ "Alice", "Sans AM" ], [ owner_of(@a2), owner_of(@free) ], "removing the team gives the accounts back"
   end
 
-  test "both tables filter by risk, bulk actions included" do
+  test "the accounts table filters by risk, bulk actions included" do
     @a1.update!(has_sante: true)
     @a2.update!(has_prevoyance: true)
     @b1.update!(has_sante: true, has_prevoyance: true)
     @free.update!(has_sante: true, has_prevoyance: true)
 
-    names = ->(params, pager = :@pc_pager) {
+    names = ->(params) {
       get projection_portefeuille_path(params)
-      @controller.instance_variable_get(pager).records.map { |e| e.account.name }.sort
+      @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.name }.sort
     }
     assert_equal [ "Compte Proj 1" ], names.call(pc_risques: [ "Santé" ])
-    assert_equal [ "Compte Proj 2", "Compte Proj 3" ], names.call(pc_risques: [ "Prévoyance", "Double risque" ])
+    assert_equal [ "Compte Proj 2", "Compte Proj 3", "Compte Proj 4" ], names.call(pc_risques: [ "Prévoyance", "Double risque" ])
     assert_match 'name="pc_risques[]"', @response.body
-    assert_equal [], names.call({ ps_risques: [ "Santé" ] }, :@ps_pager)
-    assert_equal [ "Compte Proj 4" ], names.call({ ps_risques: [ "Double risque" ] }, :@ps_pager)
 
     bulk("reserve", all_filtered: "1", pc_risques: [ "Santé" ])
     assert_redirected_to projection_portefeuille_path(pc_risques: [ "Santé" ], anchor: "comptes")
@@ -469,11 +482,10 @@ class ProjectionPortefeuilleTest < ActionDispatch::IntegrationTest
     assert_match "Comptes accompagnés par tranche d&#39;ARR · projeté", @response.body
   end
 
-  test "Équipe projetée is folded, except right after one of its own actions; account tables show 10 rows" do
+  test "Équipe projetée is folded, except right after one of its own actions; the accounts table shows 10 rows" do
     get projection_portefeuille_path
     assert_select "details#equipe:not([open])"
     assert_equal 10, @controller.instance_variable_get(:@pc_pager).page_size
-    assert_equal 10, @controller.instance_variable_get(:@ps_pager).page_size
 
     post recruits_projection_portefeuille_path, params: { name: "Recrue Pliée", role: "AM Senior" }
     follow_redirect!

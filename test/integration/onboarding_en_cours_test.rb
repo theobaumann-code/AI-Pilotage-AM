@@ -572,6 +572,15 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       assert_response :success
       # 2 cards left over the 8 business days to the deadline: 0,25 a day, rounded up to 1.
       assert_select ".takt-stages-target strong", text: "1"
+      # The days gone by are hidden by default, from today on only, but still count in the summary.
+      assert_select "#takt-attribution .kanban-column", count: 8
+      assert_select "#takt-attribution .kanban-column[data-day='2026-12-01']", count: 0
+      assert_select "#takt-attribution .kanban-column[data-day='2026-12-02'].is-today"
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+3 jours sous le TAKT/
+      assert_select ".takt-past-toggle a[href=?]", takt_onboarding_en_cours_path(passes: 1), text: /Afficher les 2 jours passés/
+
+      get takt_onboarding_en_cours_path(passes: 1)
+      assert_select ".takt-past-toggle a[href=?]", takt_onboarding_en_cours_path, text: /Masquer les jours passés/
       # From Saturday 28/11 (counted from Monday 30/11) to Friday 11/12: 10 business days, for each of the 3 steps.
       assert_select "#takt-attribution .kanban-column", count: 10
       assert_select "#takt-attribution .kanban-column[data-day='2026-11-30'].is-under .takt-day-alert", text: /1 sous le TAKT/

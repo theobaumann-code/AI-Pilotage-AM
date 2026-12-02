@@ -2,13 +2,16 @@
 <% s = @stages %>
 <% short = ->(d) { l(d, format: "%d/%m/%Y") } %>
 <% weekday = ->(d) { %w[dim. lun. mar. mer. jeu. ven. sam.][d.wday] } %>
+<%# The days gone by (before today) are hidden unless asked for (passes=1); they still count in the summary. %>
+<% past_count = s.days.count { |d| d < s.today } %>
+<% days = @show_past ? s.days : s.days.reject { |d| d < s.today } %>
 
 <%= page_header eyebrow: "Onboarding", title: "Onboarding en cours" %>
 <%= render "onboarding_en_cours/tabs" %>
 <p class="section-sub">
   Chaque étape de l'onboarding, jour ouvré par jour ouvré, de <%= short.call(@setting.onboarding_signed_since) %> au
   <%= short.call(@setting.onboarding_deadline) %> (paramètres du TAKT d'« Onboarding en cours »). Un jour passé, aujourd'hui
-  compris, est en alerte quand il compte moins de deals que le TAKT.
+  compris, est en alerte quand il compte moins de deals que le TAKT. Les jours passés sont masqués par défaut.
 </p>
 
 <div class="section-card takt-stages-summary" id="takt-stages">
@@ -28,6 +31,19 @@
         <span class="badge <%= under.positive? ? "ko" : "ok" %>"><%= under.positive? ? "#{under} jour#{"s" if under > 1} sous le TAKT" : "TAKT respecté" %></span></li>
     <% end %>
   </ul>
+  <% if past_count.positive? %>
+    <p class="takt-past-toggle">
+      <% if @show_past %>
+        <%= link_to takt_onboarding_en_cours_path, class: "ui-button-secondary" do %>
+          <i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Masquer les jours passés
+        <% end %>
+      <% else %>
+        <%= link_to takt_onboarding_en_cours_path(passes: 1), class: "ui-button-secondary" do %>
+          <i class="fa-regular fa-eye" aria-hidden="true"></i> Afficher les <%= past_count %> jour<%= "s" if past_count > 1 %> passé<%= "s" if past_count > 1 %>
+        <% end %>
+      <% end %>
+    </p>
+  <% end %>
 </div>
 
 <% s.stages.each do |stage| %>
@@ -39,9 +55,11 @@
     </div>
     <% if s.days.empty? %>
       <p class="kanban-empty">Aucun jour ouvré entre le début de campagne et la date limite.</p>
+    <% elsif days.empty? %>
+      <p class="kanban-empty">Tous les jours de la campagne sont passés : affichez les jours passés pour les voir.</p>
     <% else %>
-      <div class="kanban takt-day-kanban" data-controller="scroll-to-today" style="--day-count: <%= s.days.size %>">
-        <% s.days.each do |day| %>
+      <div class="kanban takt-day-kanban" data-controller="scroll-to-today" style="--day-count: <%= days.size %>">
+        <% days.each do |day| %>
           <% cards = stage.by_day.fetch(day, []) %>
           <% under = s.under?(stage, day) %>
           <section class="kanban-column <%= "is-under" if under %> <%= "is-today" if day == s.today %> <%= "is-future" if day > s.today %>"

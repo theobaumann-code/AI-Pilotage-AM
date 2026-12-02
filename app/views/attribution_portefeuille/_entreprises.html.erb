@@ -5,7 +5,7 @@
       <h2><%= bi ? "Comptes suivis par un #{@suivi.label}" : "Entreprises" %></h2>
       <div class="table-toolbar-controls">
         <%= form_with url: request.path, method: :get do %>
-          <%= preserved_query_fields("ent_q", "ent_ams", "ent_ams_open", "ent_risques", "ent_risques_open", "ent_upsell", "ent_page") %>
+          <%= preserved_query_fields("ent_q", "ent_ams", "ent_risques", "ent_upsell", "ent_page") %>
           <%= live_search_field :ent_q, @ent_q, placeholder: bi ? "Rechercher un compte…" : "Rechercher une entreprise…" %>
           <%= render "shared/checklist_filter", param_name: "ent_ams", options: @ent_available_ams, selected: @ent_ams, legend: @suivi.label %>
           <%= render "shared/checklist_filter", param_name: "ent_risques", options: AttributionPortefeuilleController::RISQUES, selected: @ent_risques, legend: "Risque" %>

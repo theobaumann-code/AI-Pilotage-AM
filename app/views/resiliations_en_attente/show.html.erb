@@ -43,23 +43,18 @@
   <% end %>
 </div>
 
-<%# The Kanban's Équipe and AM filters are the table's: picking one here filters both. Each copy keeps its own
-    open state, the other one's left closed unless it was open. %>
-<% closed_unless_open = ->(*keys) { safe_join(keys.map { |k| hidden_field_tag(k, params[k] || "0", id: nil) }) } %>
+<%# The Kanban's Équipe and AM filters also apply to the table. %>
 <div class="section-card" id="nouveaux-contrats">
   <div class="table-toolbar">
     <h2>Mise en place des nouveaux contrats</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "kanban_roles_open", "kanban_ams_open", "rs_page") %>
+        <%= preserved_query_fields("q", "roles", "ams", "rs_page") %>
         <%# Same search as the table's: typing here filters both. %>
         <%= live_search_field :q, @q, id: "kanban_q" %>
         <% if @every_am %>
-          <%= closed_unless_open.call("roles_open", "ams_open") %>
-          <%= render "shared/checklist_filter", param_name: "roles", open_param: "kanban_roles_open", options: @role_options,
-                selected: @roles, legend: "Équipe" %>
-          <%= render "shared/checklist_filter", param_name: "ams", open_param: "kanban_ams_open", options: @am_options,
-                selected: @ams, legend: "AM" %>
+          <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
+          <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
         <% end %>
       <% end %>
     </div>
@@ -130,9 +125,7 @@
     <h2>Produits à résilier, nouveaux contrats et upsells</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "types", "types_open", "risques", "risques_open", "statuts", "statuts_open", "lettres", "lettres_open", "rs_page",
-              "kanban_roles_open", "kanban_ams_open") %>
-        <%= closed_unless_open.call("kanban_roles_open", "kanban_ams_open") if @every_am %>
+        <%= preserved_query_fields("q", "roles", "ams", "types", "risques", "statuts", "lettres", "rs_page") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un client, une résiliation…" %>
         <%# An AM only sees their own produits: no team or AM to pick. %>
         <% if @every_am %>
@@ -144,11 +137,9 @@
         <%# Statut and Lettre are always sent, so that unchecking every box shows them all rather than falling back to
             the default. %>
         <%= hidden_field_tag "statuts[]", "", id: nil %>
-        <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut",
-              open_by_default: false %>
+        <%= render "shared/checklist_filter", param_name: "statuts", options: @statut_options, selected: @statuts, legend: "Statut" %>
         <%= hidden_field_tag "lettres[]", "", id: nil %>
-        <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre",
-              open_by_default: false %>
+        <%= render "shared/checklist_filter", param_name: "lettres", options: @lettre_options, selected: @lettres, legend: "Lettre" %>
       <% end %>
     </div>
   </div>

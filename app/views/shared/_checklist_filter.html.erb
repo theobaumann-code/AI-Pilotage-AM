@@ -1,30 +1,17 @@
-<%# Each checkbox submits the form immediately (see onchange below), which reloads the page — a plain
-    <details> would default back to closed on that reload, forcing you to reopen it before checking the
-    next box. So this tracks the panel's open/closed state explicitly via a hidden field (kept in sync by
-    the toggle listener in application.js) instead of just inferring it from "something is selected":
-    that inference alone reopened the panel on *any* later reload — a search, a sort, another filter —
-    even after you'd deliberately closed it yourself. With no prior explicit state (first visit), it still
-    falls back to "open when something's selected" so the very first checkbox click doesn't require an
-    extra click to see the panel open. %>
-<%# open_param: a second copy of the same filter elsewhere on the page keeps its own open state. %>
 <%# empty_label: when the legend is already written above the filter, the toggle names the choice instead -
     the empty_label ("Tous"), the one value checked, or "3 sélectionnés". %>
-<% open_param = local_assigns[:open_param] || "#{param_name}_open" %>
 <% empty_label = local_assigns[:empty_label] %>
 <% toggle_label = if empty_label
      selected.empty? ? empty_label : (selected.size == 1 ? selected.first : "#{selected.size} sélectionnés")
    else
      selected.any? ? "#{legend} (#{selected.size})" : legend
    end %>
-<%# open_by_default: false for a filter checked by default, which would otherwise open on every first visit. %>
-<% is_open = params.key?(open_param) ? params[open_param] == "1" : local_assigns.fetch(:open_by_default, selected.any?) %>
-<details class="checklist-filter" <%= "open" if is_open %>>
+<details class="checklist-filter">
   <summary class="checklist-filter-toggle <%= "active" if selected.any? %>" <%= tag.attributes("aria-label": "#{legend} : #{toggle_label}") if empty_label %>>
     <span class="checklist-filter-label"><%= toggle_label %></span>
     <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
   </summary>
   <div class="checklist-filter-panel">
-    <%= hidden_field_tag open_param, (is_open ? "1" : "0"), id: nil, data: { checklist_open_field: true } %>
     <div class="checklist-filter-options">
       <% options.each do |opt| %>
         <label class="checklist-filter-option">

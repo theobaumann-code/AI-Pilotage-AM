@@ -19,7 +19,7 @@
     "Relire Analytics" closes the panel instead of sitting alone on a row. %>
 <div class="filter-panel onboarding-filters">
   <%= form_with url: arr_et_primes_path, method: :get, class: "filter-panel-form", data: { turbo_action: "replace" } do %>
-    <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "am_open", "ap_page",
+    <%= preserved_query_fields("annee", "equipe", "base", "effet_mode", "effet_du", "effet_au", "am", "ap_page",
           *ArrEtPrimes::PERCENT_METRICS.flat_map { |key| [ "#{key}_min", "#{key}_max" ] }) %>
     <label class="filter-field">
       <span class="filter-field-label">Année</span>

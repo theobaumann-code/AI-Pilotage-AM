@@ -103,7 +103,7 @@
     <h2>Onboarding des deals signés</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "origins", "origins_open", "roles", "roles_open", "ams", "ams_open") %>
+        <%= preserved_query_fields("q", "origins", "roles", "ams") %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
         <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
         <% if @every_am %>

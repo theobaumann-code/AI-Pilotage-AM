@@ -4,8 +4,8 @@
     <h2>Comptes en projection</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: projection_portefeuille_path(anchor: "comptes"), method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("pc_q", "pc_arr_min", "pc_arr_max", "pc_concerned", "pc_concerned_open", "pc_movements", "pc_movements_open",
-              "pc_owners", "pc_owners_open", "pc_bo", "pc_bo_open", "pc_risques", "pc_risques_open", "pc_others", "pc_others_open",
+        <%= preserved_query_fields("pc_q", "pc_arr_min", "pc_arr_max", "pc_concerned", "pc_movements",
+              "pc_owners", "pc_bo", "pc_risques", "pc_others",
               "pc_modified", "pc_sm", "pc_page") %>
         <%= live_search_field :pc_q, @pc_q, placeholder: "Rechercher un compte…" %>
         <%= render "shared/checklist_filter", param_name: "pc_concerned", options: @pc_concerned_options, selected: @pc_concerned, legend: "#{who} concerné" %>

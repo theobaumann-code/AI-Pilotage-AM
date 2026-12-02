@@ -3,7 +3,7 @@
     <h2>Comptes sans <%= who %></h2>
     <div class="table-toolbar-controls">
       <%= form_with url: projection_portefeuille_path(anchor: "sans_am"), method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("ps_q", "ps_risques", "ps_risques_open", "ps_others", "ps_others_open", "ps_sm", "ps_page") %>
+        <%= preserved_query_fields("ps_q", "ps_risques", "ps_others", "ps_sm", "ps_page") %>
         <%= live_search_field :ps_q, @ps_q, placeholder: "Rechercher un compte…" %>
         <%= render "shared/checklist_filter", param_name: "ps_risques", options: AttributionPortefeuilleController::RISQUES, selected: @ps_risques, legend: "Risque" %>
         <%= render "shared/checklist_filter", param_name: "ps_others", options: @ps_other_options, selected: @ps_others, legend: "#{other_who} projeté" %>

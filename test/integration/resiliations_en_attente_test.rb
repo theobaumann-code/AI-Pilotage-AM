@@ -421,15 +421,14 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_equal "Nouveau contrat signé", NewContractOnboarding.find_by!(company: acme).step
     assert_equal 1, NewContractOnboarding.count, "one step for the whole company"
 
-    # The Kanban has the table's Équipe and AM filters at hand, each copy with its own open state.
+    # The Kanban and the table share the same Équipe and AM selections.
     other_am = User.create!(email: "am-kanban@example.com", name: "Am Kanban", active: true)
     other = deal(Company.create!(name: "Client Kanban", user: other_am), "Mutuelle", "Cadre", statut_renouvellement: "Nouveau contrat")
-    get resiliations_en_attente_path, params: { **EVERY_STATUT, ams: [ "Am Kanban" ], kanban_ams_open: "1", ams_open: "0" }
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, ams: [ "Am Kanban" ] }
     assert_select "#nouveaux-contrats .checklist-filter-label", text: /AM \(1\)/
     assert_select "#nouveaux-contrats .checklist-filter-label", text: /Équipe/
-    assert_select "#nouveaux-contrats details.checklist-filter[open]", count: 1
+    assert_select "#nouveaux-contrats details.checklist-filter[open]", count: 0
     assert_select "#resiliations details.checklist-filter[open]", count: 0
-    assert_select "#nouveaux-contrats input[type=hidden][name=ams_open][value='0']"
     assert_select ".kanban-card", count: 1, text: /Client Kanban/
     assert_equal [ other.id ], listed.keys, "the table follows the same filter"
 

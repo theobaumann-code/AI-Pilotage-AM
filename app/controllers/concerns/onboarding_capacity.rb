@@ -53,6 +53,7 @@ module OnboardingCapacity
       user = r[:holder].user
       expected = user.expected_arr_amount(@arr_tier_amounts)
       { user: user, role: user.poste, limit: r[:limit], comptes: r[:comptes], remaining: r[:remaining],
+        cards: pending[user.id].to_i + already[user.id].to_i,
         onboarding: pending[user.id].to_i, projected_cards: already[user.id].to_i,
         available: r[:remaining].to_i - pending[user.id].to_i,
         # The ARR of the accounts projected, against the ARR expected of them (ArrTier) - read on the AM side only.

@@ -1,6 +1,5 @@
-<%# Bulk actions for the table whose <form> encloses this bar. table: "comptes" or "sans_am"; targets: holders that
-    can receive accounts; total: number of accounts the current filter returns; extra: show reserve/drop/revert.
-    "Résilier" (the client leaves: out of the study) is offered on both tables. %>
+<%# Bulk actions for the table whose <form> encloses this bar. table: "comptes"; targets: holders that can receive
+    accounts; total: number of accounts the current filter returns; extra: show reserve/drop/revert. %>
 <div class="bulk-bar">
   <%= hidden_field_tag :table, table, id: nil %>
   <%= preserved_query_fields %>

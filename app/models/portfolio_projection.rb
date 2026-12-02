@@ -1,11 +1,11 @@
 # Next campaign's portfolios as the BO has them (bi_accounts) with the projection's what-ifs applied on top
 # (Projection::Departure / Recruit / Move). Every account with an active contract that has an AM in the BO, sits in
-# "Comptes sans AM", or carries a move is an Entry, with its BO holder and its projected holder; every person who
+# the "sans AM" pool (no AM in the BO, worth giving to someone), or carries a move is an Entry, with its BO holder and its projected holder; every person who
 # holds - or could hold - a portfolio is a Holder, with their real and projected load.
 #
 # Holder keys: "user:<id>", "recruit:<id>", "team:<id>", "hors:<email>" (a BO AM unknown to the app). Projected-only places:
 # RESERVE (to reassign: taken off someone, or left by an AM who is leaving), DROP (no longer followed), and NONE
-# (no AM in the BO and none given in the projection - the "Comptes sans AM" list).
+# (no AM in the BO and none given in the projection - "Sans AM" in the accounts table).
 #
 # One projection per suivi (PortfolioSuivi): the AM one above, and the CSM one, built the same way from each account's
 # CSM in the BO, with its own departures, recruits, teams and moves ("AM" then reads "CSM" throughout).
@@ -14,7 +14,7 @@ class PortfolioProjection
   DROP = "drop".freeze
   NONE = "none".freeze
   # Terminated in the projection: the client is expected to leave, so the account is taken out of the study -
-  # no portfolio, reserve or "Comptes sans AM" counts it any more (unlike DROP, a client kept without an AM).
+  # no portfolio, reserve or "sans AM" pool counts it any more (unlike DROP, a client kept without an AM).
   # A termination is shared by both suivis: an account terminated in the AM projection is terminated in the CSM one
   # too, and the other way round (see .terminated_keys), and undoing it on either side undoes it on both.
   TERMINATED = "terminate".freeze
@@ -108,11 +108,6 @@ class PortfolioProjection
     @entries.reject { |e| e.key == NONE }
   end
 
-  # The "Comptes sans AM" list as the projection leaves it: unassigned in the BO and not given to anyone yet.
-  def sans_am_entries
-    @entries.select { |e| e.key == NONE }
-  end
-
   # Who can be given accounts: real people still there, the teams, and - for accounts that already have an AM -
   # recruits.
   def assignable_holders(recruits: true)
@@ -155,7 +150,7 @@ class PortfolioProjection
 
   def apply!(keys, action:, target: nil, by: nil)
     by_key = @entries.index_by(&:account_key)
-    # An active account this projection doesn't track yet (no holder in the BO, too small for "Comptes sans AM") can
+    # An active account this projection doesn't track yet (no holder in the BO, too small for the "sans AM" pool) can
     # still be given to someone - e.g. its CSM, chosen from the AM side's "Répartition projetée".
     selected = Array(keys).uniq.filter_map { |k| by_key[k] || untracked_entry(k) }
     raise Error, "Aucun compte sélectionné." if selected.empty?
@@ -293,7 +288,11 @@ class PortfolioProjection
       return false if entry.bo_key == NONE
 
       RESERVE
-    when "drop" then DROP
+    when "drop"
+      # Still without an AM: there is nobody to stop following it.
+      return false if entry.key == NONE
+
+      DROP
     when TERMINATED then TERMINATED
     else bo_default
     end

@@ -18,7 +18,7 @@ class LiveSearchTest < ApplicationSystemTestCase
     page.driver.browser.action.send_keys(keys).perform
   end
 
-  { "pc_q" => [ :projection_portefeuille_path, "Compte" ], "ps_q" => [ :projection_portefeuille_path, "Libre" ],
+  { "pc_q" => [ :projection_portefeuille_path, "Compte" ],
     "ent_q" => [ :attribution_portefeuille_path, "Compte" ], "sam_q" => [ :attribution_portefeuille_path, "Libre" ] }.each do |field, (path, name)|
     test "typing in #{field} keeps the scroll position and the focus" do
       sign_in @admin

@@ -149,10 +149,11 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
     assert_equal [ "Claire", "David", "Sans CSM" ], @controller.instance_variable_get(:@pc_other_options)
 
     get projection_portefeuille_path(suivi: "am", pc_others: [ "David" ])
-    assert_equal [ @c2.id ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.id }
+    assert_equal [ @c2.id, @d1.id ].sort, @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.id }.sort,
+                 "@d1, without an AM, is in the AM accounts table too"
 
-    get projection_portefeuille_path(suivi: "csm", ps_others: [ "AM Csm" ])
-    assert_equal [ @free.id ], @controller.instance_variable_get(:@ps_pager).records.map { |e| e.account.id },
+    get projection_portefeuille_path(suivi: "csm", pc_owners: [ "Sans CSM" ], pc_others: [ "AM Csm" ])
+    assert_equal [ @free.id ], @controller.instance_variable_get(:@pc_pager).records.map { |e| e.account.id },
                  "the account without CSM shows its AM, to give it to them"
     assert_match "AM projeté", @response.body
 
@@ -162,7 +163,7 @@ class AttributionPortefeuilleCsmTest < ActionDispatch::IntegrationTest
   end
 
   test "the CSM plan de mouvements names CSMs" do
-    post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "assign", keys: [ key(@free) ], target: "user:#{@claire.id}", table: "sans_am" }
+    post bulk_projection_portefeuille_path, params: { suivi: "csm", bulk_action: "assign", keys: [ key(@free) ], target: "user:#{@claire.id}", table: "comptes" }
     get export_projection_portefeuille_path(suivi: "csm")
     assert_match "plan-mouvements-projection-csm-", @response.headers["Content-Disposition"]
     lines = @response.body.lines

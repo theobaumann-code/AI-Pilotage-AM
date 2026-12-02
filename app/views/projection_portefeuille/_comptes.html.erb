@@ -29,6 +29,9 @@
   <p class="section-sub">
     <strong><%= @pc_total[:count] %></strong> compte<%= "s" if @pc_total[:count] > 1 %> · ARR <strong><%= eur.call(@pc_total[:arr]) %></strong>.
     Filtrez (par exemple « <%= who %> projeté » = un <%= who %>, ou « À réattribuer »), cochez des lignes ou tout le filtre, puis choisissez l'action.
+    Les comptes sans <%= who %> dans le BO y figurent aussi (plus de 2 000 € d'ARR ; sous 5 000 €, avec un produit santé standard) :
+    filtrez « <%= who %> dans le BO » = « Sans <%= who %> » pour les voir, ou « <%= who %> projeté » = « Sans <%= who %> » pour ceux qui restent à attribuer.
+    Ils peuvent aller aux <%= who %> de l'outil et aux équipes, pas aux recrues fictives.
     « <%= who %> concerné » retient les comptes qu'un <%= who %> a dans le BO ou reçoit dans la projection (gagnés comme perdus).
     La colonne « <%= other_who %> » montre qui suit déjà le compte de l'autre côté, tel que la projection <%= other_who %> le prévoit (et le BO s'il diffère).
     Un compte « Résilié » sort de l'étude, côté AM comme côté CSM (résilier ou annuler d'un côté vaut pour les deux) : il n'apparaît plus ici que filtré sur « Mouvement = Résilié », pour l'annuler avec « Revenir au BO ».

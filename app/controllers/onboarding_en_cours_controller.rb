@@ -6,8 +6,9 @@
 # Above the board, the TAKT of every remaining onboarding (OnboardingTakt), whose delay, deadline, start of count and GO
 # conversion rate admins set here. The ARR tiers and objectives of "Attribution des onboarding > Capacité" are changed
 # here too. Admins also create here the cards of the Inbound
+# A second tab, "TAKT par étape" (admins), holds the cards day by day against the TAKT (OnboardingTaktStages).
 class OnboardingEnCoursController < ApplicationController
-  before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :create_note ]
+  before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :mail_date, :create_note ]
 
   def show
     @every_am = every_am?
@@ -33,6 +34,15 @@ class OnboardingEnCoursController < ApplicationController
     end
     load_takt
     load_arrs(shown)
+  end
+
+  # "TAKT par étape" (admins): the deals attributed, the appointments set and the mails sent each business day of the
+  # campaign, each day against the TAKT.
+  def takt
+    return redirect_to(onboarding_en_cours_path, alert: "Réservé aux administrateurs.") unless current_user.privileged?
+
+    load_takt
+    @stages = OnboardingTaktStages.new(takt: @takt, assignments: HubspotDealAssignment.includes(:user).to_a)
   end
 
   # A card for an Inbound account (admins): its company, its source or sales, its ARR if known, and its AM; then onboarded
@@ -166,6 +176,17 @@ class OnboardingEnCoursController < ApplicationController
 
     save(date_rdv: date) do |a|
       date ? "#{a.deal_name || "Le deal"} : rendez-vous le #{l(date, format: "%d/%m/%Y")}." : "#{a.deal_name || "Le deal"} n'a plus de date de rendez-vous."
+    end
+  end
+
+  # Sets the day the card's onboarding mails were sent ("Envoi des mails"), or takes it off (blank): its AM or an admin.
+  def mail_date
+    raw = params[:mail_sent_on].to_s.strip
+    date = raw.presence && (Date.iso8601(raw) rescue nil)
+    return respond(false, "Date d'envoi des mails invalide.") if raw.present? && date.nil?
+
+    save(mail_sent_on: date) do |a|
+      date ? "#{a.deal_name || "Le deal"} : mails envoyés le #{l(date, format: "%d/%m/%Y")}." : "#{a.deal_name || "Le deal"} n'a plus de date d'envoi des mails."
     end
   end
 

@@ -76,7 +76,7 @@
           <% else %>
             <% @am_pager.records.each do |row| %>
               <% am = row[:am]; s = row[:summary]; ok = s.target_met? %>
-              <tr class="<%= ok ? "ok" : "below" %>">
+              <tr class="<%= am.role.nil? ? "" : (ok ? "ok" : "below") %>">
                 <td><strong><%= am.name %></strong></td>
                 <td>
                   <span class="badge <%= role_badge_class(am) %>"><%= am.role_label %></span>
@@ -84,6 +84,10 @@
                 <td>
                   <span class="badge <%= access_badge_class(am) %>"><%= am.access %></span>
                 </td>
+                <%# Sans rôle: no portefeuille to measure, so no results to show. %>
+                <% if am.role.nil? %>
+                <td colspan="8" style="color:var(--sc-text-subtle);text-align:center;">—</td>
+                <% else %>
                 <td class="numeric"><%= s.count %></td>
                 <td class="numeric"><%= number_to_currency(s.arr_initial, unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="numeric" style="color:var(--sc-danger-text)"><%= number_to_currency(s.churned, unit: "€", format: "%n %u", precision: 0) %></td>
@@ -92,6 +96,7 @@
                 <td class="numeric"><%= number_to_currency(s.arr_final, unit: "€", format: "%n %u", precision: 0) %></td>
                 <td class="nrr-cell numeric"><%= number_with_precision(s.nrr, precision: 1) %>%</td>
                 <td><span class="badge <%= ok ? "ok" : "ko" %>"><%= ok ? "✓ Atteint" : "✗ Non atteint" %></span></td>
+                <% end %>
                 <td class="rowaction" style="white-space:nowrap;">
                   <button type="button" class="icon-btn" title="Modifier le nom, l'adresse, le rôle ou l'accès"
                     onclick="editAmCredentials('<%= j user_path(am) %>', '<%= j am.email %>', '<%= j am.name %>', '<%= j am.poste.to_s %>', '<%= j am.access %>')">✎</button>

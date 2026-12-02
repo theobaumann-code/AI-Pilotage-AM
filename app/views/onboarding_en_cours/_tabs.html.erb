@@ -1,0 +1,11 @@
+<%# "Onboarding en cours": its tabs, for admins only - the board, and the TAKT step by step. %>
+<% if current_user.privileged? %>
+  <nav class="page-tabs" aria-label="Onboarding en cours">
+    <% [ [ "Kanban des onboardings", onboarding_en_cours_path, "fa-solid fa-table-columns" ],
+         [ "TAKT par étape", takt_onboarding_en_cours_path, "fa-solid fa-gauge-high" ] ].each do |label, path, icon| %>
+      <%= link_to path, class: "page-tab #{"active" if current_page?(path)}", aria: { current: ("page" if current_page?(path)) } do %>
+        <i class="<%= icon %>" aria-hidden="true"></i> <%= label %>
+      <% end %>
+    <% end %>
+  </nav>
+<% end %>

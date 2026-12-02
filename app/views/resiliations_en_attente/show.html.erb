@@ -49,24 +49,26 @@
 <div class="section-card" id="nouveaux-contrats">
   <div class="table-toolbar">
     <h2>Mise en place des nouveaux contrats</h2>
-    <% if @every_am %>
-      <div class="table-toolbar-controls">
-        <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
-          <%= preserved_query_fields("roles", "roles_open", "ams", "ams_open", "kanban_roles_open", "kanban_ams_open", "rs_page") %>
+    <div class="table-toolbar-controls">
+      <%= form_with url: resiliations_en_attente_path, method: :get, data: { turbo_action: "replace" } do %>
+        <%= preserved_query_fields("q", "roles", "roles_open", "ams", "ams_open", "kanban_roles_open", "kanban_ams_open", "rs_page") %>
+        <%# Same search as the table's: typing here filters both. %>
+        <%= live_search_field :q, @q, id: "kanban_q" %>
+        <% if @every_am %>
           <%= closed_unless_open.call("roles_open", "ams_open") %>
           <%= render "shared/checklist_filter", param_name: "roles", open_param: "kanban_roles_open", options: @role_options,
                 selected: @roles, legend: "Équipe" %>
           <%= render "shared/checklist_filter", param_name: "ams", open_param: "kanban_ams_open", options: @am_options,
                 selected: @ams, legend: "AM" %>
         <% end %>
-      </div>
-    <% end %>
+      <% end %>
+    </div>
   </div>
   <p class="section-sub">
     Une carte par entreprise ayant au moins un produit au statut « Nouveau contrat », de la création du fichier Sales
-    à l'onboarding du contrat ; la carte liste ces produits et change d'étape d'un bloc. Les filtres
-    Équipe et AM s'appliquent au Kanban et au tableau ci-dessous ; la recherche et le filtre Risque du tableau
-    s'appliquent aussi ici.
+    à l'onboarding du contrat ; la carte liste ces produits et change d'étape d'un bloc. La recherche et
+    les filtres Équipe et AM s'appliquent au Kanban et au tableau ci-dessous ; le filtre Risque du tableau
+    s'applique aussi ici.
     <% unless current_user.read_only? %>Glissez une carte d'une colonne à l'autre pour changer son étape.<% end %>
   </p>
   <div class="kanban" data-controller="<%= "kanban" unless current_user.read_only? %>">
@@ -95,11 +97,24 @@
               <% if o %>
                 <small><%= [ o.user&.name, day.call(o.updated_at.in_time_zone("Europe/Paris").to_date) ].compact.join(" · ") %></small>
               <% end %>
-              <% unless current_user.read_only? %>
-                <%= form_with url: onboarding_step_resiliations_en_attente_path do %>
+              <%# The day the renewal mail went to the client: the card's date in Coordination du paramétrage. The step
+                  only changes by dragging the card (its hidden form carries the company to the Kanban's save). %>
+              <% mail_on = o&.mail_sent_on %>
+              <% if current_user.read_only? %>
+                <small class="onboarding-card-rdv <%= "is-empty" unless mail_on %>">
+                  <i class="fa-regular fa-envelope" aria-hidden="true"></i> Date envoi mail : <%= mail_on ? day.call(mail_on) : "non renseignée" %>
+                </small>
+              <% else %>
+                <%= form_with url: onboarding_step_resiliations_en_attente_path, data: { kanban_step_form: true }, html: { hidden: true } do %>
                   <%= hidden_field_tag :company_id, company.id, id: nil %>
-                  <%= select_tag :step, options_for_select(NewContractOnboarding::STEPS, step), id: nil,
-                        aria: { label: "Étape de #{company.name}" }, onchange: "this.form.requestSubmit()" %>
+                <% end %>
+                <%= form_with url: onboarding_mail_date_resiliations_en_attente_path, class: "onboarding-card-rdv #{"is-empty" unless mail_on}" do %>
+                  <%= hidden_field_tag :company_id, company.id, id: nil %>
+                  <label>
+                    <i class="fa-regular fa-envelope" aria-hidden="true"></i> Date envoi mail<% unless mail_on %> <span class="onboarding-card-rdv-todo">À compléter</span><% end %>
+                    <%= date_field_tag :mail_sent_on, mail_on, id: nil, aria: { label: "Date d'envoi du mail de #{company.name}" },
+                          onchange: "this.form.requestSubmit()" %>
+                  </label>
                 <% end %>
               <% end %>
             </div>

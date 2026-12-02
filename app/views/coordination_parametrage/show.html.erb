@@ -3,10 +3,12 @@
 
 <%= page_header eyebrow: "Onboarding", title: "Coordination du paramétrage" %>
 <p class="section-sub">
-  Tous les onboardings déjà attribués dans Onboarding en cours, avec leur AM, leur CSM, la date d'attribution du deal,
-  la date de rendez-vous, puis la souscription et le paramétrage de chaque produit dans le BO : un produit par offre et
-  collège des contrats internes actifs du groupe ou du user pro du deal. Par défaut, les rendez-vous les plus proches
-  d'abord ; puis, sans rendez-vous, les deals attribués depuis le plus longtemps. Cliquez sur un en-tête pour trier.
+  Tous les onboardings déjà attribués dans Onboarding en cours (origine Acquisition) et les entreprises en nouveau
+  contrat des Démarches de renouvellement (origine Renew), avec leur AM, leur CSM, la date d'attribution du deal et leur
+  date : le rendez-vous pour un onboarding, l'envoi du mail pour un renew. Puis la souscription et le paramétrage de
+  chaque produit dans le BO, pour les onboardings : un produit par offre et collège des contrats internes actifs du
+  groupe ou du user pro du deal ; les renews restent affichés quel que soit le filtre de statut. Par défaut, les dates
+  les plus proches d'abord ; puis, sans date, les plus anciens. Cliquez sur un en-tête pour trier.
   <% unless current_user.privileged? || current_user.read_only? %>Seuls vos deals sont affichés.<% end %>
 </p>
 <% if @subscriptions_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @subscriptions_error %></p><% end %>

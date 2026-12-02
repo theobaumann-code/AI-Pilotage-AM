@@ -1,0 +1,72 @@
+<% content_for :title, "TAKT par étape" %>
+<% s = @stages %>
+<% short = ->(d) { l(d, format: "%d/%m/%Y") } %>
+<% weekday = ->(d) { %w[dim. lun. mar. mer. jeu. ven. sam.][d.wday] } %>
+
+<%= page_header eyebrow: "Onboarding", title: "Onboarding en cours" %>
+<%= render "onboarding_en_cours/tabs" %>
+<p class="section-sub">
+  Chaque étape de l'onboarding, jour ouvré par jour ouvré, de <%= short.call(@setting.onboarding_signed_since) %> au
+  <%= short.call(@setting.onboarding_deadline) %> (paramètres du TAKT d'« Onboarding en cours »). Un jour passé, aujourd'hui
+  compris, est en alerte quand il compte moins de deals que le TAKT.
+</p>
+
+<div class="section-card takt-stages-summary" id="takt-stages">
+  <% if @takt_error %><p class="ui-alert ui-alert-danger page-alert" role="alert"><%= @takt_error %></p><% end %>
+  <p class="takt-stages-target">
+    <% if s.target %>
+      TAKT : <strong><%= s.target %></strong> deal<%= "s" if s.target > 1 %> par jour ouvré
+      <small>(rythme requis : <%= number_with_precision(@takt.required_pace, precision: 1, separator: ",", strip_insignificant_zeros: true) %> par jour, arrondi à l'unité supérieure)</small>
+    <% else %>
+      TAKT indisponible : <%= @takt.business_days_left.positive? ? "aucun onboarding restant." : "la date limite est passée." %>
+    <% end %>
+  </p>
+  <ul class="takt-stages-totals">
+    <% s.stages.each do |stage| %>
+      <% under = s.under_days(stage) %>
+      <li><a href="#takt-<%= stage.key %>"><%= stage.title %></a>
+        <span class="badge <%= under.positive? ? "ko" : "ok" %>"><%= under.positive? ? "#{under} jour#{"s" if under > 1} sous le TAKT" : "TAKT respecté" %></span></li>
+    <% end %>
+  </ul>
+</div>
+
+<% s.stages.each do |stage| %>
+  <div class="section-card" id="takt-<%= stage.key %>">
+    <div class="table-toolbar">
+      <h2><%= stage.title %></h2>
+      <small class="takt-stage-hint">Alimenté par la <%= stage.hint %>.<% if stage.outside.positive? %>
+        <%= stage.outside %> deal<%= "s" if stage.outside > 1 %> daté<%= "s" if stage.outside > 1 %> hors de la période.<% end %></small>
+    </div>
+    <% if s.days.empty? %>
+      <p class="kanban-empty">Aucun jour ouvré entre le début de campagne et la date limite.</p>
+    <% else %>
+      <div class="kanban takt-day-kanban" data-controller="scroll-to-today" style="--day-count: <%= s.days.size %>">
+        <% s.days.each do |day| %>
+          <% cards = stage.by_day.fetch(day, []) %>
+          <% under = s.under?(stage, day) %>
+          <section class="kanban-column <%= "is-under" if under %> <%= "is-today" if day == s.today %> <%= "is-future" if day > s.today %>"
+                   aria-label="<%= stage.title %> du <%= short.call(day) %>" data-day="<%= day.iso8601 %>"
+                   <% if day == s.today %>data-scroll-to-today-target="today"<% end %>>
+            <h3 class="kanban-column-title">
+              <span><%= weekday.call(day) %> <%= l(day, format: "%d/%m") %><% if day == s.today %> · aujourd'hui<% end %></span>
+              <span class="badge <%= under ? "ko" : (s.target && cards.size >= s.target ? "ok" : "reader") %>" data-takt-count><%= cards.size %><% if s.target %> / <%= s.target %><% end %></span>
+            </h3>
+            <% if under %>
+              <p class="takt-day-alert" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                <%= s.target - cards.size %> sous le TAKT</p>
+            <% end %>
+            <div class="kanban-cards">
+              <% if cards.empty? %><div class="kanban-empty">Aucun deal</div><% end %>
+              <% cards.each do |a| %>
+                <div class="kanban-card takt-day-card">
+                  <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
+                  <small><i class="fa-solid fa-user" aria-hidden="true"></i> <%= a.user.name %> · <%= a.onboarding_step %></small>
+                </div>
+              <% end %>
+            </div>
+          </section>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

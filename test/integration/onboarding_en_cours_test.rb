@@ -135,7 +135,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [], column("Onboarding à faire"), "no longer theirs"
   end
 
-  test "an admin names the card's CSM, from the CSM team only, and can take it off" do
+  test "an admin names the card's CSM, from the CSM team or the AMs, and can take it off" do
     csm = User.create!(email: "csm-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
     sign_in @am
     post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
@@ -146,7 +146,10 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     sign_in @admin
     get onboarding_en_cours_path
     assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Chloé CSM"
-    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Claire AM", count: 0
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Claire AM"
+    assert_select "select[aria-label='CSM de Garage Beta'] option", text: "Paul AM", count: 0
+    post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: @am.id }
+    assert_equal @am, @mine.reload.csm, "an AM can be CSM too"
     post csm_onboarding_en_cours_path, params: { assignment_id: @mine.id, csm_id: csm.id }
     assert_equal csm, @mine.reload.csm
     assert_equal @am, @mine.user, "the AM stays"
@@ -512,5 +515,71 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     post assign_pipeline_sales_pro_path, params: { deal_id: "12", user_id: "" }, as: :json
     get onboarding_en_cours_path
     assert_equal [], column("Onboarding à faire")
+  end
+
+  test "a card's fields are folded under its name, in Détails" do
+    sign_in @admin
+    get onboarding_en_cours_path
+    assert_select ".kanban-card > .onboarding-card-name strong", text: "Garage Beta"
+    assert_select ".kanban-card > details.onboarding-card-details:not([open]) .onboarding-card-am", count: 2
+    assert_select ".kanban-card > details.onboarding-card-details .onboarding-checks", count: 2
+    assert_select ".kanban-card > .onboarding-checks", count: 0
+  end
+
+  test "the card's AM or an admin sets the day the mails were sent, a lecteur reads it" do
+    sign_in @am
+    post mail_onboarding_en_cours_path, params: { assignment_id: @mine.id, mail_sent_on: "2026-12-04" }
+    assert_equal Date.new(2026, 12, 4), @mine.reload.mail_sent_on
+    post mail_onboarding_en_cours_path, params: { assignment_id: @theirs.id, mail_sent_on: "2026-12-04" }
+    assert_nil @theirs.reload.mail_sent_on, "an AM dates only their own cards"
+    post mail_onboarding_en_cours_path, params: { assignment_id: @mine.id, mail_sent_on: "pas une date" }
+    assert_equal Date.new(2026, 12, 4), @mine.reload.mail_sent_on
+    get onboarding_en_cours_path
+    assert_select "input[type=date][aria-label='Envoi des mails de Garage Beta'][value='2026-12-04']"
+
+    sign_in @reader
+    get onboarding_en_cours_path
+    assert_select "small.onboarding-card-mail", text: /04\/12\/2026/
+    post mail_onboarding_en_cours_path, params: { assignment_id: @mine.id, mail_sent_on: "" }
+    assert_equal Date.new(2026, 12, 4), @mine.reload.mail_sent_on
+
+    sign_in @admin
+    post mail_onboarding_en_cours_path, params: { assignment_id: @mine.id, mail_sent_on: "" }
+    assert_nil @mine.reload.mail_sent_on
+  end
+
+  test "TAKT par étape: admins only, each business day of the campaign by step, with an alert under the TAKT" do
+    travel_to Time.find_zone("Europe/Paris").local(2026, 12, 2, 10) do
+      AppSetting.instance.update!(onboarding_signed_since: Date.new(2026, 11, 28), onboarding_deadline: Date.new(2026, 12, 11))
+      @mine.update_columns(created_at: Time.current)
+      @theirs.update_columns(created_at: 1.day.ago, date_rdv: Date.new(2026, 12, 5), mail_sent_on: Date.new(2026, 11, 20))
+
+      sign_in @am
+      get onboarding_en_cours_path
+      assert_select ".page-tabs", count: 0
+      get takt_onboarding_en_cours_path
+      assert_redirected_to onboarding_en_cours_path
+
+      sign_in @admin
+      get onboarding_en_cours_path
+      assert_select ".page-tabs a[href=?]", takt_onboarding_en_cours_path
+      get takt_onboarding_en_cours_path
+      assert_response :success
+      # 2 cards left over the 8 business days to the deadline: 0,25 a day, rounded up to 1.
+      assert_select ".takt-stages-target strong", text: "1"
+      # From Saturday 28/11 (counted from Monday 30/11) to Friday 11/12: 10 business days, for each of the 3 steps.
+      assert_select "#takt-attribution .kanban-column", count: 10
+      assert_select "#takt-attribution .kanban-column[data-day='2026-11-30'].is-under .takt-day-alert", text: /1 sous le TAKT/
+      assert_select "#takt-attribution .kanban-column[data-day='2026-12-01']:not(.is-under) .takt-day-card", text: /Pharmacie Epsilon/
+      assert_select "#takt-attribution .kanban-column[data-day='2026-12-02'].is-today:not(.is-under) .takt-day-card", text: /Garage Beta/
+      # The days to come are never under the TAKT; a Saturday appointment counts on the Monday after.
+      assert_select "#takt-attribution .kanban-column[data-day='2026-12-03']:not(.is-under)"
+      assert_select "#takt-rdv .kanban-column[data-day='2026-12-07'] .takt-day-card", text: /Pharmacie Epsilon/
+      assert_select "#takt-rdv .kanban-column.is-under", count: 3
+      # Mails sent before the campaign fall in no column.
+      assert_select "#takt-mails .takt-day-card", count: 0
+      assert_select "#takt-mails .takt-stage-hint", text: /1 deal daté hors de la période/
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+3 jours sous le TAKT/
+    end
   end
 end

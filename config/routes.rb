@@ -93,6 +93,8 @@ Rails.application.routes.draw do
     post :reassign
     post :csm, action: :assign_csm
     post :rdv, action: :schedule
+    post :mail, action: :mail_date
+    get :takt
     post :notes, action: :create_note
     delete :note, action: :destroy_note
     patch :settings

@@ -44,7 +44,7 @@ module ApplicationHelper
         # "Attribution des onboarding" is open to everyone, read-only: only administrators assign, exclude, reinstate or
         # re-read the sources there.
         [ "Onboarding", [
-          item.call("Onboarding en cours", onboarding_en_cours_path),
+          item.call("Onboarding en cours", onboarding_en_cours_path, [ onboarding_en_cours_path, takt_onboarding_en_cours_path ]),
           item.call("Attribution des onboarding", pipeline_sales_pro_path, [ pipeline_sales_pro_path, arr_et_primes_path, capacite_onboarding_path ]),
           item.call("Coordination du paramétrage", coordination_parametrage_path)
         ] ]

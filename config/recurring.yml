@@ -14,6 +14,10 @@ production:
   bi_portfolio_sync:
     class: BiPortfolioSyncJob
     schedule: "0 11,17 * * * Europe/Paris"
+  # The "Date rdv" of the onboarding cards, read from the sales' Google Agendas through the working day.
+  onboarding_rdv_sync:
+    class: OnboardingRdvSyncJob
+    schedule: "0 8-19 * * 1-5 Europe/Paris"
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

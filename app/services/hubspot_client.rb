@@ -85,17 +85,15 @@ class HubspotClient
 
   # { owner id => "Prénom Nom" }. Empty when the private app may not read the owners (crm.objects.owners.read).
   def owners
-    names = {}
-    after = nil
-    loop do
-      page = get("/crm/v3/owners", { limit: 500, after: after }.compact)
-      Array(page["results"]).each do |o|
-        names[o["id"].to_s] = [ o["firstName"], o["lastName"] ].compact_blank.join(" ").presence || o["email"]
-      end
-      after = page.dig("paging", "next", "after")
-      break if after.blank?
-    end
-    names
+    owner_records.to_h { |o| [ o["id"].to_s, owner_name(o) ] }
+  rescue Error
+    {}
+  end
+
+  # { "Prénom Nom" => email } of the owners (the sales), the names as owners gives them, to find a card's sales by
+  # the name it carries. Empty when the owners can't be read.
+  def owner_emails
+    owner_records.each_with_object({}) { |o, emails| emails[owner_name(o)] = o["email"] if o["email"].present? }
   rescue Error
     {}
   end
@@ -108,6 +106,22 @@ class HubspotClient
   end
 
   private
+
+  def owner_records
+    records = []
+    after = nil
+    loop do
+      page = get("/crm/v3/owners", { limit: 500, after: after }.compact)
+      records.concat(Array(page["results"]))
+      after = page.dig("paging", "next", "after")
+      break if after.blank?
+    end
+    records
+  end
+
+  def owner_name(owner)
+    [ owner["firstName"], owner["lastName"] ].compact_blank.join(" ").presence || owner["email"]
+  end
 
   def normalize(label)
     I18n.transliterate(label.to_s).downcase.gsub(/\s+/, " ").strip

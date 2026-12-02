@@ -576,7 +576,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       assert_select "#takt-attribution .kanban-column", count: 8
       assert_select "#takt-attribution .kanban-column[data-day='2026-12-01']", count: 0
       assert_select "#takt-attribution .kanban-column[data-day='2026-12-02'].is-today"
-      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+3 jours sous le TAKT/
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 3 attendus/
       assert_select ".takt-past-toggle a[href=?]", takt_onboarding_en_cours_path(passes: 1), text: /Afficher les 2 jours passés/
 
       get takt_onboarding_en_cours_path(passes: 1)
@@ -593,7 +593,7 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       # Mails sent before the campaign fall in no column.
       assert_select "#takt-mails .takt-day-card", count: 0
       assert_select "#takt-mails .takt-stage-hint", text: /1 deal daté hors de la période/
-      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+3 jours sous le TAKT/
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 3 attendus/
     end
   end
 end

@@ -26,9 +26,9 @@
   </p>
   <ul class="takt-stages-totals">
     <% s.stages.each do |stage| %>
-      <% under = s.under_days(stage) %>
+      <% done = s.done(stage) %>
       <li><a href="#takt-<%= stage.key %>"><%= stage.title %></a>
-        <span class="badge <%= under.positive? ? "ko" : "ok" %>"><%= under.positive? ? "#{under} jour#{"s" if under > 1} sous le TAKT" : "TAKT respecté" %></span></li>
+        <span class="badge <%= s.expected.nil? ? "reader" : (done >= s.expected ? "ok" : "ko") %>"><%= done %><% if s.expected %> / <%= s.expected %> attendus<% end %></span></li>
     <% end %>
   </ul>
   <% if past_count.positive? %>

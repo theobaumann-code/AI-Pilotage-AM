@@ -47,4 +47,14 @@ class OnboardingTaktStages
   def under_days(stage)
     days.count { |day| under?(stage, day) }
   end
+
+  # The cards dated on the days gone by (today included)...
+  def done(stage)
+    days.select { |day| day <= today }.sum { |day| count(stage, day) }
+  end
+
+  # ...against the TAKT over those days (nil without a TAKT).
+  def expected
+    target && target * days.count { |day| day <= today }
+  end
 end

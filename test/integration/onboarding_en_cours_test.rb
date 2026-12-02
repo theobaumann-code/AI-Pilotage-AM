@@ -517,12 +517,17 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [], column("Onboarding à faire")
   end
 
-  test "a card's fields are folded under its name, in Détails" do
+  test "a card shows its AM, CSM, name and ARR; its other fields are folded in Détails" do
+    @theirs.update!(source: "inbound", hubspot_deal_id: nil, arr: 12_000)
     sign_in @admin
     get onboarding_en_cours_path
     assert_select ".kanban-card > .onboarding-card-name strong", text: "Garage Beta"
-    assert_select ".kanban-card > details.onboarding-card-details:not([open]) .onboarding-card-am", count: 2
-    assert_select ".kanban-card > details.onboarding-card-details .onboarding-checks", count: 2
+    assert_select ".kanban-card > .onboarding-card-people .onboarding-card-am", count: 2
+    assert_select ".kanban-card > .onboarding-card-people .onboarding-card-csm", count: 2
+    assert_select ".kanban-card > .sales-pro-arr", text: /12 000/
+    assert_select "details.onboarding-card-details .onboarding-card-am", count: 0
+    assert_select ".kanban-card > details.onboarding-card-details:not([open]) .onboarding-checks", count: 2
+    assert_select ".kanban-card > details.onboarding-card-details .onboarding-card-sales", count: 2
     assert_select ".kanban-card > .onboarding-checks", count: 0
   end
 

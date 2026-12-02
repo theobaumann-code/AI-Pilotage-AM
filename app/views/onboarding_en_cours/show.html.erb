@@ -147,23 +147,9 @@
           <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun deal</div>
           <% cards.each do |a| %>
             <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
-              <div class="onboarding-card-name">
-                <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
-                <% if a.inbound? %>
-                  <span class="badge tl">Inbound</span>
-                <% elsif a.deal_url %>
-                  <%= link_to a.deal_url, target: "_blank", rel: "noopener", title: "Ouvrir dans HubSpot", aria: { label: "Ouvrir #{a.deal_name} dans HubSpot" } do %>
-                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-                  <% end %>
-                <% end %>
-              </div>
-              <%# For a lighter board, only the name shows: the card's fields unfold from "Détails". %>
-              <details class="onboarding-card-details">
-              <summary><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> Détails</summary>
-              <div class="onboarding-card-details-body">
-              <%# The AM onboarding the deal heads the card's fields, once: an admin reassigns it right there (the Sales PRO
-                  board shows the same AM). The sales who signed it comes under it. %>
-              <%# Its CSM (CSM team) sits beside it, picked by an admin the same way. %>
+              <%# Always shown: the AM onboarding the deal heads the card, once - an admin reassigns it right there (the Sales
+                  PRO board shows the same AM) -, its CSM beside it, picked by an admin the same way; then its name and ARR.
+                  The other fields unfold from "Détails", for a lighter board. %>
               <div class="onboarding-card-people">
                 <% if @assignable %>
                   <%= form_with url: reassign_onboarding_en_cours_path, class: "onboarding-card-am sales-pro-assign" do %>
@@ -185,6 +171,23 @@
                   <div class="onboarding-card-csm <%= "is-empty" unless a.csm %>"><span class="onboarding-card-csm-tag">CSM</span> <%= a.csm&.name || "À attribuer" %></div>
                 <% end %>
               </div>
+              <div class="onboarding-card-name">
+                <strong><%= a.deal_name || "Deal ##{a.hubspot_deal_id}" %></strong>
+                <% if a.inbound? %>
+                  <span class="badge tl">Inbound</span>
+                <% elsif a.deal_url %>
+                  <%= link_to a.deal_url, target: "_blank", rel: "noopener", title: "Ouvrir dans HubSpot", aria: { label: "Ouvrir #{a.deal_name} dans HubSpot" } do %>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  <% end %>
+                <% end %>
+              </div>
+              <%# An Inbound card shows the ARR typed at its creation; a HubSpot one the ARR estimated on HubSpot. %>
+              <% if a.inbound? %>
+                <% if a.arr %><small class="sales-pro-arr"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR <strong><%= whole_euros(a.arr) %></strong></small><% end %>
+              <% elsif (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
+              <details class="onboarding-card-details">
+              <summary><i class="fa-solid fa-chevron-right" aria-hidden="true"></i> Détails</summary>
+              <div class="onboarding-card-details-body">
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
               <%# The day the onboarding appointment is set for: its AM or an admin picks it, a lecteur reads it. %>
               <% if movable %>
@@ -214,10 +217,6 @@
                   <i class="fa-regular fa-envelope" aria-hidden="true"></i> Envoi des mails : <%= a.mail_sent_on ? l(a.mail_sent_on, format: "%d/%m/%Y") : "non envoyés" %>
                 </small>
               <% end %>
-              <%# An Inbound card shows the ARR typed at its creation; a HubSpot one the ARR estimated on HubSpot. %>
-              <% if a.inbound? %>
-                <% if a.arr %><small class="sales-pro-arr"><i class="fa-solid fa-euro-sign" aria-hidden="true"></i> ARR <strong><%= whole_euros(a.arr) %></strong></small><% end %>
-              <% elsif (arr = @arrs&.dig(a.hubspot_deal_id)) %><%= render "shared/deal_arr", arr: arr %><% end %>
               <%# The checks, all ticked before "Onboarding fait". Saved in JSON (onboarding-checks controller): no reload, so
                   they can be ticked one after the other. %>
               <fieldset class="onboarding-checks" data-controller="onboarding-checks">

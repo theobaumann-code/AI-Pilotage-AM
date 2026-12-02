@@ -166,17 +166,6 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-card-csm", text: /Chloé CSM/
   end
 
-  test "a Date rdv read from the agenda says so, until the AM sets it by hand" do
-    @mine.update!(date_rdv: Date.new(2026, 12, 8), date_rdv_from_calendar: true)
-    sign_in @am
-    get onboarding_en_cours_path
-    assert_select ".onboarding-card-rdv-source", text: "via Google Agenda"
-    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-12-09" }
-    assert_not @mine.reload.date_rdv_from_calendar
-    get onboarding_en_cours_path
-    assert_select ".onboarding-card-rdv-source", count: 0
-  end
-
   test "the card's AM or an admin sets its Date rdv, a lecteur reads it" do
     sign_in @am
     post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-12-03" }

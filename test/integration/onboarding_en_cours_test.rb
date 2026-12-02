@@ -166,6 +166,17 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select ".onboarding-card-csm", text: /Chloé CSM/
   end
 
+  test "a Date rdv read from the agenda says so, until the AM sets it by hand" do
+    @mine.update!(date_rdv: Date.new(2026, 12, 8), date_rdv_from_calendar: true)
+    sign_in @am
+    get onboarding_en_cours_path
+    assert_select ".onboarding-card-rdv-source", text: "via Google Agenda"
+    post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-12-09" }
+    assert_not @mine.reload.date_rdv_from_calendar
+    get onboarding_en_cours_path
+    assert_select ".onboarding-card-rdv-source", count: 0
+  end
+
   test "the card's AM or an admin sets its Date rdv, a lecteur reads it" do
     sign_in @am
     post rdv_onboarding_en_cours_path, params: { assignment_id: @mine.id, date_rdv: "2026-12-03" }
@@ -576,7 +587,8 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       assert_select "#takt-attribution .kanban-column", count: 8
       assert_select "#takt-attribution .kanban-column[data-day='2026-12-01']", count: 0
       assert_select "#takt-attribution .kanban-column[data-day='2026-12-02'].is-today"
-      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 3 attendus/
+      # The campaign's 2 cards spread over its 10 business days, 3 of them gone by today: 0,6 expected, rounded to 1.
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 1 attendus/
       assert_select ".takt-past-toggle a[href=?]", takt_onboarding_en_cours_path(passes: 1), text: /Afficher les 2 jours passés/
 
       get takt_onboarding_en_cours_path(passes: 1)
@@ -593,7 +605,8 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       # Mails sent before the campaign fall in no column.
       assert_select "#takt-mails .takt-day-card", count: 0
       assert_select "#takt-mails .takt-stage-hint", text: /1 deal daté hors de la période/
-      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 3 attendus/
+      # The campaign's 2 cards spread over its 10 business days, 3 of them gone by today: 0,6 expected, rounded to 1.
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 1 attendus/
     end
   end
 end

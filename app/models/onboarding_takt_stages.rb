@@ -27,6 +27,7 @@ class OnboardingTaktStages
     end
     pace = takt.required_pace
     @target = pace && (pace - 1e-9).ceil
+    @expected = takt.expected_assigned
     columns = @days.to_set
     @stages = STAGES.map do |key, (title, hint, date_of)|
       dated = assignments.filter_map { |a| (d = date_of.call(a)) && [ BusinessDays.add(d, 0), a ] }
@@ -53,8 +54,9 @@ class OnboardingTaktStages
     days.select { |day| day <= today }.sum { |day| count(stage, day) }
   end
 
-  # ...against the TAKT over those days (nil without a TAKT).
+  # ...against the cards expected by today: the whole campaign (done + remaining) spread evenly over its business days,
+  # as "Onboarding en cours" shows it (OnboardingTakt#expected_assigned).
   def expected
-    target && target * days.count { |day| day <= today }
+    @expected.round
   end
 end

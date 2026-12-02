@@ -28,7 +28,7 @@
     <% s.stages.each do |stage| %>
       <% done = s.done(stage) %>
       <li><a href="#takt-<%= stage.key %>"><%= stage.title %></a>
-        <span class="badge <%= s.expected.nil? ? "reader" : (done >= s.expected ? "ok" : "ko") %>"><%= done %><% if s.expected %> / <%= s.expected %> attendus<% end %></span></li>
+        <span class="badge <%= done >= s.expected ? "ok" : "ko" %>"><%= done %> / <%= s.expected %> attendus</span></li>
     <% end %>
   </ul>
   <% if past_count.positive? %>

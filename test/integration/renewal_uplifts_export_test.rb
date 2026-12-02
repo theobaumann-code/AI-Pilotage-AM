@@ -204,6 +204,29 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
     assert_in_delta row["projectedArr"], row["projectedByRisk"].values.sum, 0.01
   end
 
+  test "terminations opt-in lists the Suivi des résiliations deals, upsells on their way and exclusions included" do
+    to_terminate = @company.produit_deals.create!(produit: "Mutuelle", college: "Cadre", assureur: "AXA",
+      identifiant: "123456789", statut_renouvellement: "En cours", a_resilier: true)
+    upsell = @company.upsell_deals.create!(produit: "Mutuelle", nombre_salaries: 10, statut_signature: "Go Client", probabilite_signature: 80)
+    @company.upsell_deals.create!(produit: "Prévoyance", nombre_salaries: 10, statut_signature: "Non démarré", probabilite_signature: 10)
+    new_contract = ProduitDeal.find_by!(statut_renouvellement: "Nouveau contrat")
+    TerminationExclusion.create!(deal: new_contract, kind: "excluded", reason: "Autre fiche BO", user: @company.user)
+    TerminationExclusion.create!(deal: to_terminate, kind: "signed", user: @company.user)
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026 }, headers: auth
+    assert_not response.parsed_body.key?("terminationRows")
+    assert_no_difference [ "Deal.count", "TerminationExclusion.count" ] do
+      get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_terminations: "true" }, headers: auth
+    end
+    assert_response :success
+    rows = response.parsed_body["terminationRows"].index_by { |row| row["id"] }
+    assert_equal [ new_contract, to_terminate, upsell ].map { |d| d.id.to_s }.sort, rows.keys.sort
+    assert_equal({ "kind" => "produit", "status" => "En cours", "aResilier" => true, "externalId" => "123456789",
+                   "college" => "Cadre", "excluded" => false, "forcedSigned" => true, "accountManager" => "Export reader" },
+                 rows[to_terminate.id.to_s].slice("kind", "status", "aResilier", "externalId", "college", "excluded", "forcedSigned", "accountManager"))
+    assert rows[new_contract.id.to_s]["excluded"]
+    assert_equal [ "upsell", "Go Client", false, nil ], rows[upsell.id.to_s].values_at("kind", "status", "aResilier", "college")
+  end
+
   private
 
   def auth

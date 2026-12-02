@@ -52,6 +52,14 @@ module Internal
       if include_active
         data[:activeRows] = active.map { |deal| renewal_row(deal).merge(churnRiskPercent: deal.risque_churn.to_f) }
       end
+      # The "Suivi des résiliations" list (produits "A résilier" or "Nouveau contrat", upsells on their way): OSP tools'
+      # "Suivi des deals" puts their clients in its anticipated flow until a termination letter shows in the BO.
+      if params[:include_terminations] == "true"
+        followed = ResiliationsEnAttenteController.followed_deals
+        # Set aside by hand: excluded from the follow-up, or forced as already terminated (letter outside the BO).
+        set_aside = TerminationExclusion.where(deal_id: followed.map(&:id)).pluck(:deal_id, :kind).to_h
+        data[:terminationRows] = followed.map { |deal| termination_row(deal, set_aside[deal.id]) }
+      end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
         # Same weights as the unfiltered product table. Other statuses are only
@@ -103,6 +111,16 @@ module Internal
         college: deal.college, insurer: deal.assureur, externalId: deal.identifiant,
         status: deal.statut_renouvellement, ratePercent: deal.taux.to_f,
         updatedAt: deal.updated_at.iso8601 }
+    end
+
+    def termination_row(deal, set_aside)
+      upsell = deal.is_a?(UpsellDeal)
+      { id: deal.id.to_s, kind: upsell ? "upsell" : "produit", clientName: deal.company.name, product: deal.produit,
+        college: upsell ? nil : deal.college, insurer: upsell ? nil : deal.assureur,
+        externalId: upsell ? nil : deal.identifiant,
+        status: upsell ? deal.statut_signature : deal.statut_renouvellement, aResilier: !upsell && deal.a_resilier,
+        accountManager: deal.effective_user&.name, excluded: set_aside == TerminationExclusion::EXCLUDED,
+        forcedSigned: set_aside == TerminationExclusion::FORCED_SIGNED, updatedAt: deal.updated_at.iso8601 }
     end
 
     def authenticate_reader!

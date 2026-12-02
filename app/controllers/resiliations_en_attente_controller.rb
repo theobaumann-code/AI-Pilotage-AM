@@ -34,12 +34,18 @@ class ResiliationsEnAttenteController < ApplicationController
   before_action :require_admin!, only: :sync
   before_action :set_followed_deal, only: [ :exclude, :reinstate ]
 
+  # Every deal the rubric follows, whoever its AM: also exported to OSP tools' "Suivi des deals"
+  # (Internal::RenewalUpliftsController, include_terminations) so both list the same produits.
+  def self.followed_deals
+    ProduitDeal.includes(company: :user)
+      .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a +
+      UpsellDeal.includes(:user, company: :user).where(statut_signature: UPSELL_STATUTS).to_a
+  end
+
   def show
     @last_synced_at = AppSetting.instance.pending_terminations_synced_at || BiPendingTermination.last_synced_at
     @live = PendingTerminationsLive.new.read
-    deals = ProduitDeal.includes(company: :user)
-      .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a +
-      UpsellDeal.includes(:user, company: :user).where(statut_signature: UPSELL_STATUTS).to_a
+    deals = self.class.followed_deals
     @every_am = sees_every_am?
     deals = deals.select { |d| d.effective_user == current_user } unless @every_am
     matches = BiPendingTermination.matches_for(deals, @live.rows)

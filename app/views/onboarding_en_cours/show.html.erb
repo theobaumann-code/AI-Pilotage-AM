@@ -93,6 +93,10 @@
           <%= number_field_tag :onboarding_pending_conversion_rate, @setting.onboarding_pending_conversion_rate.to_f, min: 0, max: 100, step: 0.1, id: nil %></label>
         <label>Taux de conversion des GO (%)
           <%= number_field_tag :onboarding_go_conversion_rate, @setting.onboarding_go_conversion_rate, min: 0, max: 100, id: nil %></label>
+        <label>Délai attribution → rdv (jours ouvrés, TAKT par étape)
+          <%= number_field_tag :onboarding_rdv_lag_days, @setting.onboarding_rdv_lag_days, min: 0, max: 60, id: nil %></label>
+        <label>Délai rdv → envoi des mails (jours ouvrés, TAKT par étape)
+          <%= number_field_tag :onboarding_mail_lag_days, @setting.onboarding_mail_lag_days, min: 0, max: 60, id: nil %></label>
         <%= submit_tag "Enregistrer", class: "ui-button-secondary" %>
       <% end %>
     </details>

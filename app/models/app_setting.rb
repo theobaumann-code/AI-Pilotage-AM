@@ -1,6 +1,7 @@
 class AppSetting < ApplicationRecord
   # "Onboarding en cours", TAKT (OnboardingTakt).
   validates :onboarding_delay_days, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 120 }
+  validates :onboarding_rdv_lag_days, :onboarding_mail_lag_days, numericality: { only_integer: true, in: 0..60 }
   validates :onboarding_deadline, :onboarding_signed_since, presence: true
   validates :onboarding_go_conversion_rate, numericality: { only_integer: true, in: 0..100 }
   validates :onboarding_pending_conversion_rate, numericality: { in: 0..100 }

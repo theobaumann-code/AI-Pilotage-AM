@@ -105,7 +105,7 @@ class OnboardingEnCoursController < ApplicationController
 
     setting = AppSetting.instance
     if setting.update(params.permit(:onboarding_delay_days, :onboarding_deadline, :onboarding_signed_since, :onboarding_go_conversion_rate,
-                                 :onboarding_pending_conversion_rate))
+                                 :onboarding_pending_conversion_rate, :onboarding_rdv_lag_days, :onboarding_mail_lag_days))
       redirect_to onboarding_en_cours_path(request.query_parameters), notice: "Paramètres du TAKT enregistrés."
     else
       redirect_to onboarding_en_cours_path, alert: setting.errors.full_messages.to_sentence

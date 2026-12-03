@@ -11,7 +11,8 @@
 <p class="section-sub">
   Chaque étape de l'onboarding, jour ouvré par jour ouvré, de <%= short.call(@setting.onboarding_signed_since) %> au
   <%= short.call(@setting.onboarding_deadline) %> (paramètres du TAKT d'« Onboarding en cours »). Un jour passé, aujourd'hui
-  compris, est en alerte quand il compte moins de deals que le TAKT. Les jours passés sont masqués par défaut.
+  compris, est en alerte quand il compte moins de deals que le TAKT. Chaque étape garde le même TAKT, mais ses attendus
+  sont décalés du délai qui la sépare de l'attribution (J+n, paramètres du TAKT). Les jours passés sont masqués par défaut.
 </p>
 
 <div class="section-card takt-stages-summary" id="takt-stages">
@@ -27,8 +28,11 @@
   <ul class="takt-stages-totals">
     <% s.stages.each do |stage| %>
       <% done = s.done(stage) %>
+      <% expected = s.expected(stage) %>
       <li><a href="#takt-<%= stage.key %>"><%= stage.title %></a>
-        <span class="badge <%= done >= s.expected ? "ok" : "ko" %>"><%= done %> / <%= s.expected %> attendus</span></li>
+        <span class="badge <%= done >= expected ? "ok" : "ko" %>"
+              <% if stage.lag.positive? %>title="Attendus décalés de <%= stage.lag %> jour<%= "s" if stage.lag > 1 %> ouvré<%= "s" if stage.lag > 1 %> après l'attribution"<% end %>><%= done %> / <%= expected %> attendus</span>
+        <% if stage.lag.positive? %><small class="takt-stage-hint">J+<%= stage.lag %></small><% end %></li>
     <% end %>
   </ul>
   <% if past_count.positive? %>

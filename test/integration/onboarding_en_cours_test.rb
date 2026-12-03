@@ -404,6 +404,13 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal 80, AppSetting.instance.reload.onboarding_go_conversion_rate
     patch settings_onboarding_en_cours_path, params: { onboarding_delay_days: 0 }
     assert_equal 5, AppSetting.instance.reload.onboarding_delay_days
+
+    get onboarding_en_cours_path
+    assert_select ".takt-settings input[name=onboarding_rdv_lag_days][value='0']"
+    patch settings_onboarding_en_cours_path, params: { onboarding_rdv_lag_days: 3, onboarding_mail_lag_days: 2 }
+    assert_equal [ 3, 2 ], AppSetting.instance.reload.values_at(:onboarding_rdv_lag_days, :onboarding_mail_lag_days)
+    patch settings_onboarding_en_cours_path, params: { onboarding_mail_lag_days: -1 }
+    assert_equal 2, AppSetting.instance.reload.onboarding_mail_lag_days
   end
 
   test "counts each AM's onboardings to start or in progress" do
@@ -630,6 +637,19 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
       assert_select "#takt-mails .takt-stage-hint", text: /1 deal daté hors de la période/
       # The campaign's 2 cards spread over its 10 business days, 3 of them gone by today: 0,6 expected, rounded to 1.
       assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 1 attendus/
+
+      # Appointments 2 business days after attribution, mails 1 more: same TAKT, expected shifted by the lags.
+      AppSetting.instance.update!(onboarding_rdv_lag_days: 2, onboarding_mail_lag_days: 1)
+      get takt_onboarding_en_cours_path(passes: 1)
+      assert_select ".takt-stages-target strong", text: "1"
+      assert_select ".takt-stages-totals li", text: /Attribution des deals\s+2 \/ 1 attendus/
+      # Rdv: 1 business day gone by at J-2 (0,2 expected); mails: none at J-3.
+      assert_select ".takt-stages-totals li", text: /Onboarding par jour\s+0 \/ 0 attendus\s+J\+2/
+      assert_select ".takt-stages-totals li", text: /Envoi des mails\s+0 \/ 0 attendus\s+J\+3/
+      # The first days of the campaign, before a card can reach the step, are never under the TAKT.
+      assert_select "#takt-rdv .kanban-column.is-under", count: 1
+      assert_select "#takt-rdv .kanban-column[data-day='2026-12-02'].is-under"
+      assert_select "#takt-mails .kanban-column.is-under", count: 0
     end
   end
 end

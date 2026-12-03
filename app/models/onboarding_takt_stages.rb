@@ -11,7 +11,7 @@ class OnboardingTaktStages
 
   STAGES = {
     attribution: [ "Attribution des deals", "date d'attribution du deal à un AM", ->(a) { a.created_at.in_time_zone("Europe/Paris").to_date } ],
-    rdv: [ "Pose des rdv d'onboarding", "« Date rdv » de la carte", ->(a) { a.date_rdv } ],
+    rdv: [ "Onboarding par jour", "« Date rdv » de la carte", ->(a) { a.date_rdv } ],
     mails: [ "Envoi des mails", "« Envoi des mails » de la carte", ->(a) { a.mail_sent_on } ]
   }.freeze
 

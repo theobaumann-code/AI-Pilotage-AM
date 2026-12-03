@@ -114,7 +114,23 @@ document.addEventListener("keydown", (event) => {
 
 // Checking a box submits its form immediately. Dismiss the menu before Turbo starts the visit.
 document.addEventListener("submit", (event) => {
+  // Already sent: a deferred filter closed by it mustn't send it a second time.
+  event.target.querySelectorAll(".checklist-filter[data-dirty]").forEach((filter) => delete filter.dataset.dirty);
   event.target.querySelectorAll(openChecklistFilter).forEach(closeChecklistFilter);
+}, true);
+
+// A deferred filter (data-deferred-submit: the onboarding rubrics) lets several boxes be ticked, or a date typed in full,
+// before applying: its form is sent once the menu closes - a click outside, Escape, its summary - if anything changed
+// in it. Enter, or its "Appliquer" button, sends it at once.
+document.addEventListener("change", (event) => {
+  const filter = event.target.closest?.(".checklist-filter[data-deferred-submit]");
+  if (filter) filter.dataset.dirty = "true";
+});
+document.addEventListener("toggle", (event) => {
+  const filter = event.target;
+  if (!filter.matches?.(".checklist-filter[data-deferred-submit]") || filter.open || filter.dataset.dirty !== "true") return;
+  delete filter.dataset.dirty;
+  filter.closest("form")?.requestSubmit();
 }, true);
 
 // Keep cached pages folded when Turbo restores them.

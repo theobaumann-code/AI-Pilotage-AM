@@ -244,6 +244,13 @@ class RenewalUpliftsExportTest < ActionDispatch::IntegrationTest
                    "onboardingStep" => "Onboarding à faire", "onboardingAt" => nil, "assignedAt" => dated.created_at.iso8601 },
                  rows.first)
     assert_equal [ nil, "inbound", nil ], rows.last.values_at("hubspotDealId", "source", "dateRdv")
+    # Renewals ("Nouveau contrat" companies): the mail date of their Démarches de renouvellement card.
+    assert_equal [ { "clientName" => "Export test", "step" => NewContractOnboarding::STEPS.first, "mailSentOn" => nil } ],
+                 response.parsed_body["renewOnboardingRows"]
+    NewContractOnboarding.create!(company: @company, step: "Signature en attente", mail_sent_on: Date.new(2026, 11, 20))
+    get "/api/internal/renewal-uplifts", params: { campaign_year: 2026, include_onboardings: "true" }, headers: auth
+    assert_equal [ { "clientName" => "Export test", "step" => "Signature en attente", "mailSentOn" => "2026-11-20" } ],
+                 response.parsed_body["renewOnboardingRows"]
   end
 
   private

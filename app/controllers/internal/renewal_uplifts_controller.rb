@@ -64,6 +64,7 @@ module Internal
       # "Suivi des deals" ranks the signed contracts still to set up by it.
       if params[:include_onboardings] == "true"
         data[:onboardingRows] = HubspotDealAssignment.order(:id).map { |card| onboarding_row(card) }
+        data[:renewOnboardingRows] = renew_onboarding_rows
       end
       if include_in_progress
         data[:inProgressRows] = deals.select { |deal| deal.statut_renouvellement == "En cours" }.map { |deal| renewal_row(deal) }
@@ -132,6 +133,17 @@ module Internal
       { hubspotDealId: card.hubspot_deal_id, dealName: card.deal_name, source: card.source,
         dateRdv: card.date_rdv&.iso8601, onboardingStep: card.onboarding_step, onboardingAt: card.onboarding_at&.iso8601,
         assignedAt: card.created_at.iso8601 }
+    end
+
+    # One row per company with a "Nouveau contrat" (a card of Démarches de renouvellement): its step and the day its
+    # mails were sent, which OSP tools' "Suivi des deals" uses to order renewals (an acquisition uses its appointment).
+    def renew_onboarding_rows
+      companies = Company.where(id: ProduitDeal.where(statut_renouvellement: "Nouveau contrat").select(:company_id)).order(:id)
+      onboardings = NewContractOnboarding.where(company_id: companies.map(&:id)).index_by(&:company_id)
+      companies.map do |company|
+        o = onboardings[company.id]
+        { clientName: company.name, step: o&.step || NewContractOnboarding::STEPS.first, mailSentOn: o&.mail_sent_on&.iso8601 }
+      end
     end
 
     def authenticate_reader!

@@ -45,12 +45,15 @@ module OnboardingCapacity
     projected = projected_cards(cards, projection, holder)
     pending = cards.reject { |c| projected.include?(c.id) }.group_by(&holder).transform_values(&:size)
     already = cards.select { |c| projected.include?(c.id) }.group_by(&holder).transform_values(&:size)
-    rows = projection.rows.select do |r|
+    all_rows = projection.rows
+    rows = all_rows.select do |r|
       user = r[:holder].user
       user && !r[:holder].departing && user.poste.in?(postes) && (@every_am || user == current_user)
     end
+    recruit_rows = recruit_rows_by_user(all_rows)
     rows.map do |r|
       user = r[:holder].user
+      r = recruit_rows.fetch(user.id, r)
       expected = user.expected_arr_amount(@arr_tier_amounts)
       { user: user, role: user.poste, limit: r[:limit], comptes: r[:comptes], remaining: r[:remaining],
         cards: pending[user.id].to_i + already[user.id].to_i,
@@ -73,9 +76,30 @@ module OnboardingCapacity
     return Set.new if ids.empty? || entries_by_user_pro.empty?
 
     links = open_cards_bo_links
+    recruit_keys = recruit_keys_by_user(projection.holders)
     cards.select do |card|
-      links.fetch(card.hubspot_deal_id.to_s, []).any? { |id| entries_by_user_pro[id]&.key == "user:#{card.public_send(holder)}" }
+      holder_id = card.public_send(holder)
+      keys = [ "user:#{holder_id}", recruit_keys[holder_id] ].compact
+      links.fetch(card.hubspot_deal_id.to_s, []).any? { |id| entries_by_user_pro[id]&.key.in?(keys) }
     end.to_set(&:id)
+  end
+
+  # Someone hired ahead of their arrival: the projection plans them as a recruit (Projection::Recruit) who holds their
+  # future accounts, while the user profile created for them early holds none. Their capacity row then reads the
+  # recruit's (ceiling, projected accounts, ARR). Matched on the name. user id => the recruit's projection row.
+  def recruit_rows_by_user(all_rows)
+    recruit_keys = recruit_keys_by_user(all_rows.map { |r| r[:holder] })
+    by_key = all_rows.index_by { |r| r[:holder].key }
+    recruit_keys.transform_values { |key| by_key[key] }
+  end
+
+  # user id => the key of the recruit standing for them among `holders` (see recruit_rows_by_user).
+  def recruit_keys_by_user(holders)
+    recruits = holders.select(&:recruit?).index_by { |h| capacity_fold(h.name).squish }
+    holders.select(&:user).each_with_object({}) do |h, map|
+      recruit = recruits[capacity_fold(h.user.name).squish]
+      map[h.user.id] = recruit.key if recruit
+    end
   end
 
   # DealBoLinks of every card not done (@open_cards), read once for both projections; empty when the BI can't be read.

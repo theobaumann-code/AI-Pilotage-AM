@@ -291,6 +291,21 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_select "#capacite-csm", count: 0
   end
 
+  test "a CSM hired ahead of their arrival reads the projection's recruit of the same name" do
+    csm = User.create!(email: "csm2-onb@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
+    future = User.create!(email: "tala-onb@sidecare.com", name: "Tala Future", active: true, poste: User::POSTE_CSM, reader: true)
+    recruit = Projection::Recruit.create!(name: "Tala  future", suivi: "csm", role: "CSM")
+    2.times do |i|
+      BiAccount.create!(kind: "set", bi_id: 7100 + i, name: "Compte Tala #{i}", csm_email: csm.email, contracts_count: 1, synced_at: Time.current)
+      Projection::Move.create!(suivi: "csm", kind: "set", bi_id: 7100 + i, action: "assign", recruit: recruit, original_am_email: csm.email)
+    end
+    @mine.update!(csm: future)
+    sign_in @admin
+    get capacite_onboarding_path
+    rows = css_select("#capacite-csm tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+    assert_includes rows, [ "Tala Future", "CSM", "50", "2", "48", "1", "1", "47" ]
+  end
+
   test "shows the TAKT of the remaining onboardings and each card's deadline, without HubSpot too" do
     sign_in @am
     get onboarding_en_cours_path

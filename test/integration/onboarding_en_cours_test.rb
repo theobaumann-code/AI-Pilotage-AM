@@ -43,6 +43,15 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Garage Beta" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
     get onboarding_en_cours_path(q: "garage")
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
+
+    csm = User.create!(email: "csm-filter@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
+    @theirs.update!(csm: csm)
+    get onboarding_en_cours_path
+    assert_select "input[name='csms[]'][value=?]", "Chloé CSM"
+    get onboarding_en_cours_path(csms: [ "Chloé CSM" ])
+    assert_equal [ [], [ "Pharmacie Epsilon" ] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
+    get onboarding_en_cours_path(csms: [ "Sans CSM" ])
+    assert_equal [ [ "Garage Beta" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
   end
 
   test "an AM sees and moves only their own deals" do

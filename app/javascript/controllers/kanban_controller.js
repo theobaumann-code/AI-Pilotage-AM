@@ -7,6 +7,7 @@ export default class extends Controller {
   static targets = ["column"]
 
   connect() {
+    this.element.addEventListener("pointerdown", this.holdStill, true)
     this.element.addEventListener("dragstart", this.dragStart)
     this.element.addEventListener("dragend", this.dragEnd)
     this.columnTargets.forEach((column) => {
@@ -17,6 +18,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.element.removeEventListener("pointerdown", this.holdStill, true)
     this.element.removeEventListener("dragstart", this.dragStart)
     this.element.removeEventListener("dragend", this.dragEnd)
     this.columnTargets.forEach((column) => {
@@ -24,6 +26,22 @@ export default class extends Controller {
       column.removeEventListener("dragleave", this.dragLeave)
       column.removeEventListener("drop", this.drop)
     })
+  }
+
+  // A draggable card swallows clicks that move by a pixel (they start a drag) and won't let a date field be typed in:
+  // pressed on a control - a check's label, a date, a select, a note -, the card stops being draggable until released.
+  holdStill = (event) => {
+    if (!event.target.closest("input, select, textarea, button, label, summary, a, [contenteditable]")) return
+    const card = event.target.closest(".kanban-card[draggable='true']")
+    if (!card) return
+    card.draggable = false
+    const release = () => {
+      card.draggable = true
+      document.removeEventListener("pointerup", release, true)
+      document.removeEventListener("pointercancel", release, true)
+    }
+    document.addEventListener("pointerup", release, true)
+    document.addEventListener("pointercancel", release, true)
   }
 
   dragStart = (event) => {

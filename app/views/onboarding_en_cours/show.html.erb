@@ -2,6 +2,8 @@
 <% keep_scroll_on_table_reloads %>
 <% day = ->(t) { l(t.in_time_zone("Europe/Paris").to_date, format: "%d/%m/%Y") } %>
 <% movable = !current_user.read_only? %>
+<% date_save = { controller: "date-save", action: "submit->date-save#commit" } %>
+<% date_save_input = { date_save_target: "input", action: "input->date-save#queue change->date-save#queue blur->date-save#commit" } %>
 
 <%= page_header eyebrow: "Onboarding", title: "Onboarding en cours" %>
 <%= render "onboarding_en_cours/tabs" %>
@@ -110,12 +112,12 @@
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
         <%= preserved_query_fields("q", "origins", "roles", "ams", *OnboardingEnCoursController::DATE_FILTERS.keys.flat_map { |p| [ p, "#{p}_du", "#{p}_au" ] }) %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
-        <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
+        <%= render "shared/checklist_filter", defer: true, param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
         <%= render "date_filter", filter: @date_filters["rdv"], legend: "Date rdv" %>
         <%= render "date_filter", filter: @date_filters["mail"], legend: "Date mail" %>
         <% if @every_am %>
-          <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
-          <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+          <%= render "shared/checklist_filter", defer: true, param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
+          <%= render "shared/checklist_filter", defer: true, param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
         <% end %>
       <% end %>
       <%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here, as "+ Nouveau produit" does in
@@ -197,11 +199,12 @@
               <small class="onboarding-card-sales"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> <%= a.inbound? ? "Source" : "Sales" %> : <%= a.sales_name || "inconnu" %></small>
               <%# The day the onboarding appointment is set for: its AM or an admin picks it, a lecteur reads it. %>
               <% if movable %>
-                <%= form_with url: rdv_onboarding_en_cours_path, class: "onboarding-card-rdv #{"is-empty" unless a.date_rdv}" do %>
+                <%# Saved in JSON once the date is typed in full (date-save controller): no reload, cards filled in a row. %>
+                <%= form_with url: rdv_onboarding_en_cours_path, class: "onboarding-card-rdv #{"is-empty" unless a.date_rdv}", data: date_save do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <label>
-                    <i class="fa-regular fa-calendar<%= "-xmark" unless a.date_rdv %>" aria-hidden="true"></i> Date rdv<% unless a.date_rdv %> <span class="onboarding-card-rdv-todo">À compléter</span><% end %><% if a.date_rdv && a.date_rdv_from_calendar %> <span class="onboarding-card-rdv-source" title="Lue dans l'agenda Google du sales (réunion « Onboarding … »)">via Google Agenda</span><% end %>
-                    <%= date_field_tag :date_rdv, a.date_rdv, id: nil, aria: { label: "Date rdv de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                    <i class="fa-regular fa-calendar<%= "-xmark" unless a.date_rdv %>" aria-hidden="true"></i> Date rdv <span class="onboarding-card-rdv-todo" data-date-save-when-empty <%= "hidden" if a.date_rdv %>>À compléter</span><% if a.date_rdv && a.date_rdv_from_calendar %> <span class="onboarding-card-rdv-source" title="Lue dans l'agenda Google du sales (réunion « Onboarding … »)">via Google Agenda</span><% end %>
+                    <%= date_field_tag :date_rdv, a.date_rdv, id: nil, aria: { label: "Date rdv de #{a.deal_name}" }, data: date_save_input %>
                   </label>
                 <% end %>
               <% else %>
@@ -211,11 +214,11 @@
               <% end %>
               <%# The day the onboarding mails were sent, counted in "TAKT par étape": set like the Date rdv. %>
               <% if movable %>
-                <%= form_with url: mail_onboarding_en_cours_path, class: "onboarding-card-rdv onboarding-card-mail" do %>
+                <%= form_with url: mail_onboarding_en_cours_path, class: "onboarding-card-rdv onboarding-card-mail", data: date_save do %>
                   <%= hidden_field_tag :assignment_id, a.id, id: nil %>
                   <label>
                     <i class="fa-regular fa-envelope" aria-hidden="true"></i> Envoi des mails
-                    <%= date_field_tag :mail_sent_on, a.mail_sent_on, id: nil, aria: { label: "Envoi des mails de #{a.deal_name}" }, onchange: "this.form.requestSubmit()" %>
+                    <%= date_field_tag :mail_sent_on, a.mail_sent_on, id: nil, aria: { label: "Envoi des mails de #{a.deal_name}" }, data: date_save_input %>
                   </label>
                 <% end %>
               <% else %>

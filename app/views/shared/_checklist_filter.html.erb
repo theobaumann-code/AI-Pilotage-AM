@@ -6,7 +6,10 @@
    else
      selected.any? ? "#{legend} (#{selected.size})" : legend
    end %>
-<details class="checklist-filter">
+<%# defer: several boxes are ticked in a row, the filter applying when its menu closes (see application.js) - instead
+    of a reload, and the menu closing, at each box. %>
+<% defer = local_assigns[:defer] %>
+<details class="checklist-filter" <%= "data-deferred-submit" if defer %>>
   <summary class="checklist-filter-toggle <%= "active" if selected.any? %>" <%= tag.attributes("aria-label": "#{legend} : #{toggle_label}") if empty_label %>>
     <span class="checklist-filter-label"><%= toggle_label %></span>
     <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
@@ -15,7 +18,7 @@
     <div class="checklist-filter-options">
       <% options.each do |opt| %>
         <label class="checklist-filter-option">
-          <%= check_box_tag "#{param_name}[]", opt, selected.include?(opt), id: nil, onchange: "this.form.requestSubmit()" %>
+          <%= check_box_tag "#{param_name}[]", opt, selected.include?(opt), id: nil, onchange: ("this.form.requestSubmit()" unless defer) %>
           <%= opt %>
         </label>
       <% end %>

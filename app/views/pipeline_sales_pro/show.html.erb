@@ -40,18 +40,18 @@
         <span class="filter-field-label" aria-hidden="true">Étapes</span>
         <%# The empty value keeps "etapes" in the URL once every box is unticked: no stage, rather than the default ones. %>
         <%= hidden_field_tag "etapes[]", "", id: nil %>
-        <%= render "shared/checklist_filter", param_name: "etapes", options: @board.stages.map(&:label), selected: @stage_labels,
+        <%= render "shared/checklist_filter", defer: true, param_name: "etapes", options: @board.stages.map(&:label), selected: @stage_labels,
               legend: "Étapes", empty_label: "Aucune" %>
       </div>
       <div class="filter-field">
         <span class="filter-field-label" aria-hidden="true">Sales</span>
-        <%= render "shared/checklist_filter", param_name: "sales", options: @board.owner_options, selected: @owners, legend: "Sales", empty_label: "Tous" %>
+        <%= render "shared/checklist_filter", defer: true, param_name: "sales", options: @board.owner_options, selected: @owners, legend: "Sales", empty_label: "Tous" %>
       </div>
       <div class="filter-field">
         <span class="filter-field-label" aria-hidden="true">AM attribué</span>
         <%# The empty value keeps "am" in the URL once every box is unticked: every AM, rather than the default "Sans AM". %>
         <%= hidden_field_tag "am[]", "", id: nil %>
-        <%= render "shared/checklist_filter", param_name: "am", options: @board.am_options, selected: @ams, legend: "AM attribué", empty_label: "Tous" %>
+        <%= render "shared/checklist_filter", defer: true, param_name: "am", options: @board.am_options, selected: @ams, legend: "AM attribué", empty_label: "Tous" %>
       </div>
       <label class="filter-field">
         <span class="filter-field-label">Exclusion</span>

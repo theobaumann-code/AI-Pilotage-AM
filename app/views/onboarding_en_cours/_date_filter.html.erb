@@ -1,9 +1,10 @@
 <%# A card date filter ("Date rdv", "Date mail"): every card, those with the date, those still without it, or a period
-    (from, to, either one alone) - a period keeps only cards dated within it. filter: OnboardingEnCoursController::DateFilter. %>
+    (from, to, either one alone) - a period keeps only cards dated within it. filter: OnboardingEnCoursController::DateFilter.
+    Applied when its menu closes (data-deferred-submit, see application.js) or on Enter: never while a date is typed. %>
 <% f = filter %>
 <% period = [ ("du #{l(f.from, format: "%d/%m")}" if f.from), ("au #{l(f.to, format: "%d/%m")}" if f.to) ].compact.join(" ") %>
 <% toggle = f.state == "sans" ? "#{legend} : à compléter" : (period.present? ? "#{legend} #{period}" : (f.state == "avec" ? "#{legend} : renseignée" : legend)) %>
-<details class="checklist-filter date-filter">
+<details class="checklist-filter date-filter" data-deferred-submit>
   <summary class="checklist-filter-toggle <%= "active" if f.active? %>">
     <span class="checklist-filter-label"><%= toggle %></span>
     <i class="fa-solid fa-chevron-down checklist-filter-caret"></i>
@@ -12,15 +13,14 @@
     <div class="checklist-filter-options">
       <% { "" => "Toutes", "avec" => "Renseignée", "sans" => "À compléter" }.each do |value, label| %>
         <label class="checklist-filter-option">
-          <%= radio_button_tag f.param, value, f.state == value, id: nil, onchange: "this.form.requestSubmit()" %> <%= label %>
+          <%= radio_button_tag f.param, value, f.state == value, id: nil %> <%= label %>
         </label>
       <% end %>
     </div>
-    <% unless f.state == "sans" %>
-      <div class="date-filter-period">
-        <label>Du <%= date_field_tag "#{f.param}_du", f.from, id: nil, "aria-label": "#{legend} à partir du", onchange: "this.form.requestSubmit()" %></label>
-        <label>au <%= date_field_tag "#{f.param}_au", f.to, id: nil, "aria-label": "#{legend} jusqu'au", onchange: "this.form.requestSubmit()" %></label>
-      </div>
-    <% end %>
+    <div class="date-filter-period">
+      <label>Du <%= date_field_tag "#{f.param}_du", f.from, id: nil, "aria-label": "#{legend} à partir du" %></label>
+      <label>au <%= date_field_tag "#{f.param}_au", f.to, id: nil, "aria-label": "#{legend} jusqu'au" %></label>
+    </div>
+    <button type="submit" class="ui-button checklist-filter-apply">Appliquer</button>
   </div>
 </details>

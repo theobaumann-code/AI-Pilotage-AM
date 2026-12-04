@@ -25,6 +25,12 @@ class User < ApplicationRecord
   # portfolio can't simply be deleted (unlike the original's blind wipe); reassign or deactivate instead.
   # A deleted AM's signed HubSpot deals go back to "à attribuer" on the Sales PRO board.
   has_many :hubspot_deal_assignments, dependent: :destroy
+  # "Démarches de renouvellement": the AM who follows this AM's cards while they are away or gone, the companies
+  # keeping their owner (and so their NRR). See #handles?.
+  belongs_to :transition_user, class_name: "User", optional: true
+  has_many :transition_for, class_name: "User", foreign_key: :transition_user_id, inverse_of: :transition_user,
+    dependent: :nullify
+  validate :transition_user_assignable, if: :transition_user_id_changed?
 
   # Two independent things describe a user:
   # - their RÔLE in the organisation ("poste": AM, KAM, TL AM...), which drives the business side - account ceilings,
@@ -209,7 +215,19 @@ class User < ApplicationRecord
     admin? || kam?
   end
 
+  # Whether this user follows the cards of `owner` in "Démarches de renouvellement": their own, or those of an AM
+  # who named them transition AM.
+  def handles?(owner)
+    owner.present? && (owner.id == id || owner.transition_user_id == id)
+  end
+
   private
+
+  def transition_user_assignable
+    return if transition_user.nil?
+    return errors.add(:transition_user, "ne peut pas être l'AM lui-même") if transition_user_id == id
+    errors.add(:transition_user, "doit être un utilisateur actif non lecteur") unless User.assignable.exists?(transition_user_id)
+  end
 
   # A newcomer created without an explicit access gets the one their role suggests; one created without a role is an
   # AM unless they come in as admin or lecteur - the usual case.

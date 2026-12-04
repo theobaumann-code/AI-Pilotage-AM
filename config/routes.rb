@@ -46,6 +46,7 @@ Rails.application.routes.draw do
     post :reinstate
     post :onboarding_step
     post :onboarding_mail_date
+    post :transition
   end
   # "Dashboard CSM" moved on 2026-11-19 to the CSM section of the KAM toolbox (ai-prezantichurn): its old URLs, and
   # their sub-pages, send bookmarks there.

@@ -31,15 +31,15 @@ class ResiliationsEnAttenteController < ApplicationController
   TYPE_RENEWAL = "Renouvellement".freeze
   TYPE_UPSELL = "Upsell".freeze
 
-  before_action :require_admin!, only: :sync
+  before_action :require_admin!, only: [ :sync, :transition ]
   before_action :set_followed_deal, only: [ :exclude, :reinstate ]
 
   # Every deal the rubric follows, whoever its AM: also exported to OSP tools' "Suivi des deals"
   # (Internal::RenewalUpliftsController, include_terminations) so both list the same produits.
   def self.followed_deals
-    ProduitDeal.includes(company: :user)
+    ProduitDeal.includes(company: { user: :transition_user })
       .where("deals.a_resilier OR deals.statut_renouvellement = ?", "Nouveau contrat").to_a +
-      UpsellDeal.includes(:user, company: :user).where(statut_signature: UPSELL_STATUTS).to_a
+      UpsellDeal.includes({ user: :transition_user }, company: { user: :transition_user }).where(statut_signature: UPSELL_STATUTS).to_a
   end
 
   def show
@@ -47,7 +47,8 @@ class ResiliationsEnAttenteController < ApplicationController
     @live = PendingTerminationsLive.new.read
     deals = self.class.followed_deals
     @every_am = sees_every_am?
-    deals = deals.select { |d| d.effective_user == current_user } unless @every_am
+    # An AM also follows the cards of the AMs who named them transition AM (User#handles?).
+    deals = deals.select { |d| current_user.handles?(d.effective_user) } unless @every_am
     matches = BiPendingTermination.matches_for(deals, @live.rows)
     latest = matches.transform_values(&:first)
     # The client's BO page (its name links to it): the user pro or company set of that name, otherwise the company
@@ -74,8 +75,14 @@ class ResiliationsEnAttenteController < ApplicationController
     # The table's form always sends lettres[] (blank when nothing is checked), so emptying it shows them all again.
     @lettres = params.key?(:lettres) ? Array(params[:lettres]).reject(&:blank?) : DEFAULT_LETTRES
     @role_options = [ "AM", "KAM", User::NO_ROLE_LABEL ]
-    @am_options = all.map { |r| r[:deal].effective_user.name }.uniq.sort
+    # A transition AM is listed too: picking them shows their own cards and those they took over.
+    @am_options = all.flat_map { |r| am_names(r[:deal]) }.uniq.sort
     @type_options = [ TYPE_RENEWAL, TYPE_UPSELL ]
+    # The administrators name a transition AM for an AM who left: every AM with a card on the page can get one.
+    if current_user.privileged?
+      @transition_owners = all.map { |r| r[:deal].effective_user }.uniq.sort_by(&:name)
+      @transition_candidates = User.assignable.order(:name).to_a
+    end
     @risque_options = all.map { |r| r[:deal].produit }.uniq.sort
     # The default statuses stay listed, checked, even when no produit has them today.
     @statut_options = (all.map { |r| statut(r) } | DEFAULT_STATUTS).sort
@@ -88,7 +95,7 @@ class ResiliationsEnAttenteController < ApplicationController
     end
     # Équipe as in Vue globale: the AM's team (the team leads sit with the AMs).
     rows = rows.select { |r| @roles.include?(r[:deal].effective_user.team_label) } if @roles.present?
-    rows = rows.select { |r| @ams.include?(r[:deal].effective_user.name) } if @ams.present?
+    rows = rows.select { |r| (@ams & am_names(r[:deal])).any? } if @ams.present?
     rows = rows.select { |r| @types.include?(type(r)) } if @types.present?
     rows = rows.select { |r| @risques.include?(r[:deal].produit) } if @risques.present?
     # The Kanban keeps the search, team, AM and risk filters; the others are about the letter. One card per company
@@ -113,6 +120,24 @@ class ResiliationsEnAttenteController < ApplicationController
         cree_le: ->(r) { TablePager.key(r[:termination]&.created_on) },
         date_effet: ->(r) { TablePager.key(r[:termination]&.termination_date) }
       }, default_sort: :client, default_dir: "asc")
+  end
+
+  # Names (or, blank, takes off) the transition AM who follows an AM's cards here, the companies keeping their AM -
+  # and so the NRR staying with them.
+  def transition
+    user = User.find_by(id: params[:user_id])
+    return redirect_back_or_to(resiliations_en_attente_path, alert: "Utilisateur introuvable.") unless user
+
+    if user.update(transition_user_id: params[:transition_user_id].presence)
+      notice = if user.transition_user
+        "Les cartes de #{user.name} sont confiées à #{user.transition_user.name}."
+      else
+        "#{user.name} n'a plus d'AM de transition."
+      end
+      redirect_back_or_to resiliations_en_attente_path, notice: notice
+    else
+      redirect_back_or_to resiliations_en_attente_path, alert: user.errors.full_messages.to_sentence
+    end
   end
 
   # Both go back to the page with its filters.
@@ -201,7 +226,7 @@ class ResiliationsEnAttenteController < ApplicationController
   # changes their own companies; and it must still have a "Nouveau contrat".
   def onboarding_company
     company = Company.find_by(id: params[:company_id])
-    unless company && (sees_every_am? || company.user == current_user)
+    unless company && (sees_every_am? || current_user.handles?(company.user))
       redirect_back_or_to(resiliations_en_attente_path, alert: "Élément introuvable.")
       return
     end
@@ -219,9 +244,14 @@ class ResiliationsEnAttenteController < ApplicationController
   # A deal of the page: for an AM, one of their own.
   def set_followed_deal
     @deal = Deal.find(params[:deal_id])
-    raise ActiveRecord::RecordNotFound unless sees_every_am? || @deal.effective_user == current_user
+    raise ActiveRecord::RecordNotFound unless sees_every_am? || current_user.handles?(@deal.effective_user)
   rescue ActiveRecord::RecordNotFound
     redirect_back_or_to resiliations_en_attente_path, alert: "Élément introuvable."
+  end
+
+  # The deal's AM, and their transition AM if they have one.
+  def am_names(deal)
+    [ deal.effective_user.name, deal.effective_user.transition_user&.name ].compact
   end
 
   def new_contract?(deal)

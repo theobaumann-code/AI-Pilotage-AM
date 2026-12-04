@@ -43,6 +43,36 @@
   <% end %>
 </div>
 
+<%# An AM who left hands their cards to a transition AM; the companies keep their AM, and so their NRR. %>
+<% if @transition_owners %>
+  <details class="section-card" id="ams-de-transition" <%= "open" if @transition_owners.any?(&:transition_user) %>>
+    <summary><h2 style="display:inline;">AM de transition</h2></summary>
+    <p class="section-sub">
+      L'AM de transition voit et fait avancer les cartes et produits de l'AM qu'il remplace, sans que l'AM du compte
+      change : le NRR reste attribué à l'AM d'origine.
+    </p>
+    <table class="deals-table">
+      <thead><tr><th scope="col">AM</th><th scope="col">AM de transition</th></tr></thead>
+      <tbody>
+        <% @transition_owners.each do |owner| %>
+          <tr>
+            <td><strong><%= owner.name %></strong><% unless owner.active? %> <span class="badge reader">Désactivé</span><% end %></td>
+            <td>
+              <%= form_with url: transition_resiliations_en_attente_path, data: { turbo_action: "replace" } do %>
+                <%= hidden_field_tag :user_id, owner.id, id: nil %>
+                <%= select_tag :transition_user_id,
+                      options_for_select([ [ "Aucun", "" ] ] + (@transition_candidates - [ owner ]).map { |u| [ u.name, u.id ] }, owner.transition_user_id),
+                      id: "transition_user_#{owner.id}", onchange: "this.form.requestSubmit()",
+                      "aria-label": "AM de transition de #{owner.name}" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </details>
+<% end %>
+
 <%# The Kanban's Équipe and AM filters also apply to the table. %>
 <div class="section-card" id="nouveaux-contrats">
   <div class="table-toolbar">
@@ -76,8 +106,10 @@
           <% cards.each do |c| %>
             <% company = c[:company]; o = c[:onboarding] %>
             <div class="kanban-card" <% unless current_user.read_only? %>draggable="true" data-company-id="<%= company.id %>"<% end %>>
-              <% if @every_am %>
-                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= company.user.name %></div>
+              <%# A transition AM sees whose cards they took over. %>
+              <% if @every_am || company.user != current_user %>
+                <div class="kanban-card-am"><i class="fa-solid fa-user" aria-hidden="true"></i> <%= company.user.name %>
+                  <% if (relay = company.user.transition_user) %><small>· transition : <%= relay.name %></small><% end %></div>
               <% end %>
               <strong><%= company.name %></strong>
               <%# Each produit renewed as a new contract, its collège and insurer beside it. %>
@@ -190,7 +222,8 @@
                   <strong><%= d.company.name %></strong>
                 <% end %>
               </td>
-              <td><%= d.effective_user.name %></td>
+              <td><%= d.effective_user.name %>
+                <% if (relay = d.effective_user.transition_user) %><br><small style="color:var(--sc-text-secondary);">Transition : <%= relay.name %></small><% end %></td>
               <td><%= d.produit %><br><small style="color:var(--sc-text-secondary);"><%= d.assureur %></small></td>
               <%# An upsell's collège is only a default: its letters are matched on the risk alone. %>
               <% upsell = d.is_a?(UpsellDeal) %>

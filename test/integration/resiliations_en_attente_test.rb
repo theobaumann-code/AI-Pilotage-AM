@@ -481,4 +481,45 @@ class ResiliationsEnAttenteTest < ActionDispatch::IntegrationTest
     assert_select ".kanban-card input[name=mail_sent_on]", count: 0
     assert_select ".kanban-card", text: /Date envoi mail : non renseignée/
   end
+
+  test "a transition AM follows the cards of the AM they replace, the companies keeping their AM" do
+    relay = User.create!(email: "relay-resil@example.com", name: "Relais Resil", active: true)
+    sign_in relay
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_empty listed.keys
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: @nouveau.company_id, step: "Contrat onboardé" }
+    assert_equal "Élément introuvable.", flash[:alert]
+
+    # Only the administrators name one.
+    post transition_resiliations_en_attente_path, params: { user_id: @am.id, transition_user_id: relay.id }
+    assert_nil @am.reload.transition_user_id
+    sign_in @admin
+    get resiliations_en_attente_path
+    assert_select "#ams-de-transition select[name=transition_user_id]", count: 1
+    post transition_resiliations_en_attente_path, params: { user_id: @am.id, transition_user_id: @am.id }
+    assert_match "l'AM lui-même", flash[:alert]
+    post transition_resiliations_en_attente_path, params: { user_id: @am.id, transition_user_id: relay.id }
+    assert_equal "Les cartes de Am Suivi sont confiées à Relais Resil.", flash[:notice]
+    @am.update!(active: false)
+
+    sign_in relay
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_equal [ @flagged.id, @nouveau.id, @without.id ].sort, listed.keys.sort
+    assert_select "#ams-de-transition", count: 0
+    assert_select ".kanban-card-am", text: /Am Suivi\s*· transition : Relais Resil/
+    post onboarding_step_resiliations_en_attente_path, params: { company_id: @nouveau.company_id, step: "Contrat onboardé" }
+    assert_equal "Contrat onboardé", NewContractOnboarding.find_by!(company_id: @nouveau.company_id).step
+    post exclude_resiliations_en_attente_path, params: { deal_id: @without.id }
+    assert TerminationExclusion.exists?(deal_id: @without.id)
+    assert_equal @am, @nouveau.company.reload.user, "the company keeps its AM, and so its NRR"
+
+    sign_in @admin
+    get resiliations_en_attente_path, params: { **EVERY_STATUT, lettres: [ "" ], ams: [ "Relais Resil" ] }
+    assert_equal 3, listed.size, "the AM filter on the transition AM shows the cards they took over"
+    post transition_resiliations_en_attente_path, params: { user_id: @am.id, transition_user_id: "" }
+    assert_equal "Am Suivi n'a plus d'AM de transition.", flash[:notice]
+    sign_in relay
+    get resiliations_en_attente_path, params: EVERY_STATUT
+    assert_empty listed.keys
+  end
 end

@@ -113,6 +113,7 @@
         <%= preserved_query_fields("q", "origins", "roles", "ams", *OnboardingEnCoursController::DATE_FILTERS.keys.flat_map { |p| [ p, "#{p}_du", "#{p}_au" ] }) %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
         <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
+        <%= render "date_filter", filter: @date_filters["assignation"], legend: "Date d'assignation", period_only: true %>
         <%= render "date_filter", filter: @date_filters["rdv"], legend: "Date rdv" %>
         <%= render "date_filter", filter: @date_filters["mail"], legend: "Date mail" %>
         <% if @every_am %>

@@ -11,8 +11,9 @@ class OnboardingEnCoursController < ApplicationController
   before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :mail_date, :create_note ]
 
   # The date filters of the board: { param => card date }. Each reads param ("avec", "sans", else every card) and a
-  # period param_du / param_au, which keeps only the cards dated within it.
-  DATE_FILTERS = { "rdv" => :date_rdv, "mail" => :mail_sent_on }.freeze
+  # period param_du / param_au, which keeps only the cards dated within it. Every card has an "assignation" date: the
+  # board offers it a period only.
+  DATE_FILTERS = { "assignation" => :assigned_on, "rdv" => :date_rdv, "mail" => :mail_sent_on }.freeze
 
   DateFilter = Struct.new(:param, :attribute, :state, :from, :to, keyword_init: true) do
     def self.from_params(param, attribute, params)

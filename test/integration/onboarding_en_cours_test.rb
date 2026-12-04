@@ -189,6 +189,20 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Pharmacie Epsilon" ], names.call, "a period means nothing for cards without the date; a bad date is ignored"
   end
 
+  test "filters the cards by Date d'assignation, a period only, read in Paris" do
+    @mine.update!(created_at: Time.utc(2026, 11, 20, 23, 30)) # 21/11 à 0h30 à Paris
+    sign_in @admin
+    names = -> { css_select(".kanban-card .onboarding-card-name strong").map { |n| n.text.strip }.sort }
+
+    get onboarding_en_cours_path(assignation_du: "2026-11-21", assignation_au: "2026-11-21")
+    assert_equal [ "Garage Beta" ], names.call
+    assert_select ".date-filter .checklist-filter-toggle.active", text: /Date d'assignation du 21\/11 au 21\/11/
+    get onboarding_en_cours_path(assignation_au: "2026-11-20")
+    assert_equal [], names.call
+    get onboarding_en_cours_path(assignation_du: "2026-11-22")
+    assert_not_includes names.call, "Garage Beta"
+  end
+
   test "a Date rdv read from the agenda says so, until the AM sets it by hand" do
     @mine.update!(date_rdv: Date.new(2026, 12, 8), date_rdv_from_calendar: true)
     sign_in @am

@@ -45,6 +45,11 @@ class HubspotDealAssignment < ApplicationRecord
     inbound? ? "Inbound" : "Outbound"
   end
 
+  # The day the deal was handed to an AM (the card's creation), in Paris: the "Date d'assignation" filter's date.
+  def assigned_on
+    created_at.in_time_zone("Europe/Paris").to_date
+  end
+
   def done?
     onboarding_step == DONE_STEP
   end

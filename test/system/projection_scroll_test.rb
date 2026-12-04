@@ -25,7 +25,8 @@ class ProjectionScrollTest < ApplicationSystemTestCase
     box = find("input[type=checkbox][name='pc_risques[]'][value='Santé']", visible: :all)
     before = scroll_to_and_measure(find("#comptes table"))
 
-    execute_script("arguments[0].click()", box.native)
+    # The box is ticked, then its filter applied with its "Appliquer" button: ticking alone leaves the menu open.
+    execute_script("arguments[0].click(); arguments[0].closest('details').querySelector('.checklist-filter-apply').click()", box.native)
     assert_selector "input[type=checkbox][name='pc_risques[]'][value='Santé'][checked]", visible: :all
     assert_in_delta before, evaluate_script("window.scrollY"), 5
   end

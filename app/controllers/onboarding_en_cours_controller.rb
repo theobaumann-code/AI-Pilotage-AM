@@ -11,8 +11,12 @@ class OnboardingEnCoursController < ApplicationController
   before_action :set_assignment, only: [ :step, :check, :reassign, :assign_csm, :schedule, :mail_date, :create_note ]
 
   # The date filters of the board: { param => card date }. Each reads param ("avec", "sans", else every card) and a
-  # period param_du / param_au, which keeps only the cards dated within it.
-  DATE_FILTERS = { "rdv" => :date_rdv, "mail" => :mail_sent_on }.freeze
+  # period param_du / param_au, which keeps only the cards dated within it. Every card has an "assignation" date: the
+  # board offers it a period only.
+  # The CSM filter's choice for the cards whose CSM is still to name.
+  NO_CSM_LABEL = "Sans CSM".freeze
+
+  DATE_FILTERS = { "assignation" => :assigned_on, "rdv" => :date_rdv, "mail" => :mail_sent_on }.freeze
 
   DateFilter = Struct.new(:param, :attribute, :state, :from, :to, keyword_init: true) do
     def self.from_params(param, attribute, params)
@@ -44,12 +48,15 @@ class OnboardingEnCoursController < ApplicationController
     @am_options = assignments.map { |a| a.user.name }.uniq.sort_by { |n| fold(n) }
     @roles = @every_am ? Array(params[:roles]).map(&:to_s).compact_blank : []
     @ams = @every_am ? Array(params[:ams]).map(&:to_s).compact_blank : []
+    @csm_options = assignments.filter_map { |a| a.csm&.name }.uniq.sort_by { |n| fold(n) } + [ NO_CSM_LABEL ]
+    @csms = Array(params[:csms]).map(&:to_s).compact_blank
     @origins = Array(params[:origins]).map(&:to_s) & HubspotDealAssignment::ORIGINS
     @q = params[:q].to_s.strip
     @date_filters = DATE_FILTERS.to_h { |param, attribute| [ param, DateFilter.from_params(param, attribute, params) ] }
     words = fold(@q).split
     shown = assignments.select do |a|
       (@roles.empty? || @roles.include?(a.user.team_label)) && (@ams.empty? || @ams.include?(a.user.name)) &&
+        (@csms.empty? || @csms.include?(a.csm&.name || NO_CSM_LABEL)) &&
         (@origins.empty? || @origins.include?(a.origin)) && @date_filters.values.all? { |f| f.keep?(a) } &&
         (words.empty? || words.all? { |w| fold("#{a.deal_name} #{a.sales_name} #{a.user.name} #{a.csm&.name}").include?(w) })
     end

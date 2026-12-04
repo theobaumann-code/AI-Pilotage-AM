@@ -60,6 +60,9 @@ class AttributionTableScrollTest < ApplicationSystemTestCase
 
       if control[:size]
         execute_script("arguments[0].value = '20'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }))", element.native)
+      elsif control[:box]
+        # Ticking a box leaves its menu open: the filter applies with its "Appliquer" button.
+        execute_script("arguments[0].click(); arguments[0].closest('details').querySelector('.checklist-filter-apply').click()", element.native)
       else
         execute_script("arguments[0].click()", element.native)
       end

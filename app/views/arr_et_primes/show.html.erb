@@ -32,7 +32,7 @@
       </label>
       <div class="filter-field">
         <span class="filter-field-label" aria-hidden="true">Responsable AM</span>
-        <%= render "shared/checklist_filter", defer: true, param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM", empty_label: "Tous" %>
+        <%= render "shared/checklist_filter", param_name: "am", options: @am_options, selected: @ams, legend: "Responsable AM", empty_label: "Tous" %>
       </div>
     <% end %>
     <div class="range-filter <%= "active" if @date_from || @date_to %>">

@@ -43,6 +43,15 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Garage Beta" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
     get onboarding_en_cours_path(q: "garage")
     assert_equal [ "Garage Beta" ], column("Onboarding à faire")
+
+    csm = User.create!(email: "csm-filter@sidecare.com", name: "Chloé CSM", active: true, poste: User::POSTE_CSM, reader: true)
+    @theirs.update!(csm: csm)
+    get onboarding_en_cours_path
+    assert_select "input[name='csms[]'][value=?]", "Chloé CSM"
+    get onboarding_en_cours_path(csms: [ "Chloé CSM" ])
+    assert_equal [ [], [ "Pharmacie Epsilon" ] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
+    get onboarding_en_cours_path(csms: [ "Sans CSM" ])
+    assert_equal [ [ "Garage Beta" ], [] ], [ column("Onboarding à faire"), column("Onboarding en cours") ]
   end
 
   test "an AM sees and moves only their own deals" do
@@ -187,6 +196,20 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_equal [ "Garage Beta" ], names.call
     get onboarding_en_cours_path(rdv: "sans", rdv_du: "2026-12-01", mail_du: "pas une date")
     assert_equal [ "Pharmacie Epsilon" ], names.call, "a period means nothing for cards without the date; a bad date is ignored"
+  end
+
+  test "filters the cards by Date d'assignation, a period only, read in Paris" do
+    @mine.update!(created_at: Time.utc(2026, 11, 20, 23, 30)) # 21/11 à 0h30 à Paris
+    sign_in @admin
+    names = -> { css_select(".kanban-card .onboarding-card-name strong").map { |n| n.text.strip }.sort }
+
+    get onboarding_en_cours_path(assignation_du: "2026-11-21", assignation_au: "2026-11-21")
+    assert_equal [ "Garage Beta" ], names.call
+    assert_select ".date-filter .checklist-filter-toggle.active", text: /Date d'assignation du 21\/11 au 21\/11/
+    get onboarding_en_cours_path(assignation_au: "2026-11-20")
+    assert_equal [], names.call
+    get onboarding_en_cours_path(assignation_du: "2026-11-22")
+    assert_not_includes names.call, "Garage Beta"
   end
 
   test "a Date rdv read from the agenda says so, until the AM sets it by hand" do

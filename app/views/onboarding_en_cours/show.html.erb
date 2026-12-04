@@ -110,15 +110,17 @@
     <h2>Onboarding des deals signés</h2>
     <div class="table-toolbar-controls">
       <%= form_with url: onboarding_en_cours_path, method: :get, data: { turbo_action: "replace" } do %>
-        <%= preserved_query_fields("q", "origins", "roles", "ams", *OnboardingEnCoursController::DATE_FILTERS.keys.flat_map { |p| [ p, "#{p}_du", "#{p}_au" ] }) %>
+        <%= preserved_query_fields("q", "origins", "roles", "ams", "csms", *OnboardingEnCoursController::DATE_FILTERS.keys.flat_map { |p| [ p, "#{p}_du", "#{p}_au" ] }) %>
         <%= live_search_field :q, @q, placeholder: "Rechercher un deal, un sales, un AM…" %>
-        <%= render "shared/checklist_filter", defer: true, param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
+        <%= render "shared/checklist_filter", param_name: "origins", options: HubspotDealAssignment::ORIGINS, selected: @origins, legend: "Origine" %>
+        <%= render "date_filter", filter: @date_filters["assignation"], legend: "Date d'assignation", period_only: true %>
         <%= render "date_filter", filter: @date_filters["rdv"], legend: "Date rdv" %>
         <%= render "date_filter", filter: @date_filters["mail"], legend: "Date mail" %>
         <% if @every_am %>
-          <%= render "shared/checklist_filter", defer: true, param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
-          <%= render "shared/checklist_filter", defer: true, param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
+          <%= render "shared/checklist_filter", param_name: "roles", options: @role_options, selected: @roles, legend: "Équipe" %>
+          <%= render "shared/checklist_filter", param_name: "ams", options: @am_options, selected: @ams, legend: "AM" %>
         <% end %>
+        <%= render "shared/checklist_filter", param_name: "csms", options: @csm_options, selected: @csms, legend: "CSM" %>
       <% end %>
       <%# The Inbound team's accounts aren't in HubSpot: an admin creates their card here, as "+ Nouveau produit" does in
           "Mon portefeuille"; it counts in the TAKT. The action sits with the board it adds to, right of its filters. %>

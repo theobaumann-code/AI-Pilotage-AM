@@ -223,6 +223,28 @@ class OnboardingEnCoursTest < ActionDispatch::IntegrationTest
     assert_nil @mine.reload.date_rdv
   end
 
+  test "a card late at its step is highlighted: over 5 business days in its column, or waiting for mails without their date" do
+    travel_to Time.find_zone("Europe/Paris").local(2026, 12, 4, 10) do
+      # Created on Fri 27/11: 5 business days gone by (30/11 to 04/12), not more.
+      @mine.update_columns(created_at: Time.find_zone("Europe/Paris").local(2026, 11, 27, 9))
+      # Moved to "Onboarding en cours" on Thu 26/11: 6 business days gone by.
+      @theirs.update_columns(onboarding_at: Time.find_zone("Europe/Paris").local(2026, 11, 26, 9), created_at: 1.month.ago)
+      waiting = HubspotDealAssignment.create!(hubspot_deal_id: "17", deal_name: "Cabinet Zeta", user: @am, date_rdv: Date.new(2026, 12, 1),
+                                              onboarding_step: "Mail en attente")
+      mailed = HubspotDealAssignment.create!(hubspot_deal_id: "18", deal_name: "Hôtel Delta", user: @am, date_rdv: Date.new(2026, 12, 1),
+                                             onboarding_step: "Mail en attente", mail_sent_on: Date.new(2026, 12, 3))
+      assert_equal [ false, true, true, false ], [ @mine, @theirs, waiting, mailed ].map(&:stalled?)
+      assert @mine.stalled?(Date.new(2026, 12, 7))
+
+      sign_in @admin
+      get onboarding_en_cours_path
+      assert_select ".kanban-card.is-stalled", count: 1
+      assert_select ".kanban-column[data-step='Onboarding en cours'] .kanban-card.is-stalled", text: /Pharmacie Epsilon/
+      # Only "Mail en attente" highlights a card without the date of its mails (the CSS reads the column).
+      assert_select ".kanban-column[data-step='Mail en attente'] .kanban-card[data-mail-missing]", count: 1, text: /Cabinet Zeta/
+    end
+  end
+
   test "a card reaches Mail en attente or Onboarding fait only with its Date rdv, and keeps it there" do
     sign_in @am
     get onboarding_en_cours_path

@@ -6,6 +6,11 @@ class HubspotDealAssignment < ApplicationRecord
   DONE_STEP = ONBOARDING_STEPS.last
   # The steps a card reaches only once its onboarding appointment is dated ("Date rdv").
   DATED_STEPS = ONBOARDING_STEPS.last(2).freeze
+  # The steps a card should not stay in for more than STALL_BUSINESS_DAYS business days: past them, it is stalled.
+  STALL_STEPS = ONBOARDING_STEPS.first(2).freeze
+  STALL_BUSINESS_DAYS = 5
+  # The step where a card waits for its onboarding mails: without their date, it is stalled.
+  MAIL_STEP = ONBOARDING_STEPS[2]
   # The checks of a card, all ticked before it can be DONE_STEP: { column => label }.
   CHECKS = { check_employees: "Intégration salariés", check_bo: "Attribution BO", check_setup: "Vérification du paramétrage",
              check_emails: "Envoi des mails" }.freeze
@@ -55,6 +60,19 @@ class HubspotDealAssignment < ApplicationRecord
 
   def checks_count
     CHECKS.keys.count { |key| public_send(key) }
+  end
+
+  # The day the card reached its step: its last move, or its creation if it never moved.
+  def step_entered_on
+    (onboarding_at || created_at).in_time_zone("Europe/Paris").to_date
+  end
+
+  # Late at its step (highlighted on "Onboarding en cours"): more than STALL_BUSINESS_DAYS business days in a STALL_STEP,
+  # or waiting in MAIL_STEP without the date of its mails.
+  def stalled?(today = Time.find_zone("Europe/Paris").today)
+    return mail_sent_on.nil? if onboarding_step == MAIL_STEP
+
+    STALL_STEPS.include?(onboarding_step) && BusinessDays.between(step_entered_on + 1, today) > STALL_BUSINESS_DAYS
   end
 
   private

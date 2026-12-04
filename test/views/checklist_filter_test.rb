@@ -20,4 +20,12 @@ class ChecklistFilterTest < ActionDispatch::IntegrationTest
     assert_select "details.checklist-filter summary.active", text: /Équipe \(1\)/
     assert_select "details.checklist-filter input[name='summary_roles[]'][value='Non accompagné'][checked]"
   end
+
+  test "ticking a box leaves the menu open: the filter applies on close or with its Appliquer button" do
+    get pilotage_path
+    assert_response :success
+    assert_select "details.checklist-filter:not([data-deferred-submit])", count: 0
+    assert_select "details.checklist-filter input[type=checkbox][onchange]", count: 0
+    assert_select "details.checklist-filter button[type=submit].checklist-filter-apply", text: "Appliquer"
+  end
 end

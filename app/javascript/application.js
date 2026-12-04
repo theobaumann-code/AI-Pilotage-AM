@@ -119,7 +119,7 @@ document.addEventListener("submit", (event) => {
   event.target.querySelectorAll(openChecklistFilter).forEach(closeChecklistFilter);
 }, true);
 
-// A deferred filter (data-deferred-submit: the onboarding rubrics) lets several boxes be ticked, or a date typed in full,
+// A deferred filter (data-deferred-submit: every checklist filter, the onboarding date filter) lets several boxes be ticked, or a date typed in full,
 // before applying: its form is sent once the menu closes - a click outside, Escape, its summary - if anything changed
 // in it. Enter, or its "Appliquer" button, sends it at once.
 document.addEventListener("change", (event) => {

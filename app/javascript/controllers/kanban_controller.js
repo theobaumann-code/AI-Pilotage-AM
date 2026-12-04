@@ -80,9 +80,13 @@ export default class extends Controller {
     if (from === column) return
 
     this.place(card, column)
+    // A card just moved is no longer late at its step ("Onboarding en cours").
+    const stalled = card.classList.contains("is-stalled")
+    card.classList.remove("is-stalled")
     const error = await this.save(card, column.dataset.step)
     if (error !== null) {
       this.place(card, from)
+      card.classList.toggle("is-stalled", stalled)
       window.alert(error || "L'étape n'a pas pu être enregistrée.")
     }
   }

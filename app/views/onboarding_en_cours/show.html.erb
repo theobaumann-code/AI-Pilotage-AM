@@ -154,7 +154,10 @@
         <div class="kanban-cards">
           <div class="kanban-empty" <%= "hidden" if cards.any? %>>Aucun deal</div>
           <% cards.each do |a| %>
-            <div class="kanban-card sales-pro-card" <% if movable %>draggable="true"<% end %>>
+            <%# Highlighted when late at its step (HubspotDealAssignment#stalled?): too long in its column (is-stalled, dropped once
+                moved), or in "Mail en attente" without the date of its mails (data-mail-missing, followed by the CSS). %>
+            <div class="kanban-card sales-pro-card <%= "is-stalled" if a.stalled? && a.onboarding_step != HubspotDealAssignment::MAIL_STEP %>"
+                 <%= "data-mail-missing" unless a.mail_sent_on %> <% if movable %>draggable="true"<% end %>>
               <%# Always shown: the AM onboarding the deal heads the card, once - an admin reassigns it right there (the Sales
                   PRO board shows the same AM) -, its CSM beside it, picked by an admin the same way; then its name and ARR.
                   The other fields unfold from "Détails", for a lighter board. %>

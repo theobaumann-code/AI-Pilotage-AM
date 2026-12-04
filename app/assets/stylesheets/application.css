@@ -2485,6 +2485,12 @@ a.sales-pro-card-name:hover { color: var(--sc-secondary); }
 .onboarding-kanban .kanban-cards { max-height: 38.75rem; }
 .onboarding-kanban .kanban-card { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.875rem; }
 .onboarding-kanban .kanban-card:hover { border-color: color-mix(in srgb, var(--sc-secondary) 30%, var(--sc-border-strong)); }
+/* Late at its step: too long in its column, or waiting for its mails without their date. */
+.onboarding-kanban .kanban-card.is-stalled,
+.onboarding-kanban .kanban-column[data-step="Mail en attente"] .kanban-card[data-mail-missing] {
+  border-color: color-mix(in srgb, var(--sc-danger) 55%, var(--sc-border-strong));
+  background: var(--sc-danger-soft);
+}
 .onboarding-card-name { display: flex; align-items: baseline; gap: 0.5rem; }
 .onboarding-card-name strong { font-size: 0.9375rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .onboarding-card-name a { color: var(--sc-text-subtle); font-size: 0.75rem; transition: color 150ms; }

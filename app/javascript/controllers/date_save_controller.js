@@ -53,6 +53,8 @@ export default class extends Controller {
     if (error === null) {
       this.saved = value
       this.element.classList.toggle("is-empty", value === "")
+      // The mails' date takes "Mail en attente"'s highlight off the card, or puts it back.
+      if (input.name === "mail_sent_on") this.element.closest(".kanban-card")?.toggleAttribute("data-mail-missing", value === "")
       // A typed date is no longer the one read in Google Agenda; "À compléter" and the crossed-out calendar follow.
       this.element.querySelectorAll(".onboarding-card-rdv-source").forEach((el) => el.remove())
       this.element.querySelectorAll("[data-date-save-when-empty]").forEach((el) => { el.hidden = value !== "" })
